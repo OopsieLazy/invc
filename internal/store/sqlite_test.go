@@ -227,6 +227,193 @@ func TestProjectBuildIsAtomicAndOneUndo(t *testing.T) {
 	}
 }
 
+func TestBulkAddNeverReusesDeletedCID(t *testing.T) {
+	db, ctx := openTestDB(t)
+	first, err := db.AddItem(ctx, Item{Name: "first", Bin: 1101, Qty: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := db.AddItem(ctx, Item{Name: "second", Bin: 1102, Qty: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.DeleteItem(ctx, second.CID); err != nil {
+		t.Fatal(err)
+	}
+	// BulkAdd previously reserved CIDs from MAX(cid)+1, which reused the deleted
+	// highest ID even though AUTOINCREMENT's sqlite_sequence forbids reuse.
+	if _, err := db.BulkAdd(ctx, []Item{
+		{Name: "imported A", Bin: 1103, Qty: 2},
+		{Name: "imported B", Bin: 1104, Qty: 3},
+	}, "test"); err != nil {
+		t.Fatal(err)
+	}
+	page, err := db.Items(ctx, ItemQuery{Sort: "bin", Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []int64
+	for _, it := range page.Rows {
+		got = append(got, it.CID)
+	}
+	if len(got) != 3 || got[0] != first.CID || got[1] != 3 || got[2] != 4 {
+		t.Fatalf("imported CIDs = %v, want [%d 3 4] (deleted cid %d must not be reused)", got, first.CID, second.CID)
+	}
+	// One undo removes the whole imported block.
+	if _, err := db.Undo(ctx); err != nil {
+		t.Fatal(err)
+	}
+	page, _ = db.Items(ctx, ItemQuery{Limit: 50})
+	if len(page.Rows) != 1 || page.Rows[0].CID != first.CID {
+		t.Fatalf("rows after import undo = %+v", page.Rows)
+	}
+	// Subsequent AddItem continues above the freed block, never reusing 3 or 4.
+	next, err := db.AddItem(ctx, Item{Name: "after undo", Bin: 1101, Qty: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.CID <= 4 {
+		t.Fatalf("post-undo AddItem cid=%d, want > 4", next.CID)
+	}
+}
+
+func TestStoreValidationRejectsBadMutations(t *testing.T) {
+	db, ctx := openTestDB(t)
+	it, err := db.AddItem(ctx, Item{Name: "Widget", Bin: 1101, Qty: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	badAdds := []Item{
+		{Name: "   ", Bin: 1101, Qty: 1},
+		{Name: "bad bin", Bin: 10000, Qty: 1},
+		{Name: "neg bin", Bin: -1, Qty: 1},
+		{Name: "neg qty", Bin: 1101, Qty: -2},
+	}
+	for _, bad := range badAdds {
+		if _, err := db.AddItem(ctx, bad); err == nil {
+			t.Errorf("AddItem(%+v) should be rejected", bad)
+		}
+	}
+	if n, err := db.BulkAdd(ctx, []Item{{Name: "ok", Bin: 1101, Qty: 1}, {Name: "bad", Bin: 1101, Qty: -1}}, "bad.csv"); err == nil || n != 0 {
+		t.Fatalf("BulkAdd with invalid row = (%d, %v), want (0, error)", n, err)
+	}
+	badPatches := []map[string]any{
+		{"bin": 10000},
+		{"bin": -5},
+		{"qty": -1},
+		{"min": -3},
+		{"qty": 1.5},
+		{"name": ""},
+		{"name": 5},
+		{"value": 7},
+		{"no_such_field": "x"},
+	}
+	for _, patch := range badPatches {
+		if _, err := db.UpdateItem(ctx, it.CID, patch); err == nil {
+			t.Errorf("UpdateItem(%v) should be rejected", patch)
+		}
+	}
+	after, err := db.Item(ctx, it.CID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Qty != 5 || after.Bin != 1101 || after.Name != "Widget" {
+		t.Fatalf("rejected patches changed item: %+v", after)
+	}
+	if _, err := db.BulkUpdate(ctx, []ItemPatch{{CID: it.CID, Patch: map[string]any{"qty": -9}}}, "bad bulk"); err == nil {
+		t.Fatal("BulkUpdate with negative qty should be rejected")
+	}
+	if _, err := db.NextFreeBin(ctx, 10, 0); err == nil {
+		t.Fatal("NextFreeBin with dept 10 should be rejected")
+	}
+	if _, err := db.AddProject(ctx, "   "); err == nil {
+		t.Fatal("AddProject with blank name should be rejected")
+	}
+	p, _ := db.AddProject(ctx, "Valid")
+	for _, patch := range []map[string]any{{"name": ""}, {"name": 4}, {"status": "bogus"}, {"notes": 9}} {
+		if _, err := db.UpdateProject(ctx, p.PID, patch); err == nil {
+			t.Errorf("UpdateProject(%v) should be rejected", patch)
+		}
+	}
+}
+
+func TestUndoRestoresCountedAtAndMergeBomExactly(t *testing.T) {
+	db, ctx := openTestDB(t)
+	keep, _ := db.AddItem(ctx, Item{Name: "Keep", Bin: 1101, Qty: 10})
+	drop, _ := db.AddItem(ctx, Item{Name: "Drop", Bin: 1102, Qty: 4})
+	// Count the drop item so it has counted_at; then merge and undo must preserve it.
+	if _, err := db.RecordCount(ctx, drop.CID, 7, "shelf"); err != nil {
+		t.Fatal(err)
+	}
+	counted, _ := db.Item(ctx, drop.CID)
+	if counted.CountedAt == nil || counted.Qty != 7 {
+		t.Fatalf("counted item = %+v", counted)
+	}
+	p1, _ := db.AddProject(ctx, "Both")
+	p2, _ := db.AddProject(ctx, "Drop only")
+	if err := db.SetBomLine(ctx, p1.PID, keep.CID, 5); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetBomLine(ctx, p1.PID, drop.CID, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetBomLine(ctx, p2.PID, drop.CID, 3); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.MergeItems(ctx, keep.CID, drop.CID); err != nil {
+		t.Fatal(err)
+	}
+	kept, _ := db.Item(ctx, keep.CID)
+	if kept.Qty != 17 {
+		t.Fatalf("merged qty=%d, want 17", kept.Qty)
+	}
+	b1, _ := db.Bom(ctx, p1.PID)
+	if len(b1) != 1 || b1[0].CID != keep.CID || b1[0].Need != 5 {
+		t.Fatalf("p1 bom after merge = %+v", b1)
+	}
+	b2, _ := db.Bom(ctx, p2.PID)
+	if len(b2) != 1 || b2[0].CID != keep.CID || b2[0].Need != 3 {
+		t.Fatalf("p2 bom after merge = %+v", b2)
+	}
+	if _, err := db.Undo(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// exact BOM rows restored on both sides
+	b1, _ = db.Bom(ctx, p1.PID)
+	if len(b1) != 2 {
+		t.Fatalf("p1 bom after undo merge = %+v", b1)
+	}
+	needs := map[int64]int{}
+	for _, l := range b1 {
+		needs[l.CID] = l.Need
+	}
+	if needs[keep.CID] != 5 || needs[drop.CID] != 2 {
+		t.Fatalf("p1 needs after undo = %v, want keep=5 drop=2", needs)
+	}
+	b2, _ = db.Bom(ctx, p2.PID)
+	if len(b2) != 1 || b2[0].CID != drop.CID || b2[0].Need != 3 {
+		t.Fatalf("p2 bom after undo merge = %+v, want drop=3", b2)
+	}
+	restored, err := db.Item(ctx, drop.CID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored.Qty != 7 || restored.CountedAt == nil || *restored.CountedAt != *counted.CountedAt {
+		t.Fatalf("restored drop = %+v, counted_at=%v want %v", restored, restored.CountedAt, counted.CountedAt)
+	}
+	// Delete + undo also keeps counted_at.
+	if err := db.DeleteItem(ctx, drop.CID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Undo(ctx); err != nil {
+		t.Fatal(err)
+	}
+	restored, _ = db.Item(ctx, drop.CID)
+	if restored.CountedAt == nil || *restored.CountedAt != *counted.CountedAt {
+		t.Fatalf("delete undo lost counted_at: %+v", restored)
+	}
+}
+
 func TestBulkAddDeleteCountBackupAndMerge(t *testing.T) {
 	db, ctx := openTestDB(t)
 	items := []Item{{Name: "A", Bin: 1101, Qty: 2}, {Name: "B", Bin: 1102, Qty: 3}}

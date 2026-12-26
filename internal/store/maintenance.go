@@ -106,12 +106,13 @@ func (s *SQLite) BulkUpdate(ctx context.Context, patches []ItemPatch, what strin
 			} else if err != nil {
 				return err
 			}
+			norm, err := normalizeItemPatch(p.Patch)
+			if err != nil {
+				return err
+			}
 
-			cols := make([]string, 0, len(p.Patch))
-			for col := range p.Patch {
-				if !patchable[col] {
-					return fmt.Errorf("field %q is not editable", col)
-				}
+			cols := make([]string, 0, len(norm))
+			for col := range norm {
 				cols = append(cols, col)
 			}
 			if len(cols) == 0 {
@@ -122,7 +123,7 @@ func (s *SQLite) BulkUpdate(ctx context.Context, patches []ItemPatch, what strin
 			args := make([]any, 0, len(cols)+2)
 			for _, c := range cols {
 				sets = append(sets, c+"=?")
-				args = append(args, p.Patch[c])
+				args = append(args, norm[c])
 			}
 			sets = append(sets, "updated_at=?")
 			args = append(args, now, p.CID)
@@ -217,50 +218,63 @@ func (s *SQLite) MergeItems(ctx context.Context, keep, drop int64) error {
 			return err
 		}
 
-		// Repoint BOM lines. A project that referenced BOTH keeps the larger need,
-		// because the two lines are now the same part.
-		var bomMoved []map[string]any
-		rows, err := tx.QueryContext(ctx, `SELECT pid, qty FROM bom WHERE cid=?`, drop)
+		// Snapshot both sides' exact BOM lines before touching anything so undo
+		// restores a project that referenced both items exactly, including the
+		// survivor's originally-lower need that the merge keeps via MAX(qty).
+		keepBom, err := mergeBomLines(ctx, tx, keep)
 		if err != nil {
 			return err
 		}
-		type line struct {
-			pid int64
-			qty int
-		}
-		var lines []line
-		for rows.Next() {
-			var l line
-			if err := rows.Scan(&l.pid, &l.qty); err != nil {
-				rows.Close()
-				return err
-			}
-			lines = append(lines, l)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
+		dropBom, err := mergeBomLines(ctx, tx, drop)
+		if err != nil {
 			return err
 		}
-		for _, l := range lines {
+
+		// Repoint BOM lines. A project that referenced BOTH keeps the larger need,
+		// because the two lines are now the same part.
+		for _, l := range dropBom {
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO bom(pid,cid,qty) VALUES(?,?,?)
 				 ON CONFLICT(pid,cid) DO UPDATE SET qty=MAX(bom.qty, excluded.qty)`,
-				l.pid, keep, l.qty); err != nil {
+				l.PID, keep, l.Qty); err != nil {
 				return err
 			}
-			bomMoved = append(bomMoved, map[string]any{"pid": l.pid, "qty": l.qty})
 		}
 
 		if _, err := tx.ExecContext(ctx, `DELETE FROM items WHERE cid=?`, drop); err != nil {
 			return err
 		}
 		undo, _ := json.Marshal(map[string]any{
-			"mergeKeepBefore": k, "item": d, "cid": drop, "mergeBom": bomMoved,
+			"mergeKeepBefore": k, "item": d, "cid": drop,
+			"mergeKeepBom": keepBom, "mergeDropBom": dropBom,
 		})
 		return appendLog(ctx, tx, "merge",
 			fmt.Sprintf("merged %s into %s (qty %d)", CIDStr(drop), CIDStr(keep), merged.Qty),
 			&keep, string(undo))
 	})
+}
+
+// mergeBomLine is one project's BOM row for an item, kept for exact merge undo.
+type mergeBomLine struct {
+	PID int64 `json:"pid"`
+	Qty int   `json:"qty"`
+}
+
+func mergeBomLines(ctx context.Context, tx *sql.Tx, cid int64) ([]mergeBomLine, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT pid, qty FROM bom WHERE cid=? ORDER BY pid`, cid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	lines := []mergeBomLine{}
+	for rows.Next() {
+		var l mergeBomLine
+		if err := rows.Scan(&l.PID, &l.Qty); err != nil {
+			return nil, err
+		}
+		lines = append(lines, l)
+	}
+	return lines, rows.Err()
 }
 
 func plural(n int) string {

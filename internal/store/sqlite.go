@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/url"
 	"os"
 	"runtime"
@@ -376,6 +377,9 @@ func (s *SQLite) Item(ctx context.Context, cid int64) (Item, error) {
 
 // AddItem inserts a new item, assigning it a permanent CID, and logs the mutation.
 func (s *SQLite) AddItem(ctx context.Context, it Item) (Item, error) {
+	if err := validateItem(it); err != nil {
+		return Item{}, err
+	}
 	now := time.Now().UnixMilli()
 	it.CreatedAt, it.UpdatedAt = now, now
 
@@ -417,6 +421,11 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 	if len(items) == 0 {
 		return 0, nil
 	}
+	for i, it := range items {
+		if err := validateItem(it); err != nil {
+			return 0, fmt.Errorf("row %d: %w", i+1, err)
+		}
+	}
 	now := time.Now().UnixMilli()
 	var first, last int64
 
@@ -436,8 +445,17 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 		// The CID is part of the searchable text, and SQLite hands it out only on
 		// insert. Reserving the block up front lets each row be written once instead
 		// of inserted and then updated.
+		//
+		// Use sqlite_sequence as well as MAX(cid): AUTOINCREMENT keeps the high
+		// water mark even after the highest-numbered item is deleted, and a label
+		// printed for that deleted item must never be reused by an import. MAX(cid)
+		// alone would hand the deleted C-ID to the next imported row.
 		var next int64
-		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(cid),0)+1 FROM items`).Scan(&next); err != nil {
+		if err := tx.QueryRowContext(ctx, `
+			SELECT MAX(
+				COALESCE((SELECT MAX(cid) FROM items), 0),
+				COALESCE((SELECT seq FROM sqlite_sequence WHERE name='items'), 0)
+			) + 1`).Scan(&next); err != nil {
 			return err
 		}
 		first = next
@@ -514,10 +532,96 @@ var patchable = map[string]bool{
 	"part": true, "supplier": true, "source": true, "link": true, "notes": true,
 }
 
+// validateItem enforces the physical invariants at the store boundary, not just
+// in CLI/HTTP callers: a bin is four digits, quantities are non-negative, and an
+// item always has a name.
+func validateItem(it Item) error {
+	if strings.TrimSpace(it.Name) == "" {
+		return errors.New("name is required")
+	}
+	if it.Bin < 0 || it.Bin > 9999 {
+		return fmt.Errorf("bin must be 0-9999, got %d", it.Bin)
+	}
+	if it.Qty < 0 || it.Min < 0 {
+		return errors.New("qty and min cannot be negative")
+	}
+	return nil
+}
+
+// patchInt reads an integer from CLI/JSON patch maps without silently truncating
+// floats or accepting numeric strings.
+func patchInt(v any) (int, error) {
+	switch n := v.(type) {
+	case int:
+		return n, nil
+	case int32:
+		return int(n), nil
+	case int64:
+		return int(n), nil
+	case float64:
+		if math.IsNaN(n) || math.IsInf(n, 0) || n != math.Trunc(n) ||
+			n < math.MinInt32 || n > math.MaxInt32 {
+			return 0, errors.New("must be a whole number")
+		}
+		return int(n), nil
+	case json.Number:
+		v64, err := n.Int64()
+		if err != nil {
+			return 0, errors.New("must be a whole number")
+		}
+		return int(v64), nil
+	default:
+		return 0, errors.New("must be a whole number")
+	}
+}
+
+// normalizeItemPatch validates and normalizes a partial edit map. Returning a
+// fresh map keeps callers from mutating shared maps and makes deterministic SQL
+// building independent of map iteration order.
+func normalizeItemPatch(patch map[string]any) (map[string]any, error) {
+	out := make(map[string]any, len(patch))
+	for col, raw := range patch {
+		if !patchable[col] {
+			return nil, fmt.Errorf("field %q is not editable", col)
+		}
+		switch col {
+		case "bin", "qty", "min":
+			n, err := patchInt(raw)
+			if err != nil {
+				return nil, fmt.Errorf("%s %w", col, err)
+			}
+			if col == "bin" && (n < 0 || n > 9999) {
+				return nil, fmt.Errorf("bin must be 0-9999, got %d", n)
+			}
+			if col != "bin" && n < 0 {
+				return nil, fmt.Errorf("%s cannot be negative", col)
+			}
+			out[col] = n
+		case "name":
+			s, ok := raw.(string)
+			if !ok || strings.TrimSpace(s) == "" {
+				return nil, errors.New("name must be a non-empty string")
+			}
+			out[col] = s
+		default:
+			s, ok := raw.(string)
+			if !ok {
+				return nil, fmt.Errorf("%s must be a string", col)
+			}
+			out[col] = s
+		}
+	}
+	return out, nil
+}
+
 // UpdateItem applies a partial edit and records the before-state for undo.
 func (s *SQLite) UpdateItem(ctx context.Context, cid int64, patch map[string]any) (Item, error) {
+	norm, err := normalizeItemPatch(patch)
+	if err != nil {
+		return Item{}, err
+	}
 	var out Item
-	err := s.tx(ctx, func(tx *sql.Tx) error {
+	err = s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := scanItem(tx.QueryRowContext(ctx, `SELECT `+itemCols+` FROM items WHERE cid=?`, cid))
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
@@ -528,11 +632,8 @@ func (s *SQLite) UpdateItem(ctx context.Context, cid int64, patch map[string]any
 		// Sort the column names FIRST, then build the SET list and its arguments in
 		// that same order — a map iterates randomly, and sorting the SQL fragments
 		// afterwards would silently pair each column with the wrong value.
-		cols := make([]string, 0, len(patch))
-		for col := range patch {
-			if !patchable[col] {
-				return fmt.Errorf("field %q is not editable", col)
-			}
+		cols := make([]string, 0, len(norm))
+		for col := range norm {
 			cols = append(cols, col)
 		}
 		if len(cols) == 0 {
@@ -545,7 +646,7 @@ func (s *SQLite) UpdateItem(ctx context.Context, cid int64, patch map[string]any
 		args := make([]any, 0, len(cols)+2)
 		for _, col := range cols {
 			sets = append(sets, col+"=?")
-			args = append(args, patch[col])
+			args = append(args, norm[col])
 		}
 		sets = append(sets, "updated_at=?")
 		args = append(args, time.Now().UnixMilli(), cid)
@@ -624,6 +725,9 @@ func (s *SQLite) AdjustQty(ctx context.Context, cid int64, delta int) (Item, err
 // NextFreeBin returns the next unused bin in a department/section, counting up from
 // xx10. Accepting the suggestion is what keeps the whole Dewey system self-organizing.
 func (s *SQLite) NextFreeBin(ctx context.Context, dept, sec int) (int, error) {
+	if dept < 0 || dept > 9 || sec < 0 || sec > 9 {
+		return 0, fmt.Errorf("department and section must be 0-9 (got %d%d)", dept, sec)
+	}
 	base := dept*1000 + sec*100
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT bin FROM items WHERE bin >= ? AND bin < ? ORDER BY bin`, base, base+100)
@@ -844,6 +948,10 @@ func (s *SQLite) Project(ctx context.Context, pid int64) (Project, error) {
 
 // AddProject starts a new build.
 func (s *SQLite) AddProject(ctx context.Context, name string) (Project, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Project{}, errors.New("a project needs a name")
+	}
 	var p Project
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		now := time.Now().UnixMilli()
@@ -865,8 +973,34 @@ func (s *SQLite) AddProject(ctx context.Context, name string) (Project, error) {
 
 var projPatchable = map[string]bool{"name": true, "notes": true, "status": true}
 
+func validateProjectPatch(patch map[string]any) error {
+	for col, raw := range patch {
+		if !projPatchable[col] {
+			return fmt.Errorf("field %q is not editable on a project", col)
+		}
+		s, ok := raw.(string)
+		if !ok {
+			return fmt.Errorf("%s must be a string", col)
+		}
+		switch col {
+		case "name":
+			if strings.TrimSpace(s) == "" {
+				return errors.New("project name cannot be empty")
+			}
+		case "status":
+			if s != "planning" && s != "building" && s != "done" {
+				return fmt.Errorf("project status must be planning, building, or done (got %q)", s)
+			}
+		}
+	}
+	return nil
+}
+
 // UpdateProject edits a build's fields, recording the before-state for undo.
 func (s *SQLite) UpdateProject(ctx context.Context, pid int64, patch map[string]any) (Project, error) {
+	if err := validateProjectPatch(patch); err != nil {
+		return Project{}, err
+	}
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		var before Project
 		err := tx.QueryRowContext(ctx,
@@ -1187,7 +1321,9 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 			CountBefore     int              `json:"countBefore"`
 			BulkBefore      []Item           `json:"bulkBefore"`
 			MergeKeepBefore *Item            `json:"mergeKeepBefore"`
-			MergeBom        []map[string]any `json:"mergeBom"`
+			MergeBom        []map[string]any `json:"mergeBom"` // legacy pre-0.1.1 payloads
+			MergeKeepBom    []mergeBomLine   `json:"mergeKeepBom"`
+			MergeDropBom    []mergeBomLine   `json:"mergeDropBom"`
 
 			PID        int64         `json:"pid"`
 			ProjBefore *Project      `json:"projBefore"`
@@ -1211,10 +1347,10 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 			it := *p.Item
 			// re-inserts with the ORIGINAL cid: the drawer label still points here
 			_, err = tx.ExecContext(ctx,
-				`INSERT INTO items(cid,name,norm,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at)
-				 VALUES(?,?,'',?,?,?,?,?,?,?,?,?,?,?,?)`,
+				`INSERT INTO items(cid,name,norm,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
+				 VALUES(?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				it.CID, it.Name, it.Bin, it.Qty, it.Min, it.Value, it.Pkg, it.Part,
-				it.Supplier, it.Source, it.Link, it.Notes, it.CreatedAt, time.Now().UnixMilli())
+				it.Supplier, it.Source, it.Link, it.Notes, it.CreatedAt, time.Now().UnixMilli(), it.CountedAt)
 			if err == nil {
 				var hay string
 				if hay, err = s.haystack(ctx, tx, it); err == nil {
@@ -1273,10 +1409,10 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 				time.Now().UnixMilli(), k.CID)
 			if err == nil {
 				_, err = tx.ExecContext(ctx,
-					`INSERT INTO items(cid,name,norm,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at)
-					 VALUES(?,?,'',?,?,?,?,?,?,?,?,?,?,?,?)`,
+					`INSERT INTO items(cid,name,norm,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
+					 VALUES(?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					d.CID, d.Name, d.Bin, d.Qty, d.Min, d.Value, d.Pkg, d.Part,
-					d.Supplier, d.Source, d.Link, d.Notes, d.CreatedAt, time.Now().UnixMilli())
+					d.Supplier, d.Source, d.Link, d.Notes, d.CreatedAt, time.Now().UnixMilli(), d.CountedAt)
 			}
 			if err == nil {
 				var hay string
@@ -1284,19 +1420,40 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 					_, err = tx.ExecContext(ctx, `UPDATE items SET norm=? WHERE cid=?`, hay, d.CID)
 				}
 			}
-			for _, bl := range p.MergeBom {
-				if err != nil {
-					break
+			if err == nil && (p.MergeKeepBom != nil || p.MergeDropBom != nil) {
+				// Exact restore of both sides' BOM rows as they were before the merge.
+				if _, err = tx.ExecContext(ctx, `DELETE FROM bom WHERE cid IN (?,?)`, k.CID, d.CID); err == nil {
+					for _, l := range p.MergeKeepBom {
+						if _, err = tx.ExecContext(ctx,
+							`INSERT INTO bom(pid,cid,qty) VALUES(?,?,?)`, l.PID, k.CID, l.Qty); err != nil {
+							break
+						}
+					}
 				}
-				pid, okp := toInt64(bl["pid"])
-				qty, okq := toInt64(bl["qty"])
-				if !okp || !okq {
-					continue
+				if err == nil {
+					for _, l := range p.MergeDropBom {
+						if _, err = tx.ExecContext(ctx,
+							`INSERT INTO bom(pid,cid,qty) VALUES(?,?,?)`, l.PID, d.CID, l.Qty); err != nil {
+							break
+						}
+					}
 				}
-				if _, err = tx.ExecContext(ctx,
-					`INSERT INTO bom(pid,cid,qty) VALUES(?,?,?)
-					 ON CONFLICT(pid,cid) DO UPDATE SET qty=excluded.qty`, pid, d.CID, qty); err == nil {
-					_, err = tx.ExecContext(ctx, `DELETE FROM bom WHERE pid=? AND cid=?`, pid, k.CID)
+			} else if err == nil {
+				// Legacy path for undo payloads written before exact BOM snapshots.
+				for _, bl := range p.MergeBom {
+					if err != nil {
+						break
+					}
+					pid, okp := toInt64(bl["pid"])
+					qty, okq := toInt64(bl["qty"])
+					if !okp || !okq {
+						continue
+					}
+					if _, err = tx.ExecContext(ctx,
+						`INSERT INTO bom(pid,cid,qty) VALUES(?,?,?)
+						 ON CONFLICT(pid,cid) DO UPDATE SET qty=excluded.qty`, pid, d.CID, qty); err == nil {
+						_, err = tx.ExecContext(ctx, `DELETE FROM bom WHERE pid=? AND cid=?`, pid, k.CID)
+					}
 				}
 			}
 		case "proj.add":
