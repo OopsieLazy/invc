@@ -121,6 +121,24 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   `go test ./...` all pass, cross-build script + real-binary app test at end of
   chunk.
 
+## v0.1.1 verification and live app test (2026-12-26)
+
+- `gofmt -l .` empty; `go vet ./...` exit 0; `go test ./...` all packages pass
+  (including new config tests, CID-reuse/validation/undo regression tests, git
+  dirty-rebuild/arg tests).
+- `scripts/build.ps1 -Version v0.1.1` cross-built 6 targets into `dist/` with
+  `SHA256SUMS`.
+- Real CLI smoke v0.1.1 passed (add/take/undo/find/project/build/scan/stats).
+- **App left running for testing:** `invc.exe -db dev.db serve --addr
+  127.0.0.1:8139 --base-path /invc` (loopback only, no token) — PID 17996 at the
+  time of launch; health returned
+  `{"basePath":"/invc","ok":true,"service":"invc","version":"v0.1.1"}`; `/invc/scan`
+  returned HTTP 200 (6,268 bytes); `/invc/api/v1/scan?code=INV:1101` resolved the
+  sample `10k resistor` in bin 1101. `dev.db` is gitignored and holds two sample
+  items (`C-001 10k resistor`, `C-002 ESP32 DevKit`). Stop with
+  `Stop-Process -Id 17996` (or find the listener on port 8139).
+- Tags: annotated `v0.1.0` (baseline) and `v0.1.1` (audit hardening).
+
 ## Next step
 
 Owner review of v0.1 INVC, then decide whether to:
