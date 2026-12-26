@@ -35,7 +35,9 @@
 
 - INVC: `go vet ./...` clean; `go test ./...` all packages pass.
 - INVC real binary: CLI smoke; serve/health/phone POST/remote CLI; v1→v2 push
-  auto-update restart (health `v2`, old PID exited, new listener).
+  auto-update restart (health `v2`, old PID exited, new listener); real git
+  remote-commit check → default `go build` → staged `git-<sha>` → apply → binary
+  printed `invc git-<sha>`.
 - Ularis: `cargo fmt --all -- --check` exit 0;
   `cargo test -p ularis-desktop --lib sync` 4 passed including remote-only pull test.
 

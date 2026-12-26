@@ -69,6 +69,13 @@ INVC (`C:\Users\<you>\Code\invc`):
     http://127.0.0.1:18140/invc --version v2 --token ...` returned staged;
     server validated/activated/restarted; health then reported `"version":"v2"`,
     old PID exited, new PID listened on the same port, pending folder consumed.
+- Real git auto-update smoke (v0.1.0 binary, real `go build`):
+  - created a temporary bare remote, cloned this repo, pushed a new remote commit;
+  - `invc update check --git <clone> --remote origin --branch main` fast-forwarded
+    the clone, built the candidate with the default `./cmd/invc` Go build and
+    staged `git-4fb87ce21179`; `update status` showed pending source/sha256;
+  - `invc update apply` activated it; invoking the binary printed
+    `invc git-4fb87ce21179` and the pending folder was consumed.
 - `go test`/`go vet` pass after final docs/code edits (re-run in verify skill).
 
 Ularis (`C:\Users\<you>\Desktop\Ularis`):
