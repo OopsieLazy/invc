@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -98,18 +99,24 @@ func ValidateServerURL(raw string) (string, error) {
 	if !strings.HasPrefix(raw, "http://") && !strings.HasPrefix(raw, "https://") {
 		return "", errors.New("server URL must start with http:// or https://")
 	}
-	rest := raw[strings.Index(raw, "://")+3:]
-	if rest == "" || strings.HasPrefix(rest, "/") {
-		return "", errors.New("server URL needs a host name or IP address")
-	}
-	if at := strings.Index(rest, "@"); at >= 0 && at < strings.IndexAny(rest, "/") {
-		return "", errors.New("do not put credentials in the server URL")
+	if strings.ContainsAny(raw, " \t\r\n") {
+		return "", errors.New("server URL cannot contain whitespace")
 	}
 	if strings.ContainsAny(raw, "?#") {
 		return "", errors.New("server URL cannot include a query or fragment")
 	}
-	if strings.ContainsAny(raw, " \t\r\n") {
-		return "", errors.New("server URL cannot contain whitespace")
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", errors.New("server URL is not valid")
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return "", errors.New("server URL must start with http:// or https://")
+	}
+	if u.Host == "" || u.Hostname() == "" {
+		return "", errors.New("server URL needs a host name or IP address")
+	}
+	if u.User != nil {
+		return "", errors.New("do not put credentials in the server URL")
 	}
 	return strings.TrimRight(raw, "/"), nil
 }
