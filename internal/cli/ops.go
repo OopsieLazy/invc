@@ -207,15 +207,11 @@ func (a *App) cmdUpdate(args []string) error {
 		}
 		return nil
 	case "stage":
-		if len(rest) != 1 {
+		ver, files, hasVer, err := takeFlag(rest, "version")
+		if err != nil || !hasVer || ver == "" || len(files) != 1 {
 			return errors.New("usage: update stage <binary> --version <version>")
 		}
-		ver, rest2, _, err := takeFlag(rest, "version")
-		if err != nil || ver == "" {
-			return errors.New("usage: update stage <binary> --version <version>")
-		}
-		_ = rest2
-		man, err := mgr.StageFile(rest[0], ver, "manual")
+		man, err := mgr.StageFile(files[0], ver, "manual")
 		if err != nil {
 			return err
 		}
