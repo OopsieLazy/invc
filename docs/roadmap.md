@@ -57,6 +57,13 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
     regression test, and avoided by design in INVC's shared-store model
     (`docs/sync.md`)
 
+- [x] **M8 — Senior audit hardening (v0.1.1)**
+  - audit recorded in `docs/reviews/2026-12-26-senior-audit.md`
+  - fixed BulkAdd permanent-CID reuse, store-boundary validation, undo
+    counted_at/exact BOM restore, git updater clean-tree retry + arg validation,
+    server URL validation, case-insensitive startup apply
+  - `docs/BUILDPLAN.md` created with ordered phases and release gates
+
 ## Deferred / proposed next (owner decides)
 
 - [ ] **ML Scan Identifier** — phased plan in `docs/scanning.md`; needs owner

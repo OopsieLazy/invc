@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.1.1 — 2026-12-26
+
+Senior-developer audit hardening; no CLI/API feature removals.
+
+### Fixed
+
+- **Permanent C-ID reuse on import**: `BulkAdd` now reserves from
+  `sqlite_sequence` as well as `MAX(cid)`, so deleting the highest C-ID and then
+  importing can never reuse its printed label. Regression test added.
+- **Store-boundary validation**: item add/bulk-add/update/bulk-update now reject
+  empty names, bins outside 0–9999, negative/ fractional quantities, non-string
+  text fields and unknown columns even when called directly or over the HTTP API.
+  Project patches validate name/status/types; `AddProject` rejects blank names;
+  `NextFreeBin` rejects department/section digits outside 0–9.
+- **Undo fidelity**: delete and merge undo now restore the original `counted_at`
+  timestamp; merge undo snapshots and restores exact BOM rows for both items
+  (including a project that referenced both), with legacy payload fallback.
+- **Git auto-update safety**: refuses a dirty working tree before rebuilding as
+  well as before merging (retry after failed build), and rejects option-like or
+  whitespace-containing remote/branch names.
+- **Server URL validation**: rewritten with `net/url`; rejects embedded
+  credentials even without a path, empty hostnames like `http://:8139`, query/
+  fragment, whitespace and non-http(s) schemes. Config load/save tests added.
+- **Startup update apply**: `serve`/`daemon`/`host`/`update` exclusion is
+  case-insensitive to match command dispatch.
+
+### Added
+
+- `docs/BUILDPLAN.md` ordered build plan and release gates.
+- `docs/reviews/2026-12-26-senior-audit.md` audit findings/resolutions.
+- `internal/config/config_test.go`, new store/update regression tests.
+
 ## v0.1.0 — 2026-12-26
 
 Initial command-first branch-out from INV.OS, documented with the Ularis doc

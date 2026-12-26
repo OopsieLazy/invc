@@ -126,6 +126,8 @@ See [`docs/updates.md`](docs/updates.md).
 - [`MANUAL.md`](MANUAL.md) — command and operations manual
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, boundaries, invariants
 - [`docs/roadmap.md`](docs/roadmap.md) — approved scope and deferred work
+- [`docs/BUILDPLAN.md`](docs/BUILDPLAN.md) — ordered engineering build plan and release gates
+- [`docs/reviews/2026-12-26-senior-audit.md`](docs/reviews/2026-12-26-senior-audit.md) — senior audit findings and resolutions
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — current verified state and next step
 - [`docs/scanning.md`](docs/scanning.md) — scanning today and ML Scan Identifier plan
 - [`docs/sync.md`](docs/sync.md) — shared-store model and the Tailscale phone fix

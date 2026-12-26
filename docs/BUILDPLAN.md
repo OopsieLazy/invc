@@ -1,0 +1,114 @@
+# INVC build plan
+
+This is the working build plan derived from the roadmap and the 2026-12-26 senior
+audit. `docs/roadmap.md` records owner-approved milestones;
+this file records the ordered engineering phases, acceptance gates, effort and
+dependencies so another agent can pick up without chat history.
+
+**Current release line:** v0.1.x (Go, command-first, single binary, SQLite).
+**Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
+future ADR.
+
+## Phase 0 — Baseline (done, v0.1.0)
+
+- [x] Command-first Go CLI + REPL; git-style commands; plain text output.
+- [x] SQLite store with INV.OS CRUD invariants (transaction + log/undo, permanent
+      C-IDs, Dewey bins, FTS trigram search, shelf counters, atomic build, bulk
+      import undo, backup).
+- [x] Projects/BOM, count log, attribution (`who`), doctor/merge, CSV import/export.
+- [x] QR labels + `scan` CLI/stdin actions + bare hosted `/scan` phone page.
+      ML Scan Identifier plan documented only (`docs/scanning.md`).
+- [x] `serve` co-hosting with base path, token, private-network guard, CSP/security
+      headers; `remote.Store` shared-store client (no local replica).
+- [x] Auto-update: git fetch/ff-only/rebuild, authenticated push with SHA-256 +
+      version validation, inbox manifests; atomic activation/restart; real v1→v2
+      push and real git update smokes.
+- [x] Docs + AGENTS/deepseek + ADRs 0001–0005 + skills + annotated tag `v0.1.0`.
+- [x] Tailscale iPhone additions bug root-caused/fixed in Ularis desktop sync
+      (`eaffd7d`).
+
+## Phase 1 — Audit hardening (done, v0.1.1)
+
+Acceptance: every high/medium audit finding fixed with regression tests; full gate
+green; no API/CLI breakage.
+
+- [x] **P1.1 CID reuse fix** in `BulkAdd` (reserve from `sqlite_sequence` too) +
+      regression test (Effort S, Critical invariant).
+- [x] **P1.2 Store-boundary validation**: item/project patches typed and range
+      checked, invalid bins/quantities/names rejected before SQL; tests (Effort M).
+- [x] **P1.3 Undo fidelity**: restore `counted_at` on delete/merge undo; exact BOM
+      snapshot/restore on merge undo with legacy payload fallback; tests (Effort M).
+- [x] **P1.4 Git updater safety**: clean-tree check before merge *or* rebuild;
+      reject option-like remote/branch args; tests (Effort S).
+- [x] **P1.5 URL validation**: `net/url` based server-URL checks (credentials,
+      empty host, whitespace, query/fragment); config tests (Effort S).
+- [x] **P1.6 Startup apply case-insensitivity** for serve aliases; audit note.
+- [x] **P1.7 `internal/config` tests**.
+
+## Phase 2 — Polish and hardening next (v0.1.x, next up)
+
+Ordered by risk-reduction per hour; no new runtime dependencies.
+
+- [ ] **P2.1 CSV export formula-injection guard**: prefix risky text cells
+      (`= + - @` at start) and document/import-strip behavior; test round-trip.
+      (Effort S, Security)
+- [ ] **P2.2 Remote client hardening**: cap response body size, surface server JSON
+      error bodies consistently (including non-2xx build paths), test with httptest
+      malicious/large response. (Effort S)
+- [ ] **P2.3 Service-manager update test**: test `serve --exit-on-update` exits 0
+      after activation without spawning a child (subprocess test). (Effort M)
+- [ ] **P2.4 Backup ergonomics**: `backup` with timestamped default path option and
+      integrity open-check after write; docs for cron/systemd timer. (Effort S)
+- [ ] **P2.5 Optional C-ID label sheet** (`labels items` printing C-ID QR/Code-128
+      payloads) and scan payload support `C-0042` already works for typed scans;
+      decide QR payload format in ADR if changed. (Effort M)
+- [ ] **P2.6 API reference doc**: generated/curated table of `/api/v1` routes with
+      curl examples and auth/CSRF notes (`docs/api.md`). (Effort S)
+
+## Phase 3 — ML Scan Identifier (gated; owner approval required)
+
+Follow `docs/scanning.md`; no model/runtime in the core binary. Each phase exits
+with an ADR and metrics before the next starts.
+
+- [ ] **P3.0 Data/eval harness** (local consented calibration images, metrics for
+      top-1/top-5/unknown/latency/size). Effort M, no product dependency.
+- [ ] **P3.1 Deterministic improvements**: OCR/text part-number extraction into
+      existing search; more label payloads; lighting hints. Effort M.
+- [ ] **P3.2 Optional local embedding helper** (Rust or Python helper process under
+      `identify` adapter contract; opt-in, no telemetry, human-confirmed actions).
+      Effort L; needs ADR for dependency/runtime.
+- [ ] **P3.3 On-device small classifier** / user-trained variant if metrics justify.
+      Effort L.
+
+## Phase 4 — Packaging, deployment, release (owner ops + wrap-up)
+
+- [ ] **P4.1 Windows service wrapper/installer script** (NSSM/Task Scheduler or
+      native service) using `deploy/invc.service` as behavior reference. Effort M.
+- [ ] **P4.2 Linux package/install helper** (binary + systemd user unit + env file;
+      optional `.deb`/tarball). Effort M.
+- [ ] **P4.3 CI workflow** (GitHub Actions or local script): gofmt/vet/test, cross
+      build, checksum artifact, annotated tag release on verified main. Effort M.
+- [ ] **P4.4 Signed Windows binaries** (owner certificate purchase; build script
+      already prints unsigned). Effort external; blocked on owner.
+- [ ] **P4.5 Register/update `INVC_SOURCE_URL`** and publish repository release per
+      AGPL §13 when the owner chooses a hosting target.
+
+## Release gates (every version)
+
+1. `gofmt -l .` empty.
+2. `go vet ./...` clean.
+3. `go test ./...` all pass.
+4. `scripts/build.ps1 -Version vX.Y.Z` or `scripts/build.sh vX.Y.Z` cross-builds +
+   `SHA256SUMS`.
+5. Real binary smoke: CLI workflow, serve/phone/remote visibility, and if
+   update/activation touched, push v1→v2 restart proof.
+6. `CHANGELOG.md`, `docs/HANDOFF.md`, `docs/known-issues.md` (and ADR if decision)
+   updated honestly; annotated SemVer tag on verified `main`.
+
+## Non-goals (do not pull into this plan without a new owner decision)
+
+- Node graph/3D UI, web dashboard, themes, browser PWA product.
+- Accounts/permissions beyond shared-token door lock and free `who` attribution.
+- Offline multi-master replica merge (shared store is deliberate).
+- ERP purchasing/accounting/shipping, lot/serial/expiry tracking.
+- Rewriting the core in Rust/Python (ADR 0005 unless superseded).

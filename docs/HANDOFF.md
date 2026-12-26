@@ -105,6 +105,22 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   `fix(sync): always merge remote snapshots so phone additions pull automatically`
   (`eaffd7d`); working tree clean.
 
+## Audit and build plan (2026-12-26 follow-up)
+
+- **Senior audit** completed with fixes before release: BulkAdd honored
+  `sqlite_sequence` (no CID reuse after delete), store-boundary validation
+  (bins/qty/min/name/types), undo restores `counted_at` and exact merge BOM rows,
+  git updater refuses dirty tree before rebuild and validates remote/branch,
+  `net/url` server URL validation with credentials/empty-host rejection,
+  case-insensitive serve alias startup exclusion, config tests added. Details:
+  `docs/reviews/2026-12-26-senior-audit.md`.
+- **Build plan** created at `docs/BUILDPLAN.md` (Phases 0–4, release gates,
+  non-goals). Phase 1 complete; next Phase 2 polish items listed there.
+- **Release:** v0.1.1 changelog entry added; annotated tag placed on verified
+  `main` after this chunk. Verification: `gofmt -l .` empty, `go vet ./...`,
+  `go test ./...` all pass, cross-build script + real-binary app test at end of
+  chunk.
+
 ## Next step
 
 Owner review of v0.1 INVC, then decide whether to:
