@@ -1,0 +1,673 @@
+package server
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"invc/internal/store"
+)
+
+func (s *Server) routes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/health", s.health)
+	mux.HandleFunc("GET /api/v1/stats", s.stats)
+
+	mux.HandleFunc("GET /api/v1/items", s.listItems)
+	mux.HandleFunc("POST /api/v1/items", s.addItem)
+	mux.HandleFunc("POST /api/v1/items/bulk", s.bulkAdd)
+	mux.HandleFunc("POST /api/v1/items/bulk-update", s.bulkUpdate)
+	mux.HandleFunc("POST /api/v1/items/merge", s.mergeItems)
+	mux.HandleFunc("GET /api/v1/items/{cid}", s.getItem)
+	mux.HandleFunc("PATCH /api/v1/items/{cid}", s.patchItem)
+	mux.HandleFunc("DELETE /api/v1/items/{cid}", s.deleteItem)
+	mux.HandleFunc("POST /api/v1/items/{cid}/qty", s.adjustQty)
+	mux.HandleFunc("POST /api/v1/items/{cid}/count", s.recordCount)
+	mux.HandleFunc("GET /api/v1/countlog", s.countLog)
+	mux.HandleFunc("GET /api/v1/bins/next", s.nextBin)
+
+	mux.HandleFunc("GET /api/v1/depts", s.listDepts)
+	mux.HandleFunc("PUT /api/v1/depts/{n}", s.putDept)
+	mux.HandleFunc("GET /api/v1/sections", s.listSections)
+	mux.HandleFunc("PUT /api/v1/sections/{code}", s.putSection)
+
+	mux.HandleFunc("GET /api/v1/projects", s.listProjects)
+	mux.HandleFunc("POST /api/v1/projects", s.addProject)
+	mux.HandleFunc("GET /api/v1/projects/{pid}", s.getProject)
+	mux.HandleFunc("PATCH /api/v1/projects/{pid}", s.patchProject)
+	mux.HandleFunc("DELETE /api/v1/projects/{pid}", s.deleteProject)
+	mux.HandleFunc("POST /api/v1/projects/{pid}/active", s.activateProject)
+	mux.HandleFunc("GET /api/v1/projects/{pid}/bom", s.projectBom)
+	mux.HandleFunc("POST /api/v1/projects/{pid}/build", s.buildProject)
+	mux.HandleFunc("PUT /api/v1/projects/{pid}/bom/{cid}", s.putBomLine)
+	mux.HandleFunc("DELETE /api/v1/projects/{pid}/bom/{cid}", s.deleteBomLine)
+	mux.HandleFunc("GET /api/v1/shared-parts", s.sharedParts)
+
+	mux.HandleFunc("GET /api/v1/log", s.listLog)
+	mux.HandleFunc("POST /api/v1/undo", s.undo)
+	mux.HandleFunc("GET /api/v1/meta/{key}", s.getMeta)
+	mux.HandleFunc("PUT /api/v1/meta/{key}", s.putMeta)
+
+	mux.HandleFunc("GET /api/v1/scan", s.scanLookup)
+	mux.HandleFunc("GET /api/v1/update/status", s.updateStatus)
+	mux.HandleFunc("POST /api/v1/update", s.pushUpdate)
+
+	mux.HandleFunc("GET /scan", s.scanPage)
+	mux.HandleFunc("GET /{$}", s.infoPage)
+}
+
+func (s *Server) health(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.St.Stats(r.Context()); err != nil {
+		writeErr(w, http.StatusServiceUnavailable, err)
+		return
+	}
+	body := map[string]any{
+		"ok": true, "service": "invc", "version": s.Version, "basePath": s.BasePath,
+	}
+	if s.UpdateMgr != nil {
+		if man, _, err := s.UpdateMgr.Pending(); err == nil && man != nil {
+			body["pendingUpdate"] = man.Version
+		}
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
+	st, err := s.St.Stats(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func intParam(r *http.Request, key string) (*int, error) {
+	raw := r.URL.Query().Get(key)
+	if raw == "" {
+		return nil, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s must be a number", key)
+	}
+	return &n, nil
+}
+
+func pathInt(r *http.Request, key string) (int64, error) {
+	n, err := strconv.ParseInt(r.PathValue(key), 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("%s must be a number", key)
+	}
+	return n, nil
+}
+
+func (s *Server) listItems(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	iq := store.ItemQuery{
+		Search: q.Get("q"), Sort: q.Get("sort"), Desc: q.Get("desc") == "1",
+		LowSet: q.Get("low") == "1", Approx: q.Get("approx") == "1",
+	}
+	for _, p := range []struct {
+		key string
+		dst **int
+	}{{"bin", &iq.Bin}, {"dept", &iq.Dept}, {"sec", &iq.Sec}} {
+		v, err := intParam(r, p.key)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		*p.dst = v
+	}
+	if v, err := intParam(r, "limit"); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	} else if v != nil {
+		iq.Limit = *v
+	}
+	if v, err := intParam(r, "offset"); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	} else if v != nil {
+		iq.Offset = *v
+	}
+	page, err := s.St.Items(r.Context(), iq)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
+}
+
+func (s *Server) getItem(w http.ResponseWriter, r *http.Request) {
+	cid, err := pathInt(r, "cid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	it, err := s.St.Item(r.Context(), cid)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, it)
+}
+
+func (s *Server) addItem(w http.ResponseWriter, r *http.Request) {
+	var it store.Item
+	if err := readJSON(w, r, &it, 64<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if strings.TrimSpace(it.Name) == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("name is required"))
+		return
+	}
+	if it.Bin < 0 || it.Bin > 9999 {
+		writeErr(w, http.StatusBadRequest, errors.New("bin must be a 4-digit number"))
+		return
+	}
+	out, err := s.St.AddItem(r.Context(), it)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (s *Server) bulkAdd(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Source string       `json:"source"`
+		Items  []store.Item `json:"items"`
+	}
+	if err := readJSON(w, r, &body, 64<<20); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	for i, it := range body.Items {
+		if strings.TrimSpace(it.Name) == "" {
+			writeErr(w, http.StatusBadRequest, fmt.Errorf("row %d has no name", i+1))
+			return
+		}
+		if it.Bin < 0 || it.Bin > 9999 {
+			writeErr(w, http.StatusBadRequest, fmt.Errorf("row %d has bin %d", i+1, it.Bin))
+			return
+		}
+	}
+	n, err := s.St.BulkAdd(r.Context(), body.Items, body.Source)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int{"added": n})
+}
+
+func (s *Server) bulkUpdate(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Patches []store.ItemPatch `json:"patches"`
+		What    string            `json:"what"`
+	}
+	if err := readJSON(w, r, &body, 4<<20); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	n, err := s.St.BulkUpdate(r.Context(), body.Patches, body.What)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"changed": n})
+}
+
+func (s *Server) mergeItems(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Keep int64 `json:"keep"`
+		Drop int64 `json:"drop"`
+	}
+	if err := readJSON(w, r, &body, 64<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.St.MergeItems(r.Context(), body.Keep, body.Drop); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) patchItem(w http.ResponseWriter, r *http.Request) {
+	cid, err := pathInt(r, "cid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var patch map[string]any
+	if err := readJSON(w, r, &patch, 64<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	for _, k := range []string{"bin", "qty", "min"} {
+		if f, ok := patch[k].(float64); ok {
+			patch[k] = int(f)
+		}
+	}
+	out, err := s.St.UpdateItem(r.Context(), cid, patch)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) deleteItem(w http.ResponseWriter, r *http.Request) {
+	cid, err := pathInt(r, "cid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.St.DeleteItem(r.Context(), cid); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) adjustQty(w http.ResponseWriter, r *http.Request) {
+	cid, err := pathInt(r, "cid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var body struct {
+		Delta int `json:"delta"`
+	}
+	if err := readJSON(w, r, &body, 4<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if body.Delta == 0 {
+		writeErr(w, http.StatusBadRequest, errors.New("delta must be non-zero"))
+		return
+	}
+	out, err := s.St.AdjustQty(r.Context(), cid, body.Delta)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) recordCount(w http.ResponseWriter, r *http.Request) {
+	cid, err := pathInt(r, "cid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var body struct {
+		Actual int    `json:"actual"`
+		Scope  string `json:"scope"`
+	}
+	if err := readJSON(w, r, &body, 4<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	out, err := s.St.RecordCount(r.Context(), cid, body.Actual, body.Scope)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) countLog(w http.ResponseWriter, r *http.Request) {
+	limit := 100
+	if v, err := intParam(r, "limit"); err == nil && v != nil {
+		limit = *v
+	}
+	rows, err := s.St.CountLog(r.Context(), limit)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rows)
+}
+
+func (s *Server) nextBin(w http.ResponseWriter, r *http.Request) {
+	dept, err := intParam(r, "dept")
+	if err != nil || dept == nil {
+		writeErr(w, http.StatusBadRequest, errors.New("dept is required"))
+		return
+	}
+	sec, err := intParam(r, "sec")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	d := 0
+	if sec != nil {
+		d = *sec
+	}
+	bin, err := s.St.NextFreeBin(r.Context(), *dept, d)
+	if err != nil {
+		writeErr(w, http.StatusConflict, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"bin": bin})
+}
+
+func (s *Server) listDepts(w http.ResponseWriter, r *http.Request) {
+	d, err := s.St.Depts(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+func (s *Server) putDept(w http.ResponseWriter, r *http.Request) {
+	n, err := pathInt(r, "n")
+	if err != nil || n < 0 || n > 9 {
+		writeErr(w, http.StatusBadRequest, errors.New("department must be 0-9"))
+		return
+	}
+	var body struct {
+		Label string `json:"label"`
+	}
+	if err := readJSON(w, r, &body, 4<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.St.SetDept(r.Context(), int(n), body.Label); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"n": n, "label": body.Label})
+}
+
+func (s *Server) listSections(w http.ResponseWriter, r *http.Request) {
+	dept := -1
+	if v, err := intParam(r, "dept"); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	} else if v != nil {
+		dept = *v
+	}
+	secs, err := s.St.Sections(r.Context(), dept)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, secs)
+}
+
+func (s *Server) putSection(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Label string `json:"label"`
+	}
+	if err := readJSON(w, r, &body, 4<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.St.SetSection(r.Context(), r.PathValue("code"), body.Label); err != nil {
+		writeErr(w, http.StatusConflict, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"code": r.PathValue("code"), "label": body.Label})
+}
+
+func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
+	p, err := s.St.Projects(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+func (s *Server) getProject(w http.ResponseWriter, r *http.Request) {
+	pid, err := pathInt(r, "pid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	p, err := s.St.Project(r.Context(), pid)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+func (s *Server) addProject(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := readJSON(w, r, &body, 4<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if strings.TrimSpace(body.Name) == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("a project needs a name"))
+		return
+	}
+	p, err := s.St.AddProject(r.Context(), strings.TrimSpace(body.Name))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, p)
+}
+
+func (s *Server) patchProject(w http.ResponseWriter, r *http.Request) {
+	pid, err := pathInt(r, "pid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var patch map[string]any
+	if err := readJSON(w, r, &patch, 16<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	p, err := s.St.UpdateProject(r.Context(), pid, patch)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request) {
+	pid, err := pathInt(r, "pid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.St.DeleteProject(r.Context(), pid); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) activateProject(w http.ResponseWriter, r *http.Request) {
+	pid, err := pathInt(r, "pid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.St.SetActiveProject(r.Context(), pid); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int64{"active": pid})
+}
+
+func (s *Server) projectBom(w http.ResponseWriter, r *http.Request) {
+	pid, err := pathInt(r, "pid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	lines, err := s.St.Bom(r.Context(), pid)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, lines)
+}
+
+func (s *Server) putBomLine(w http.ResponseWriter, r *http.Request) {
+	pid, err := pathInt(r, "pid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	cid, err := pathInt(r, "cid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var body struct {
+		Need int `json:"need"`
+	}
+	if err := readJSON(w, r, &body, 4<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.St.SetBomLine(r.Context(), pid, cid, body.Need); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	lines, err := s.St.Bom(r.Context(), pid)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, lines)
+}
+
+func (s *Server) deleteBomLine(w http.ResponseWriter, r *http.Request) {
+	pid, err := pathInt(r, "pid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	cid, err := pathInt(r, "cid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.St.RemoveBomLine(r.Context(), pid, cid); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) sharedParts(w http.ResponseWriter, r *http.Request) {
+	sp, err := s.St.SharedParts(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, sp)
+}
+
+func (s *Server) buildProject(w http.ResponseWriter, r *http.Request) {
+	pid, err := pathInt(r, "pid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var body struct {
+		Partial bool `json:"partial"`
+	}
+	if err := readJSON(w, r, &body, 4<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	taken, short, err := s.St.BuildProject(r.Context(), pid, body.Partial)
+	if store.ErrShort(err) {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "not enough stock", "short": short})
+		return
+	}
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"taken": taken, "short": short})
+}
+
+func (s *Server) listLog(w http.ResponseWriter, r *http.Request) {
+	limit, offset := 20, 0
+	if v, err := intParam(r, "limit"); err == nil && v != nil {
+		limit = *v
+	}
+	if v, err := intParam(r, "offset"); err == nil && v != nil {
+		offset = *v
+	}
+	q := store.LogQuery{Limit: limit, Offset: offset, Operator: r.URL.Query().Get("by")}
+	if v, err := intParam(r, "cid"); err == nil && v != nil {
+		cid := int64(*v)
+		q.CID = &cid
+	}
+	page, err := s.St.Log(r.Context(), q)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
+}
+
+func (s *Server) undo(w http.ResponseWriter, r *http.Request) {
+	e, err := s.St.Undo(r.Context())
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusOK, map[string]any{"undone": false, "reason": "nothing left to undo"})
+		return
+	}
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"undone": true, "entry": e})
+}
+
+func (s *Server) getMeta(w http.ResponseWriter, r *http.Request) {
+	v, err := s.St.Meta(r.Context(), r.PathValue("key"))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"key": r.PathValue("key"), "value": v})
+}
+
+func (s *Server) putMeta(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Value string `json:"value"`
+	}
+	if err := readJSON(w, r, &body, 64<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.St.SetMeta(r.Context(), r.PathValue("key"), body.Value); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"key": r.PathValue("key"), "value": body.Value})
+}
+
+func (s *Server) infoPage(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	fmt.Fprintf(w, "invc %s — inventory command server\n", s.Version)
+	fmt.Fprintf(w, "base path: %s\n", orRoot(s.BasePath))
+	fmt.Fprintln(w, "routes: /api/v1/health  /api/v1/scan?code=...  /scan")
+	fmt.Fprintln(w, "the terminal is the interface: run `invc help` on the command line.")
+}
+
+func orRoot(p string) string {
+	if p == "" {
+		return "/"
+	}
+	return p
+}

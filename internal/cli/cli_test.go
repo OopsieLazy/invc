@@ -1,0 +1,313 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/csv"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"invc/internal/config"
+	"invc/internal/store"
+)
+
+func testApp(t *testing.T) (*App, *store.SQLite) {
+	t.Helper()
+	t.Setenv("INVC_DATA_DIR", t.TempDir())
+	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "cli.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	var out bytes.Buffer
+	app := New(db, config.Config{Operator: "tester"}, &out, strings.NewReader(""), false,
+		"test", "source", config.DataDir())
+	return app, db
+}
+
+func (a *App) buf() *bytes.Buffer { return a.Out.(*bytes.Buffer) }
+
+func (a *App) runLine(t *testing.T, line string) (string, error) {
+	t.Helper()
+	a.buf().Reset()
+	args, err := SplitArgs(line)
+	if err != nil {
+		t.Fatalf("split %q: %v", line, err)
+	}
+	err = a.Exec(args)
+	return a.buf().String(), err
+}
+
+func TestCLIWorkflowCRUDProjectsScanLabels(t *testing.T) {
+	a, db := testApp(t)
+	ctx := a.ctx()
+
+	out, err := a.runLine(t, `add "10k resistor" x50`)
+	if err != nil || !strings.Contains(out, "C-001") || !strings.Contains(out, "1101") {
+		t.Fatalf("add output=%q err=%v", out, err)
+	}
+	if _, err := a.runLine(t, `add "ESP32 DevKit" x2 @1601 --min 2 --value "3.3V"`); err != nil {
+		t.Fatal(err)
+	}
+	// take, clamp, undo
+	if out, err := a.runLine(t, "take C-001 5"); err != nil || !strings.Contains(out, "qty 45") {
+		t.Fatalf("take out=%q err=%v", out, err)
+	}
+	if _, err := a.runLine(t, "undo"); err != nil {
+		t.Fatal(err)
+	}
+	it, _ := db.Item(ctx, 1)
+	if it.Qty != 50 {
+		t.Fatalf("undo take qty=%d", it.Qty)
+	}
+	// take by unique bin ref
+	if out, err := a.runLine(t, "take 1101 2"); err != nil || !strings.Contains(out, "qty 48") {
+		t.Fatalf("take by bin out=%q err=%v", out, err)
+	}
+	// search, info, low
+	if out, err := a.runLine(t, "find resistor"); err != nil || !strings.Contains(out, "C-001") {
+		t.Fatalf("find out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "info C-002"); err != nil || !strings.Contains(out, "ESP32 DevKit") || !strings.Contains(out, "1601") {
+		t.Fatalf("info out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "low"); err != nil || !strings.Contains(out, "C-002") {
+		t.Fatalf("low out=%q err=%v", out, err)
+	}
+	// who attribution: `who` persists locally and stamps subsequent writes
+	if _, err := a.runLine(t, "who dave"); err != nil {
+		t.Fatal(err)
+	}
+	if a.Cfg.Operator != "dave" {
+		t.Fatalf("operator = %q", a.Cfg.Operator)
+	}
+	if _, err := a.runLine(t, "stock C-002 2"); err != nil {
+		t.Fatal(err)
+	}
+	logPage, _ := db.Log(ctx, store.LogQuery{Limit: 1})
+	if len(logPage.Rows) == 0 || logPage.Rows[0].Operator != "dave" {
+		t.Fatalf("latest log operator = %+v", logPage.Rows)
+	}
+	// del + undo restores same cid
+	if _, err := a.runLine(t, "del C-001"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Item(ctx, 1); err == nil {
+		t.Fatal("item still exists after del")
+	}
+	if _, err := a.runLine(t, "undo"); err != nil {
+		t.Fatal(err)
+	}
+	if it, err := db.Item(ctx, 1); err != nil || it.Qty != 48 || it.Name != "10k resistor" {
+		t.Fatalf("restored=%+v err=%v", it, err)
+	}
+
+	// projects and atomic build
+	if out, err := a.runLine(t, "project new drone"); err != nil || !strings.Contains(out, "P-001") {
+		t.Fatalf("project new out=%q err=%v", out, err)
+	}
+	if _, err := a.runLine(t, `project add drone C-001 2`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.runLine(t, `project add drone C-002 1`); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := a.runLine(t, "project drone"); err != nil || !strings.Contains(out, "ready: 2/2 lines (100%)") {
+		t.Fatalf("project report out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "build drone"); err != nil || !strings.Contains(out, "took 3 pieces") {
+		t.Fatalf("build out=%q err=%v", out, err)
+	}
+	it1, _ := db.Item(ctx, 1)
+	it2, _ := db.Item(ctx, 2)
+	if it1.Qty != 46 || it2.Qty != 3 {
+		t.Fatalf("after build qty1=%d qty2=%d", it1.Qty, it2.Qty)
+	}
+	if _, err := a.runLine(t, "undo"); err != nil {
+		t.Fatal(err)
+	}
+	it1, _ = db.Item(ctx, 1)
+	it2, _ = db.Item(ctx, 2)
+	if it1.Qty != 48 || it2.Qty != 4 {
+		t.Fatalf("after build undo qty1=%d qty2=%d", it1.Qty, it2.Qty)
+	}
+	// shortage refuses and leaves stock untouched
+	if _, err := a.runLine(t, `project add drone C-002 99`); err != nil {
+		t.Fatal(err)
+	}
+	out, err = a.runLine(t, "build drone")
+	if err == nil || !strings.Contains(out, "not enough stock") {
+		t.Fatalf("shortage build err=%v out=%q", err, out)
+	}
+	it2, _ = db.Item(ctx, 2)
+	if it2.Qty != 4 {
+		t.Fatalf("shortage build consumed stock: qty=%d", it2.Qty)
+	}
+	if _, err := a.runLine(t, "undo"); err != nil { // undo BOM line change
+		t.Fatal(err)
+	}
+	// project delete + undo
+	if _, err := a.runLine(t, "project del drone"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.runLine(t, "undo"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := a.runLine(t, "project list"); err != nil || !strings.Contains(out, "drone") {
+		t.Fatalf("project list after undo out=%q err=%v", out, err)
+	}
+
+	// scan resolves bin codes and applies actions
+	if out, err := a.runLine(t, "scan INV:1601"); err != nil || !strings.Contains(out, "ESP32 DevKit") {
+		t.Fatalf("scan bin out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "scan --action take --qty 2 C-002"); err != nil || !strings.Contains(out, "now qty 2") {
+		t.Fatalf("scan take out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "scan --action count --actual 7 C-002"); err != nil || !strings.Contains(out, "counted") {
+		t.Fatalf("scan count out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "scan INV:9999"); err != nil || !strings.Contains(out, "empty") {
+		t.Fatalf("scan empty bin out=%q err=%v", out, err)
+	}
+
+	// labels HTML contains a QR SVG for each bin
+	labelFile := filepath.Join(t.TempDir(), "labels.html")
+	if out, err := a.runLine(t, "labels -o "+labelFile); err != nil || !strings.Contains(out, "wrote") {
+		t.Fatalf("labels out=%q err=%v", out, err)
+	}
+	html, err := os.ReadFile(labelFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(html), "<svg") || !strings.Contains(string(html), "INV") || strings.Count(string(html), `class="lbl"`) != 2 {
+		t.Fatalf("unexpected labels HTML (%d bytes)", len(html))
+	}
+
+	// export then import into a fresh database (round trip)
+	exportFile := filepath.Join(t.TempDir(), "export.csv")
+	if _, err := a.runLine(t, "export "+exportFile); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := readCSVFile(exportFile)
+	if err != nil || len(rows) != 3 || rows[0][0] != "cid" || rows[1][1] != "10k resistor" {
+		t.Fatalf("export rows=%v err=%v", rows, err)
+	}
+	a2, _ := testApp(t)
+	if out, err := a2.runLine(t, "template"); err != nil || !strings.HasPrefix(out, "name,bin,qty,min") {
+		t.Fatalf("template out=%q err=%v", out, err)
+	}
+	importFile := filepath.Join(t.TempDir(), "in.csv")
+	content := "name,bin,qty,min,value,pkg,part,supplier,source,link,notes\n" +
+		"Bolt M3,,4,2,,,,\nCapacitor 100µF,1201,10,2,100uF,0805,,,,\n"
+	if err := os.WriteFile(importFile, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := a2.runLine(t, "import "+importFile); err != nil || !strings.Contains(out, "imported 2 items") {
+		t.Fatalf("import out=%q err=%v", out, err)
+	}
+	page, _ := a2.St.Items(a2.ctx(), store.ItemQuery{Sort: "bin"})
+	if len(page.Rows) != 2 {
+		t.Fatalf("imported rows = %+v", page.Rows)
+	}
+	byName := map[string]store.Item{}
+	for _, row := range page.Rows {
+		byName[row.Name] = row
+	}
+	if byName["Bolt M3"].Bin != 2101 || byName["Bolt M3"].Min != 2 || byName["Capacitor 100µF"].Value != "100uF" {
+		t.Fatalf("imported rows = %+v", page.Rows)
+	}
+	if out, err := a2.runLine(t, "undo"); err != nil || !strings.Contains(out, "undid") || !strings.Contains(out, "imported 2 items") {
+		t.Fatalf("import undo out=%q err=%v", out, err)
+	}
+	page, _ = a2.St.Items(a2.ctx(), store.ItemQuery{})
+	if len(page.Rows) != 0 {
+		t.Fatalf("import undo left %d rows", len(page.Rows))
+	}
+
+	// doctor detects duplicates and merge fixes them (undoable)
+	_, _ = a.runLine(t, `add "10k resistor" x1 @1102`)
+	if out, err := a.runLine(t, "doctor"); err != nil || !strings.Contains(out, "duplicate") {
+		t.Fatalf("doctor out=%q err=%v", out, err)
+	}
+}
+
+func readCSVFile(path string) ([][]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return csv.NewReader(f).ReadAll()
+}
+
+func TestCLIRepositoryAndRenderingEdgeCases(t *testing.T) {
+	a, _ := testApp(t)
+	// unknown command is a search, never an error
+	if out, err := a.runLine(t, "10k resistor"); err != nil || !strings.Contains(out, "no matches") {
+		t.Fatalf("unknown-as-search out=%q err=%v", out, err)
+	}
+	// piped REPL executes lines and stops at exit
+	a.In = strings.NewReader("add \"widget\" x2\nlist\nexit\nadd never\n")
+	a.IsTTY = false
+	a.buf().Reset()
+	if err := a.RunREPL(); err != nil {
+		t.Fatal(err)
+	}
+	out := a.buf().String()
+	if !strings.Contains(out, "C-001") || strings.Contains(out, "never") {
+		t.Fatalf("repl out=%q", out)
+	}
+	// invalid inputs fail clearly
+	for _, line := range []string{"add", "take C-001 0", "edit C-001 bin=abc", "move C-001 10000", "del C-999"} {
+		if _, err := a.runLine(t, line); err == nil {
+			t.Errorf("%q should have failed", line)
+		}
+	}
+	// save/load config round trip stays under INVC_DATA_DIR
+	if _, err := a.runLine(t, "config server https://example.com/invc/"); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil || cfg.ServerURL != "https://example.com/invc" {
+		t.Fatalf("saved config = %+v err=%v", cfg, err)
+	}
+	if _, err := a.runLine(t, "config server ftp://bad"); err == nil {
+		t.Fatal("ftp server URL should fail")
+	}
+}
+
+func TestQRMatrix(t *testing.T) {
+	if qrMatrix("this payload is much too long") != nil {
+		t.Fatal("payload >14 bytes should be rejected")
+	}
+	for _, payload := range []string{"INV:1101", "INV:9999", "INV:0000", "INV:1"} {
+		m := qrMatrix(payload)
+		if m == nil || len(m) != 21 || len(m[0]) != 21 {
+			t.Fatalf("%q matrix shape wrong", payload)
+		}
+		// finder pattern at top-left: outer ring dark, inner 3x3 dark, separator white
+		for i := 0; i < 7; i++ {
+			for j := 0; j < 7; j++ {
+				on := i == 0 || i == 6 || j == 0 || j == 6 || (i >= 2 && i <= 4 && j >= 2 && j <= 4)
+				want := 0
+				if on {
+					want = 1
+				}
+				if m[i][j] != want {
+					t.Fatalf("%q finder[%d][%d]=%d want %d", payload, i, j, m[i][j], want)
+				}
+			}
+		}
+		if m[7][7] != 0 || m[8][8] == -1 {
+			t.Fatalf("%q separator/format not set", payload)
+		}
+		if qrSVG(payload) == "" || !strings.Contains(qrSVG(payload), "<svg") {
+			t.Fatalf("%q svg empty", payload)
+		}
+	}
+	if qrMatrix("INV:1101")[13][13] != qrMatrix("INV:1101")[13][13] {
+		t.Fatal("non-deterministic QR")
+	}
+}

@@ -1,0 +1,150 @@
+# INVC
+
+**The inventory command.** One Go binary, one SQLite file, typed commands. No
+graph, no dashboard, no browser framework, no account, no telemetry.
+
+INVC is the deliberately stripped-down branch of INV.OS for people who live in a
+terminal: same Dewey-style bin numbering, same permanent C-IDs, same transactional
+undo, same search — with the graph and web glitter removed. It keeps scanning,
+prints QR bin labels, runs alongside other hosted apps under its own base path, and
+can update itself automatically from a git checkout or a verified external push.
+
+```
+$ invc add "10k resistor" x50
+C-001    1101  qty 50    min 0    10k resistor
+$ invc take C-001 5
+C-001    1101  qty 45    min 0    10k resistor
+$ invc undo
+undid: took 5 10k resistor (now 45)
+$ invc find 10kohm
+C-001    1101  qty 50    min 0    10k resistor
+```
+
+## Why
+
+An inventory terminal should answer *what is here, where is it, how many, who
+changed it* and get out of the way. INVC is small enough to audit, starts
+instantly, owns an ordinary database file you can copy, and still works when the
+network does not.
+
+## What you get
+
+- **Git-style commands** — one binary, one-shot commands or an interactive prompt.
+  Any unknown word is treated as search, never as an error.
+- **Self-describing bins** — `1101` = department 1, section 1, drawer 01. Category is
+  derived from the number, so it cannot drift from where the part physically is.
+  Rename departments/sections with `set dept` / `set section`.
+- **Permanent IDs** — `C-001`, `C-002`, ... are never reused, even after
+  delete and undo; a printed label always points at one thing.
+- **Real undo** — every mutation is one transaction and one log entry; imports,
+  project builds and merges undo as one step.
+- **Projects / BOM** — add parts to a project, check readiness, and `build` consumes
+  the whole bill of materials atomically (or `build --partial`).
+- **Search that tolerates typing** — fragments anywhere; `100uf` finds `100µF`,
+  `10kohm` finds `10kΩ`.
+- **Cycle count and activity log** — count quantities against expected, attribute
+  changes with `who <name>` (a claim, not a password), `recent [by <name>]`.
+- **Scanning** — print QR labels (`labels`), resolve scanned codes with
+  `invc scan` (typed, piped stdin, or USB wedge), or open the bare `/scan` phone page
+  on a hosted station. A Machine Learning Scan Identifier plan lives in
+  [`docs/scanning.md`](docs/scanning.md).
+- **Co-hosting ready** — bind loopback, choose a base path like `/invc`, set a token
+  and put it behind your existing reverse proxy beside other apps. No route
+  collisions.
+- **Automatic updates** — `serve` can poll a git repo (fast-forward + rebuild) or
+  accept verified pushed binaries; both stage, checksum, validate, activate and
+  restart automatically.
+- **Shared store for phones/laptops** — another `invc` can attach to the station over
+  HTTP (`-server`), and the phone scan page writes the same SQLite database. No
+  local-only replica drift.
+
+## Quick start
+
+Requires Go 1.27+ to build. Pure-Go SQLite means no CGO and easy cross-compiles.
+
+```bash
+go build -ldflags "-X main.version=v0.1.0" -o invc ./cmd/invc
+./invc help                 # command reference
+./invc add "10k resistor" x50
+./invc list
+./invc project new drone
+./invc project add drone C-001 2
+./invc build drone
+./invc undo
+```
+
+No arguments opens the interactive prompt. Piping lines runs them as a script.
+
+## Everyday commands
+
+| Command | What it does |
+| --- | --- |
+| `add <name> [xN] [@BIN] [--min N]` | add an item, auto-filing by keyword into the Dewey sections |
+| `take <C-ID\|bin> <n>` · `stock <C-ID\|bin> <n>` | off the shelf / back on the shelf |
+| `find <text>` or just type | substring search across name, value, package, part, notes, bin, shelf labels |
+| `list [dept\|section\|bin]` · `low [scope]` | browse inventory or low stock |
+| `info <C-ID\|bin>` · `map` · `bins` · `stats` | inspect detail, shelf tree, bins, totals |
+| `move <C-ID> <bin>` · `edit <C-ID> field=value` · `del <C-ID>` | re-bin, edit, delete (undo restores) |
+| `undo` · `recent [by <name>] [n]` · `who <name\|->` | reverse last change, activity log, attribution |
+| `project new/<name>/add/use/rm/del/done` · `build <name>` | bill of materials and atomic build |
+| `count <C-ID\|bin> <actual>` · `countlog` | cycle count and discrepancy history |
+| `import <file.csv\|tsv>` · `export [file]` · `template` | spreadsheet in/out |
+| `backup <file>` · `db` · `health` · `doctor` · `merge` | safety and maintenance |
+| `labels [scope] [-o file.html]` · `scan <code>` | printable QR bin labels and code lookup/actions |
+| `serve --base-path /invc --token ...` | host the shared API + bare `/scan` page |
+| `update` · `push-update` | auto-update status, git check, stage, apply, external push |
+
+Full reference: [`MANUAL.md`](MANUAL.md).
+
+## Hosting beside other apps
+
+```bash
+invc -db /srv/invc/invc.db serve \
+  --addr 127.0.0.1:8139 --base-path /invc --token "$(openssl rand -hex 32)"
+```
+
+Routes live at `/invc/api/v1/...` and `/invc/scan`; put it behind your existing
+Caddy/nginx next to your other apps. Tailscale + `tailscale cert` gives phones
+HTTPS so the camera scanner works. Details and templates are in
+[`docs/hosting.md`](docs/hosting.md) and `deploy/`.
+
+## Automatic updates
+
+- **Git repo:** `invc serve --git-dir /path/to/invc-checkout` fetches the remote,
+  fast-forwards only when clean, rebuilds into a staged binary, validates it, then
+  activates and restarts `serve`.
+- **External push:** `invc push-update invc-new.exe --to https://host/invc --version v1.2.3 --token ...`
+  (or `POST /invc/api/v1/update` with SHA-256 + version headers). The server verifies
+  checksum and that the candidate answers `invc <version>`, stages it, swaps it in
+  with a `.old` backup, and restarts itself.
+- **Inbox drop:** `--inbox /path` watches a folder for a manifest + binary.
+
+See [`docs/updates.md`](docs/updates.md).
+
+## Repository docs
+
+- [`MANUAL.md`](MANUAL.md) — command and operations manual
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — components, boundaries, invariants
+- [`docs/roadmap.md`](docs/roadmap.md) — approved scope and deferred work
+- [`docs/HANDOFF.md`](docs/HANDOFF.md) — current verified state and next step
+- [`docs/scanning.md`](docs/scanning.md) — scanning today and ML Scan Identifier plan
+- [`docs/sync.md`](docs/sync.md) — shared-store model and the Tailscale phone fix
+- [`docs/known-issues.md`](docs/known-issues.md) — honest limits
+- [`docs/decisions/`](docs/decisions/) — ADRs
+- [`docs/skills.md`](docs/skills.md) — repo-scoped skills
+
+## Building and verifying
+
+```bash
+gofmt -l .                      # must be empty
+go vet ./...
+go test ./...
+go build -ldflags "-X main.version=v0.1.0" -o invc ./cmd/invc
+./scripts/build.sh [version]    # cross-builds into dist/ with checksums
+```
+
+## Licence
+
+**AGPL-3.0.** Use it, read it, change it, run it in your shop. If you run a modified
+version somewhere other people can reach it, offer them your changes too. No
+warranty; see [LICENSE](LICENSE).

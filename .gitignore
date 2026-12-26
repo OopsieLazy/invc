@@ -1,0 +1,29 @@
+# local binaries and build output
+/invc
+/invc.exe
+/dist/
+/release/
+*.exe
+*.test
+*.out
+
+# local databases and backups (never commit real inventory data)
+*.db
+*.db-wal
+*.db-shm
+backup*.db
+*.csv
+*.tsv
+labels*.html
+
+# local secrets/config
+.env
+*.env
+!deploy/*.env.example
+*.token
+
+# editor/OS junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

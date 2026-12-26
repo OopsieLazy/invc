@@ -1,0 +1,212 @@
+// Command invc is the INV.CMD inventory terminal: one binary, typed commands,
+// one SQLite file, optional shared hosting and automatic updates.
+//
+//	invc                         # interactive prompt
+//	invc add "10k resistor" x50  # one-shot command
+//	invc -db shop.db serve --base-path /invc
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"invc/internal/cli"
+	"invc/internal/config"
+	"invc/internal/remote"
+	"invc/internal/store"
+	"invc/internal/update"
+)
+
+// version is stamped with: -ldflags "-X main.version=1.2.3"
+var version = "dev"
+
+// sourceURL is stamped at build time for AGPL section 13. A build script should
+// set this to the repository that corresponds to the binary being served.
+var sourceURL = "https://github.com/OopsieLazy/invc"
+
+func main() {
+	os.Exit(run(os.Args[1:]))
+}
+
+func run(argv []string) int {
+	// Global options are accepted before the command: invc [--db P] [--server URL]
+	// [--token T] [--as NAME] <command> [args...]
+	var (
+		dbFlag     string
+		serverFlag string
+		tokenFlag  string
+		asFlag     string
+		showVer    bool
+	)
+	args := argv
+	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
+		arg := args[0]
+		name, eq, hasEq := strings.Cut(arg, "=")
+		next := func() (string, bool) {
+			if hasEq {
+				return eq, true
+			}
+			if len(args) < 2 {
+				return "", false
+			}
+			args = args[1:]
+			return args[0], true
+		}
+		switch name {
+		case "-db", "--db":
+			v, ok := next()
+			if !ok {
+				return fail("--db needs a path")
+			}
+			dbFlag = v
+		case "-server", "--server":
+			v, ok := next()
+			if !ok {
+				return fail("--server needs a URL")
+			}
+			serverFlag = v
+		case "-token", "--token":
+			v, ok := next()
+			if !ok {
+				return fail("--token needs a value")
+			}
+			tokenFlag = v
+		case "-as", "--as":
+			v, ok := next()
+			if !ok {
+				return fail("--as needs a name")
+			}
+			asFlag = v
+		case "-version", "--version":
+			showVer = true
+		case "-h", "--help":
+			args = append([]string{"help"}, args[1:]...)
+			goto parsed
+		default:
+			// A command with its own flags (serve --addr ...) reaches here only if
+			// the first command token itself starts with '-', which is an error.
+			return fail(fmt.Sprintf("unknown global option %q", arg))
+		}
+		args = args[1:]
+	}
+parsed:
+
+	cfg, err := config.Load()
+	if err != nil {
+		return fail(err.Error())
+	}
+	if v := os.Getenv("INVC_DB"); v != "" {
+		cfg.DBPath = v
+	}
+	if v := os.Getenv("INVC_SERVER"); v != "" {
+		cfg.ServerURL = v
+	}
+	if v := os.Getenv("INVC_TOKEN"); v != "" {
+		cfg.Token = v
+	}
+	if v := os.Getenv("INVC_AS"); v != "" {
+		cfg.Operator = v
+	}
+	if dbFlag != "" {
+		cfg.DBPath = dbFlag
+	}
+	if serverFlag != "" {
+		cfg.ServerURL = serverFlag
+	}
+	if tokenFlag != "" {
+		cfg.Token = tokenFlag
+	}
+	if asFlag != "" {
+		cfg.Operator = store.CleanOperator(asFlag)
+	}
+
+	if showVer {
+		fmt.Printf("invc %s\nsource: %s\n", version, sourceURL)
+		return 0
+	}
+
+	dataDir := config.DataDir()
+	if cfg.DBPath == "" {
+		cfg.DBPath = config.DefaultDBPath()
+	} else if !filepath.IsAbs(cfg.DBPath) {
+		// Relative paths are relative to the invocation directory, which is what a
+		// person typing `-db scratch.db` expects. Keep as-is.
+	}
+
+	// Apply a previously staged update before doing work. Activation swaps the
+	// binary on disk; this process keeps running its current code for the command
+	// in progress, and the next invocation uses the new build.
+	if os.Getenv("INVC_NO_AUTO_APPLY") != "1" && len(args) > 0 && args[0] != "update" &&
+		args[0] != "serve" && args[0] != "daemon" && args[0] != "host" {
+		mgr := update.New(dataDir, executablePath(), version)
+		if ok, err := mgr.Activate(); err == nil && ok {
+			fmt.Fprintln(os.Stderr, "invc: staged update activated (takes effect next run)")
+		}
+	}
+
+	cmd := ""
+	if len(args) > 0 {
+		cmd = strings.ToLower(args[0])
+	}
+
+	var st store.Store
+	// `serve` and its aliases always own a local SQLite file on this machine,
+	// even if the client config points at a remote server.
+	localOnly := cmd == "serve" || cmd == "daemon" || cmd == "host"
+	serverURL := strings.TrimSpace(cfg.ServerURL)
+	if serverURL != "" && !localOnly {
+		normalized, err := config.ValidateServerURL(serverURL)
+		if err != nil {
+			return fail(err.Error())
+		}
+		st = remote.New(normalized, cfg.Token)
+	} else {
+		if err := os.MkdirAll(filepath.Dir(cfg.DBPath), 0o755); err != nil {
+			return fail("create data directory: " + err.Error())
+		}
+		sq, err := store.OpenSQLite(cfg.DBPath)
+		if err != nil {
+			return fail(err.Error())
+		}
+		defer sq.Close()
+		st = sq
+	}
+
+	isTTY := false
+	if fi, err := os.Stdin.Stat(); err == nil {
+		isTTY = fi.Mode()&os.ModeCharDevice != 0
+	}
+	app := cli.New(st, cfg, os.Stdout, os.Stdin, isTTY, version, sourceURL, dataDir)
+
+	var runErr error
+	if len(args) == 0 {
+		// No arguments: interactive prompt on a terminal, or execute piped lines
+		// (useful for scripts and for a USB keyboard-wedge scanner feed).
+		runErr = app.RunREPL()
+	} else {
+		runErr = app.Exec(args)
+	}
+	if errors.Is(runErr, cli.ErrExit) {
+		return 0
+	}
+	if runErr != nil {
+		fmt.Fprintln(os.Stderr, "invc: "+runErr.Error())
+		return 1
+	}
+	return 0
+}
+
+func fail(msg string) int {
+	fmt.Fprintln(os.Stderr, "invc: "+msg)
+	return 1
+}
+
+func executablePath() string {
+	if p, err := os.Executable(); err == nil {
+		return p
+	}
+	return os.Args[0]
+}

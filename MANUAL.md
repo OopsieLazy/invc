@@ -1,0 +1,300 @@
+# INVC — the manual
+
+One Go binary, one SQLite file, typed commands. INVC is the command-first branch of
+INV.OS: it keeps the Dewey bins, permanent C-IDs, transactional undo, search,
+projects, labels, scanning, and shared LAN/phone access, and drops the node graph and
+browser UI. Everything below describes what the current build actually does.
+
+---
+
+## 1. Running it
+
+```bash
+invc                                  # interactive prompt (or run piped lines)
+invc add "10k resistor" x50           # one-shot command
+invc -db shop.db list                 # pick a database
+invc -server https://shop.ts.net/invc find resistor  # use a shared station
+invc -token <secret> serve --base-path /invc
+invc version
+invc help
+```
+
+Global flags (before the command):
+
+| flag | what it does |
+| --- | --- |
+| `-db <path>` | SQLite database file (default: OS config dir `invc/invc.db`) |
+| `-server <url>` | attach to a running INVC server; no local database is used |
+| `-token <secret>` | token sent as `X-INVC-Token` to a server |
+| `-as <name>` | attribution name for this invocation (`who` is the persistent form) |
+| `-version` / `--version` | print version and source URL |
+| `-h` / `--help` | show `help` |
+
+Environment variables override config, flags override environment:
+`INVC_DB`, `INVC_SERVER`, `INVC_TOKEN`, `INVC_AS`, `INVC_DATA_DIR`.
+`INVC_DATA_DIR` changes where config, default DB, and staged updates live (useful for
+tests and service accounts). `INVC_NO_AUTO_APPLY=1` stops a one-shot command from
+applying a staged update at startup.
+
+Where things live: `invc config` prints the paths. Default data directory is the
+OS user config directory plus `/invc` (Windows `%AppData%\invc`, Linux
+`~/.config/invc`). The database is an ordinary SQLite file — copy it, back it up, put
+it on a USB stick. In remote mode `invc db` prints the server URL instead.
+
+Interactive mode reads one command per line with the same parser and quotes as
+one-shot mode. `exit`/`quit` leaves; Ctrl+C stops `serve`.
+
+---
+
+## 2. The idea in one minute
+
+- **Just type to search** — any fragment matches name, value, package, part number,
+  notes, bin, department/section labels, and C-ID. `find <text>` is the explicit form.
+- **Typing is never punished** — an unknown first word is treated as a search.
+- **Bins are self-describing** — `1403` is department 1, section 4, drawer 03.
+  Category is derived from the number, never stored separately.
+- **C-IDs are permanent** — `C-001`, `C-002`, ... auto-increment and are never
+  reused, even after delete and undo. Printed labels stay true forever.
+- **Every mutation is undoable** — one transaction and one log entry. Import, build,
+  merge, bulk maintenance and undo back out as one step.
+
+### Command grammar
+
+```
+invc <global flags> <command> [args...]
+```
+
+Most commands accept a C-ID (`C-001`, `C-1`, `#1`), a plain item id, or a 4-digit
+bin number. A bin reference works for item commands only when that bin holds exactly
+one item; otherwise INVC asks you to name the C-ID. A 1-digit scope is a department
+(`1`), 2 digits a section (`15`), 4 digits a bin (`1501`).
+
+---
+
+## 3. Everyday commands
+
+### Finding
+
+| command | result |
+| --- | --- |
+| *(any unknown word)* · `find <text>` · `search <text>` | fragment search, sorted by bin |
+| `list` · `ls` · `l` `[scope]` | items sorted by bin (200 default; `--all` for the full result) |
+| `list <dept>` / `list <section>` / `list <bin>` | focused shelf/bin listing |
+| `low [scope]` | items with `qty <= min` |
+| `bins` | distinct bins with item and piece counts |
+| `map` · `sections` · `shelves` | department/section tree with live counts |
+| `info <C-ID\|bin>` | full detail card plus last five log entries; bin shows contents |
+| `stats` | items, pieces, bins, low, projects, log size, database bytes |
+| `health` | store check and path |
+
+Search normalization folds typing shortcuts: `µ` → `u`, `Ω`/`ω` → `ohm` (so
+`100uf` finds `100µF` and `10kohm` finds `10kΩ`). 3+ character fragments use the
+SQLite FTS5 trigram index; shorter fragments use LIKE, so one- and two-character
+searches still work.
+
+### Changing
+
+| command | result |
+| --- | --- |
+| `add <name> [xN] [@BIN] [--qty N] [--min N] [--value V] [--pkg P] [--part P] [--supplier S] [--source S] [--link L] [--notes T]` | add an item; without `@BIN`, keyword-classifies into a Dewey department/section and takes the next free drawer (`xx01` upward) |
+| `take <C-ID\|bin> <n>` | subtract stock (clamped at 0) |
+| `stock <C-ID\|bin> <n>` · `add-stock` | add stock |
+| `move <C-ID> <bin>` | re-bin an item |
+| `edit <C-ID> field=value ...` | edit `name, bin, qty, min, value, pkg, part, supplier, source, link, notes` (`field value` pairs also accepted) |
+| `del <C-ID>` · `rm` · `delete` | delete; `undo` restores the same C-ID and fields |
+| `undo` · `u` | reverse the most recent reversible mutation |
+| `who [name]` · `who -` | show/set/clear the attribution name (saved in client config, not a password) |
+| `recent [n]` · `recent by <name>` · `recent <C-ID>` | activity log, newest first (max 1000 per call) |
+| `set dept <0-9> <label>` · `set section <code> <label\|->` | rename departments/sections; clearing a non-empty section is refused |
+| `count <C-ID\|bin> <actual>` | record a cycle count; logs discrepancy and can be undone |
+| `countlog [n]` | recent count discrepancies |
+
+`add` quoting: quote names with spaces (`add "10k resistor" x50`). Qty can be
+`x50`, `x 50`, or `--qty 50`. `--bin` is not a flag; use `@1101`.
+Departments are 0–9 and sections are the tens digit inside a department (the section
+code is two digits like `15`).
+
+### Projects / bills of materials
+
+| command | result |
+| --- | --- |
+| `project new <name>` · `create` · `start` | create and make active |
+| `project list` | all projects with status, part count, active marker |
+| `project <name>` | readiness report (`need`, `have`, `SHORT`, bin, C-ID) and ready % |
+| `project add "<name>" <C-ID\|bin> [need]` | add/update a BOM line; `need` can be `2`, `x2`, or `2x` |
+| `project rm "<name>" <C-ID\|bin>` | remove a BOM line |
+| `project use <name>` · `active` | mark/show active project (`build` with no name uses it) |
+| `project done <name>` | set status `done` |
+| `project rename "<old>" "<new>"` · `project note "<name>" <text>` | metadata |
+| `project del <name>` | delete project and BOM; undo restores both |
+| `build [<name>] [--partial]` | consume the whole BOM in one transaction. Non-partial refuses on shortage and leaves stock untouched. `--partial` takes what exists. One `undo` restores every piece and the project status. |
+
+Quote multi-word project names as a single argument to `project add/rm/rename/note`;
+`project <name>` accepts the remaining words joined.
+
+### Data in and out
+
+| command | result |
+| --- | --- |
+| `template` | print the canonical CSV header and an example row |
+| `import <file.csv\|.tsv>` | read a spreadsheet export; header names are matched against common synonyms (`name/item/description`, `bin/location`, `qty/quantity/count`, etc.). Rows without a bin are auto-filed; import is one transaction and one undo step. |
+| `export [file]` · `export -` | write CSV (`cid,name,bin,qty,min,value,pkg,part,supplier,source,link,notes`) to a file or stdout |
+| `backup <file.db>` | consistent SQLite `VACUUM INTO` copy; safe while in use (local station only) |
+| `db` | print the database path (or server URL in remote mode) |
+| `doctor` | report duplicate normalized names and messy names/bins, with a ready-made `merge` line |
+| `merge <keep C-ID> <drop C-ID>` | fold duplicate into survivor: add qty, keep max min, fill blanks, repoint BOM; one undo restores both |
+
+### Labels and scanning
+
+| command | result |
+| --- | --- |
+| `labels [scope] [-o out.html]` | printable 62×29 mm label sheet with inline SVG QR (payload `INV:<bin>`), bin, section, contents; `-o` writes HTML |
+| `scan <code>` | resolve a code and print the matching item/bin |
+| `scan --action take\|stock --qty N <code>` | apply stock change to a single-item bin or C-ID |
+| `scan --action count --actual N <code>` | record a cycle count |
+| `invc scan` (no args, non-TTY) | read codes line by line from stdin — USB keyboard-wedge friendly; errors print and scanning continues |
+
+Accepted codes: `INV:1101`, plain 4-digit bin `1101`, and C-IDs `C-001`/`C-001`-style.
+The QR encoder is a minimal Version 1-M payload ≤14 bytes implementation, enough for
+`INV:1101`.
+
+The hosted `/scan` page is a deliberately plain HTML page served at
+`<base>/scan`. It stores the access token in that browser's localStorage, looks up
+codes through `<base>/api/v1/scan`, offers take/stock/count per item, and uses
+`BarcodeDetector` for camera QR where available (Chrome/Edge/Android; camera requires
+HTTPS or localhost).
+
+---
+
+## 4. Configuration
+
+`invc config [show]` prints store mode, token state, attribution name, DB path,
+config file, and data directory.
+
+```
+invc config server <http(s)://host[:port][/prefix] | ->
+invc config token <secret | ->
+invc config as <name | ->
+invc config db <path | ->
+invc config path
+```
+
+Config lives at `<data dir>/config.json` (written atomically with mode 0600 where the
+OS supports it). The token is never printed by `config show`; prefer environment
+variables or the config file for secrets, because command-line arguments can appear
+in shell history/process lists.
+
+Remote mode: when a server URL is configured, every command talks HTTP to that
+server's `/api/v1` endpoints; no local replica is created. If the server is
+unreachable the command fails clearly instead of writing to a hidden local copy.
+
+---
+
+## 5. Hosting and shared use
+
+```
+invc -db /srv/invc/invc.db serve \
+  --addr 127.0.0.1:8139 \
+  --base-path /invc \
+  --token <long-random-token> \
+  --require-key
+```
+
+| serve option | meaning |
+| --- | --- |
+| `--addr host:port` | listen address (default `127.0.0.1:8139`) |
+| `--port <n>` | convenience port when storing a single port flag |
+| `--lan` | bind `0.0.0.0:<port>`; refuses without a token |
+| `--base-path /invc` | mount routes under this prefix; unrelated paths return 404 |
+| `--token <secret>` | required on API calls from non-loopback clients (and all update pushes) |
+| `--require-key` | require the token even from loopback — use behind a reverse proxy/tunnel |
+| `--open-to-internet` | allow non-private client addresses (off by default; avoid) |
+| `--cert <file>` / `--key <file>` | serve HTTPS (e.g. `tailscale cert` output) |
+| `--git-dir <dir>` `--git-remote <r>` `--git-branch <b>` | auto-update from a git checkout |
+| `--inbox <dir>` | auto-update from dropped manifest+binary pairs |
+| `--update-interval <duration>` | poll interval (default `5m`, min `100ms`) |
+| `--no-update` | disable the updater and update-push endpoint |
+| `--exit-on-update` | after activation, exit 0 instead of spawning a replacement; use with a service manager `Restart=always` |
+
+The server exposes JSON CRUD for every Store operation under
+`/api/v1/...`, health at `/api/v1/health`, scan resolution at
+`/api/v1/scan?code=...`, update status/push at `/api/v1/update`, and the scan page at
+`/scan`. The header token is `X-INVC-Token` (or `Authorization: Bearer <token>`).
+Mutation attribution comes from `X-INVC-Operator`.
+
+Requests from loopback, RFC1918/ULA LAN, and Tailscale ranges (`100.64.0.0/10`,
+`fd7a:115c:a1e0::/48`) are allowed by default; other addresses are refused before
+work happens. Cross-origin browser writes (an `Origin` header not matching the Host)
+are refused. Responses set a strict CSP (`default-src 'none'`, inline styles/scripts
+only for the scan page, `connect-src 'self'`), nosniff, no-referrer, frame-deny, and
+`no-store` on API routes. There is a small per-IP request-rate limiter.
+
+Co-hosting details, Caddy/nginx samples, systemd unit, and Tailscale HTTPS notes are
+in [`hosting.md`](hosting.md). Service templates are in `deploy/`.
+
+### Security limits — be honest
+
+- **`who`/operator is attribution, not authentication.** Anyone can claim any name.
+- **One shared token** gates the network; it is not a user system. Everyone who can
+  reach the store can edit. Use `--require-key` behind proxies/tunnels. Linux/Unix
+  file permissions still matter.
+- **The database is not encrypted at rest.** It is an ordinary SQLite file.
+- **Update push is code execution.** It requires a configured token even from
+  loopback, verifies SHA-256 and the candidate's `version` line, but a token holder
+  can install a binary. Protect the token.
+- **`--open-to-internet`** turns off the private-network refusal; only use with a
+  fronting proxy/auth and `--require-key`.
+
+---
+
+## 6. Automatic updates
+
+See [`updates.md`](updates.md) for the full model, security checks, and test
+procedure. Quick reference:
+
+```
+invc update [status]
+invc update check --git <dir> [--remote origin] [--branch main] [--inbox <dir>]
+invc update stage <file> --version <version>
+invc update apply
+invc push-update <file> --to <http://host:port[/prefix]> --version <version> [--token T]
+```
+
+`invc serve` polls configured sources, verifies and stages candidates, activates by
+renaming the current binary to `.old` and moving the verified binary into place, then
+shuts down its listener, spawns the new binary with the same arguments, and exits.
+One-shot CLI invocations also apply a pending update at startup so the next run uses
+the new build. `update status` shows current version, pending version/source/hash,
+and stage directory.
+
+---
+
+## 7. Keys of the data model
+
+- `items`: `cid` permanent integer primary key; `name, norm, bin, qty, min, value,
+  pkg, part, supplier, source, link, notes, created_at, updated_at, counted_at`.
+- `depts(n 0-9, label)` · `sections(code "11", dept, digit, label)`.
+- `projects(pid, name, notes, status, created_at, active)` · `bom(pid, cid, qty)`.
+- `log(id, ts, op, text, cid, operator, undo JSON, undone)` — the activity trail and
+  undo stack.
+- `countlog(id, ts, cid, expected, actual, scope)`.
+- Derived: `items_fts` trigram index, `shelf_counts` trigger counters.
+- `meta(key, value)` — schema version, shop name, optional update source keys.
+
+All writes go through `store.Store`; `internal/store` is the only package that touches
+SQL.
+
+---
+
+## 8. If something goes wrong
+
+| symptom | what to do |
+| --- | --- |
+| a change looks wrong | `undo` (repeat to walk back) |
+| duplicates or messy fields | `doctor`, then `merge <keep> <drop>` |
+| you want an older state | restore a `backup` copy or copy the `db` path file while stopped |
+| server port busy | change `--addr`/`--port`; check `invc serve` banner |
+| phone cannot connect | check the URL/banner, Tailscale/VPN, `--token`, and HTTPS for camera |
+| phone additions not appearing | you are probably in local mode on one device; configure both to the same server (`config server`) or run `serve` on the station |
+| update did not apply | `invc update status`; check `update check` output; confirm binary ran `version` for candidate; see stage directory |
+| scan returns "empty bin" | add with `add <name> @<bin>` or use the C-ID label |

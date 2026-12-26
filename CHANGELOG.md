@@ -1,0 +1,50 @@
+# Changelog
+
+## v0.1.0 — 2026-12-26
+
+Initial command-first branch-out from INV.OS, documented with the Ularis doc
+structure. No graph, browser dashboard, themes, or web UI framework.
+
+### Added
+
+- Single Go binary `invc` with git-style commands and an interactive line prompt;
+  unknown first word falls back to search.
+- Pure-Go SQLite store preserving INV.OS CRUD invariants: one transaction + one log
+  entry with undo payload per mutation, AUTOINCREMENT C-IDs never reused, 4-digit
+  Dewey bins (`dept*1000 + section*100 + drawer`) with derived category, renameable
+  departments/sections, FTS5 trigram search with µ/Ω normalization, trigger shelf
+  counters, `VACUUM INTO` backup.
+- Items CRUD (`add`, `take`, `stock`, `move`, `edit`, `del`), `find`/`list`/`low`/
+  `info`/`map`/`bins`/`stats`/`health`, `undo`, `recent`, `who` attribution,
+  `doctor`/`merge`, `count`/`countlog`.
+- Projects/BOM (`project ...`, `build [--partial]`) with atomic consumption and one
+  undo restoring all pieces plus project status.
+- CSV/TSV import (header synonyms, auto-filing missing bins as one undoable batch),
+  CSV export, template, backup.
+- Scanning kept: printable QR label sheets with inline SVG (minimal V1-M QR,
+  `INV:<bin>` payload), `scan` resolution/actions/stdin line loop for wedge
+  scanners, bare hosted `/scan` phone page with optional `BarcodeDetector` camera.
+- Shared-store HTTP server (`serve`) with configurable `--addr`, `--base-path`,
+  `--token`, `--require-key`, optional TLS `--cert/--key`, private-network guard
+  (loopback/RFC1918/ULA/Tailscale v4+v6), constant-time token check, same-origin
+  write guard, per-IP rate limit, strict CSP/security headers, `/scan`, `/api/v1/...`.
+- `internal/remote` HTTP `Store` so another CLI attaches to the station with no
+  local replica; phone additions are immediately visible on the next command.
+- Auto-updates from git (fetch, ff-only merge, rebuild, stage) and verified external
+  push (`POST /api/v1/update` with version + SHA-256 headers, token mandatory even
+  on loopback) plus inbox manifest drops; activation with `.old` backup, hash
+  re-check, rollback, and automatic `serve` restart (`--exit-on-update` for service
+  managers).
+- Docs and operating rules modeled on the owner's Ularis structure: `AGENTS.md`,
+  `deepseek.md`, README, MANUAL, architecture, roadmap, handoff, known issues,
+  hosting/updates/sync/scanning/development/skills docs, ADRs 0001–0004, initial
+  senior review, and repo skills `verify-invc` + `update-invc`.
+- ML Scan Identifier plan (`docs/scanning.md`) — plan only, no model/runtime added.
+
+### Fixed (existing Ularis desktop app)
+
+- Tailscale-connected iPhone additions were not reaching the Windows/Linux Ularis
+  desktop app automatically. Root cause: `auto_sync` skipped the server whenever the
+  local snapshot fingerprint was unchanged, so remote-only changes were never
+  pulled. Removed the skip gate; added regression test that pulls a server-only task
+  during auto sync.

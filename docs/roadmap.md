@@ -1,0 +1,76 @@
+# Roadmap
+
+> **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
+> from the INV.OS graph program). Only the owner can approve, reorder, remove, or
+> add milestones; the agent may propose changes.
+
+## Current: v0.1 — command-first branch-out (implemented 2026-12-26)
+
+Exit criteria: a small Go CLI with the same CRUD principles as INV.OS, no graph/web
+glitter, git-style commands, scanning + Dewey-like bins, co-hosting safe, automatic
+updates from git or verified push, shared multi-device store, docs + AGENTS.md +
+skills, and the Tailscale phone-additions issue diagnosed/fixed.
+
+- [x] **M1 — Streamlined command core** (ADR 0001)
+  - one Go binary + pure-Go SQLite; no Node/Python/Rust/CGO runtime
+  - git-style subcommands + interactive prompt; unknown word = search; plain text
+  - `Store` seam; transaction + log/undo on every mutation; permanent C-IDs;
+    self-describing Dewey bins (`dept*1000 + section*100 + drawer`); FTS trigram
+    search; renameable departments/sections
+  - items CRUD, take/stock, move/edit/del, undo, recent, who attribution, map, bins,
+    stats, health, doctor/merge, count/countlog
+  - projects/BOM + atomic build (partial option), one undo
+  - CSV/TSV import with auto-filing, CSV export, template, backup, db
+- [x] **M2 — Scanning kept, minimal** (ADR 0004)
+  - QR label sheet (`labels [-scope] [-o file]`) with minimal V1-M QR SVG,
+    payload `INV:<bin>`
+  - `scan` resolves `INV:1101`, `1101`, C-IDs; stdin line loop for wedge scanners;
+    `--action take|stock|count` with quantity/actual
+  - bare `/scan` phone page with token field, same-origin API, optional
+    `BarcodeDetector` camera
+  - ML Scan Identifier plan documented in `docs/scanning.md` (not built)
+- [x] **M3 — Co-hosting and shared store** (ADR 0003)
+  - `serve` with `--addr`, optional `--lan`, `--base-path`, `--token`,
+    `--require-key`, `--open-to-internet`, `--cert/--key`
+  - private-network guard (loopback, RFC1918/ULA, Tailscale v4/v6), token auth,
+    same-origin writes, security headers/CSP, rate limit
+  - `remote.Store` lets another CLI attach over HTTP with no local replica; phone
+    additions are immediately visible to every device on the same station
+  - co-hosting tests prove prefixed, stripped-prefix, and unrelated-path behavior
+- [x] **M4 — Automatic updates** (ADR 0002)
+  - git source: fetch + ff-only merge (refuses dirty tree) + build with version
+    stamp + stage; retries build if HEAD target not yet staged
+  - push source: authenticated `POST /api/v1/update` (always token-gated) with
+    SHA-256 header, size cap, staged validation; `push-update` CLI helper
+  - inbox drop manifests; manual `update status/check/stage/apply`
+  - activation: re-check hash, copy beside exe, `.old` backup, atomic rename,
+    rollback; `serve` shuts down, spawns new binary with same args; CLI applies
+    pending update at startup
+- [x] **M5 — Documentation, operating rules, skills**
+  - `AGENTS.md` + `deepseek.md`, handoff, roadmap, architecture, ADRs, review,
+    known issues, hosting/updates/sync/scanning/development docs
+  - repo skills `verify-invc` and `update-invc`
+- [x] **M6 — Fix reported Tailscale phone → desktop additions bug**
+  - root cause in Ularis desktop sync: `auto_sync` skipped the server when local
+    snapshot fingerprint matched last-synced, so remote-only phone additions were
+    never pulled; fixed in Ularis (`apps/desktop/src-tauri/src/sync.rs`) with a
+    regression test, and avoided by design in INVC's shared-store model
+    (`docs/sync.md`)
+
+## Deferred / proposed next (owner decides)
+
+- [ ] **ML Scan Identifier** — phased plan in `docs/scanning.md`; needs owner
+  approval for any model/runtime dependency and data-collection policy.
+- [ ] **Optional local photo attachments** for ML training/review (not in v0.1;
+  would add a blob table and CLI commands).
+- [ ] **Per-device keys / read-only keys** — the current single token is a door
+  lock, not an account system.
+- [ ] **Scheduled backups** — user currently runs `backup` (could wrap OS cron /
+  systemd timer externally).
+- [ ] **Packaged releases/signing** — `scripts/build.sh` produces checksummed
+  cross-builds; Windows code signing remains owner ops.
+- [ ] **Native/offline remote mode** — remote CLI requires connectivity by design;
+  if truly offline multi-master sync is ever wanted, it needs an ADR with
+  tombstones/merge semantics (do not resurrect the old skip-if-unchanged shortcut).
+- [ ] **Windows service / systemd install helpers** — templates exist in
+  `deploy/`; one-command install is not built.

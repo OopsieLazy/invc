@@ -1,0 +1,10 @@
+# Path-preserving reverse proxy beside other hosted apps.
+# INVC listens on 127.0.0.1:8139 with --base-path /invc --require-key and a token.
+inventory.example.com {
+    handle /invc/* {
+        reverse_proxy 127.0.0.1:8139
+    }
+    handle {
+        reverse_proxy 127.0.0.1:8080   # another hosted app
+    }
+}

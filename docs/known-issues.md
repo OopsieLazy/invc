@@ -1,0 +1,42 @@
+# Known issues and deliberate limits (v0.1.0)
+
+Honest limits are part of the contract. Nothing here is secretly "coming next
+week" unless listed in `roadmap.md`.
+
+- **`who`/operator is attribution, not authentication.** Anyone can claim any name;
+  the log answers "who said they took it", not proof.
+- **One shared token, no accounts or permissions.** Everyone who can reach the store
+  can edit. Keep it on loopback + proxy auth for a real shared host.
+- **Database not encrypted at rest.** Ordinary SQLite file; protect the file.
+- **Update push is code execution for token holders.** The token must stay secret.
+  Checksum/version checks prevent accidental/corrupt installs, not a malicious
+  token holder. No cryptographic code signature is required yet.
+- **Git auto-update needs Go + git on the host** and disk/time to build. It refuses
+  to merge over a dirty working tree.
+- **`serve` restart model:** default activation swaps the binary, shuts down the
+  listener, spawns the new binary with the same arguments, and exits. Under systemd
+  use `--exit-on-update` with `Restart=always` (see `deploy/invc.service`) so the
+  service manager starts the new binary instead of a child in a stopping unit.
+- **No offline remote mode.** Remote CLI mode requires reachability to the station.
+  Local station mode works fully offline. There is deliberately no local replica
+  merge (the old fingerprint-skip sync bug is documented in `docs/sync.md`).
+- **Camera scanning needs HTTPS or localhost and `BarcodeDetector`** (Chrome / Edge
+  / Android). Safari/Firefox fall back to typing the bin/C-ID. QR payload max 14
+  bytes (`INV:1101` fits).
+- **No native mobile app.** Phone use is the bare `/scan` page (plus CLI over SSH if
+  desired). The page is not a full inventory browser.
+- **No browse/edit command completion or curses TUI.** Line input only; history/tab
+  completion depend on the user's terminal shell, not INVC.
+- **`import` expects a header row** with recognized column names (synonyms table in
+  `internal/cli/data.go`); malformed rows reject the whole import (nothing partial).
+- **`labels` scans up to item query limits** for default all-bin mode (`allItems`
+  pages in 1000-row chunks); very large shops should pass a scope.
+- **`doctor` only finds exact normalized duplicate names and messy names/bins** —
+  no fuzzy merge suggestions beyond duplicates (unlike INV.OS's fuzzy pair report).
+- **ML Scan Identifier is not implemented.** Plan only in `docs/scanning.md`.
+- **No Windows installer/service registration** in this v0.1; build with
+  `scripts/build.sh` / `go build` and use `deploy/` templates.
+- **Ularis sync fix** was verified by Rust tests against a real local Axum server,
+  not on a physical iPhone + Tailscale network in this session.
+- **No telemetry, ever.** There is no analytics; do not add any without owner
+  approval.

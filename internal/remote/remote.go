@@ -1,0 +1,407 @@
+// Package remote implements store.Store against a running invc server.
+//
+// Remote mode is how another CLI device (a laptop, a Pi at a bench) shares one
+// canonical database with the station and the Tailscale phone. There is no local
+// replica to drift: every command reads/writes the same server store, so items
+// added from the phone are visible on the next command everywhere, and the old
+// "auto-pull only when local changed" class of bug cannot occur.
+package remote
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"invc/internal/store"
+)
+
+// Store talks to the invc HTTP API.
+type Store struct {
+	BaseURL string
+	Token   string
+	Client  *http.Client
+}
+
+// New builds a remote store for baseURL (which may include a path prefix).
+func New(baseURL, token string) *Store {
+	return &Store{
+		BaseURL: strings.TrimRight(baseURL, "/"),
+		Token:   token,
+		Client: &http.Client{
+			Timeout: 20 * time.Second,
+			// Never follow redirects: the token must only go to the configured host.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+	}
+}
+
+// ShortageError carries the short BOM lines from a refused remote build.
+type ShortageError struct {
+	Short []store.BomLine
+}
+
+func (e *ShortageError) Error() string { return "not enough stock" }
+func (e *ShortageError) Unwrap() error { return store.ErrShortStock }
+
+func (s *Store) do(ctx context.Context, method, path string, q url.Values, in, out any) error {
+	u := s.BaseURL + "/api/v1/" + path
+	if len(q) > 0 {
+		u += "?" + q.Encode()
+	}
+	var body io.Reader
+	if in != nil {
+		data, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(data)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u, body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Accept", "application/json")
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if s.Token != "" {
+		req.Header.Set("X-INVC-Token", s.Token)
+	}
+	if who := store.OperatorFrom(ctx); who != "" {
+		req.Header.Set("X-INVC-Operator", who)
+	}
+	resp, err := s.Client.Do(req)
+	if err != nil {
+		return fmt.Errorf("reach server %s: %w", s.BaseURL, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		var apiErr struct {
+			Error string `json:"error"`
+		}
+		msg := strings.TrimSpace(string(data))
+		if json.Unmarshal(data, &apiErr) == nil && apiErr.Error != "" {
+			msg = apiErr.Error
+		}
+		if resp.StatusCode == http.StatusNotFound && strings.Contains(strings.ToLower(msg), "not found") {
+			return fmt.Errorf("%w: %s", store.ErrNotFound, msg)
+		}
+		return fmt.Errorf("server: %s (HTTP %d)", msg, resp.StatusCode)
+	}
+	if out == nil {
+		return nil
+	}
+	return json.NewDecoder(resp.Body).Decode(out)
+}
+
+func qFromItemQuery(q store.ItemQuery) url.Values {
+	v := url.Values{}
+	if q.Search != "" {
+		v.Set("q", q.Search)
+	}
+	if q.Bin != nil {
+		v.Set("bin", strconv.Itoa(*q.Bin))
+	}
+	if q.Dept != nil {
+		v.Set("dept", strconv.Itoa(*q.Dept))
+	}
+	if q.Sec != nil {
+		v.Set("sec", strconv.Itoa(*q.Sec))
+	}
+	if q.LowSet {
+		v.Set("low", "1")
+	}
+	if q.Sort != "" {
+		v.Set("sort", q.Sort)
+	}
+	if q.Desc {
+		v.Set("desc", "1")
+	}
+	if q.Limit != 0 {
+		v.Set("limit", strconv.Itoa(q.Limit))
+	}
+	if q.Offset != 0 {
+		v.Set("offset", strconv.Itoa(q.Offset))
+	}
+	if q.Approx {
+		v.Set("approx", "1")
+	}
+	return v
+}
+
+func (s *Store) Items(ctx context.Context, q store.ItemQuery) (store.Page[store.Item], error) {
+	var out store.Page[store.Item]
+	err := s.do(ctx, http.MethodGet, "items", qFromItemQuery(q), nil, &out)
+	return out, err
+}
+
+func (s *Store) Item(ctx context.Context, cid int64) (store.Item, error) {
+	var out store.Item
+	err := s.do(ctx, http.MethodGet, "items/"+strconv.FormatInt(cid, 10), nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) AddItem(ctx context.Context, it store.Item) (store.Item, error) {
+	var out store.Item
+	err := s.do(ctx, http.MethodPost, "items", nil, it, &out)
+	return out, err
+}
+
+func (s *Store) BulkAdd(ctx context.Context, items []store.Item, source string) (int, error) {
+	var out struct {
+		Added int `json:"added"`
+	}
+	err := s.do(ctx, http.MethodPost, "items/bulk", nil,
+		map[string]any{"items": items, "source": source}, &out)
+	return out.Added, err
+}
+
+func (s *Store) UpdateItem(ctx context.Context, cid int64, patch map[string]any) (store.Item, error) {
+	var out store.Item
+	err := s.do(ctx, http.MethodPatch, "items/"+strconv.FormatInt(cid, 10), nil, patch, &out)
+	return out, err
+}
+
+func (s *Store) DeleteItem(ctx context.Context, cid int64) error {
+	return s.do(ctx, http.MethodDelete, "items/"+strconv.FormatInt(cid, 10), nil, nil, nil)
+}
+
+func (s *Store) AdjustQty(ctx context.Context, cid int64, delta int) (store.Item, error) {
+	var out store.Item
+	err := s.do(ctx, http.MethodPost, "items/"+strconv.FormatInt(cid, 10)+"/qty", nil,
+		map[string]int{"delta": delta}, &out)
+	return out, err
+}
+
+func (s *Store) NextFreeBin(ctx context.Context, dept, sec int) (int, error) {
+	var out struct {
+		Bin int `json:"bin"`
+	}
+	v := url.Values{"dept": {strconv.Itoa(dept)}, "sec": {strconv.Itoa(sec)}}
+	err := s.do(ctx, http.MethodGet, "bins/next", v, nil, &out)
+	return out.Bin, err
+}
+
+func (s *Store) Depts(ctx context.Context) ([]store.Dept, error) {
+	var out []store.Dept
+	err := s.do(ctx, http.MethodGet, "depts", nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) Sections(ctx context.Context, dept int) ([]store.Section, error) {
+	var out []store.Section
+	v := url.Values{}
+	if dept >= 0 {
+		v.Set("dept", strconv.Itoa(dept))
+	}
+	err := s.do(ctx, http.MethodGet, "sections", v, nil, &out)
+	return out, err
+}
+
+func (s *Store) SetDept(ctx context.Context, n int, label string) error {
+	return s.do(ctx, http.MethodPut, "depts/"+strconv.Itoa(n), nil, map[string]string{"label": label}, nil)
+}
+
+func (s *Store) SetSection(ctx context.Context, code, label string) error {
+	return s.do(ctx, http.MethodPut, "sections/"+url.PathEscape(code), nil, map[string]string{"label": label}, nil)
+}
+
+func (s *Store) Projects(ctx context.Context) ([]store.Project, error) {
+	var out []store.Project
+	err := s.do(ctx, http.MethodGet, "projects", nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) Project(ctx context.Context, pid int64) (store.Project, error) {
+	var out store.Project
+	err := s.do(ctx, http.MethodGet, "projects/"+strconv.FormatInt(pid, 10), nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) AddProject(ctx context.Context, name string) (store.Project, error) {
+	var out store.Project
+	err := s.do(ctx, http.MethodPost, "projects", nil, map[string]string{"name": name}, &out)
+	return out, err
+}
+
+func (s *Store) UpdateProject(ctx context.Context, pid int64, patch map[string]any) (store.Project, error) {
+	var out store.Project
+	err := s.do(ctx, http.MethodPatch, "projects/"+strconv.FormatInt(pid, 10), nil, patch, &out)
+	return out, err
+}
+
+func (s *Store) DeleteProject(ctx context.Context, pid int64) error {
+	return s.do(ctx, http.MethodDelete, "projects/"+strconv.FormatInt(pid, 10), nil, nil, nil)
+}
+
+func (s *Store) SetActiveProject(ctx context.Context, pid int64) error {
+	return s.do(ctx, http.MethodPost, "projects/"+strconv.FormatInt(pid, 10)+"/active", nil, nil, nil)
+}
+
+func (s *Store) Bom(ctx context.Context, pid int64) ([]store.BomLine, error) {
+	var out []store.BomLine
+	err := s.do(ctx, http.MethodGet, "projects/"+strconv.FormatInt(pid, 10)+"/bom", nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) SetBomLine(ctx context.Context, pid, cid int64, need int) error {
+	return s.do(ctx, http.MethodPut,
+		"projects/"+strconv.FormatInt(pid, 10)+"/bom/"+strconv.FormatInt(cid, 10),
+		nil, map[string]int{"need": need}, nil)
+}
+
+func (s *Store) RemoveBomLine(ctx context.Context, pid, cid int64) error {
+	return s.do(ctx, http.MethodDelete,
+		"projects/"+strconv.FormatInt(pid, 10)+"/bom/"+strconv.FormatInt(cid, 10), nil, nil, nil)
+}
+
+func (s *Store) SharedParts(ctx context.Context) ([]store.SharedPart, error) {
+	var out []store.SharedPart
+	err := s.do(ctx, http.MethodGet, "shared-parts", nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) Log(ctx context.Context, q store.LogQuery) (store.Page[store.LogEntry], error) {
+	var out store.Page[store.LogEntry]
+	v := url.Values{}
+	if q.Limit != 0 {
+		v.Set("limit", strconv.Itoa(q.Limit))
+	}
+	if q.Offset != 0 {
+		v.Set("offset", strconv.Itoa(q.Offset))
+	}
+	if q.Operator != "" {
+		v.Set("by", q.Operator)
+	}
+	if q.CID != nil {
+		v.Set("cid", strconv.FormatInt(*q.CID, 10))
+	}
+	err := s.do(ctx, http.MethodGet, "log", v, nil, &out)
+	return out, err
+}
+
+func (s *Store) Undo(ctx context.Context) (store.LogEntry, error) {
+	var out struct {
+		Undone bool           `json:"undone"`
+		Entry  store.LogEntry `json:"entry"`
+	}
+	if err := s.do(ctx, http.MethodPost, "undo", nil, map[string]any{}, &out); err != nil {
+		return store.LogEntry{}, err
+	}
+	if !out.Undone {
+		return store.LogEntry{}, store.ErrNotFound
+	}
+	return out.Entry, nil
+}
+
+func (s *Store) BuildProject(ctx context.Context, pid int64, partial bool) (int, []store.BomLine, error) {
+	// Build has a 409 shortage response with the short lines; do it directly so
+	// that structured body is not flattened into a generic error.
+	u := s.BaseURL + "/api/v1/projects/" + strconv.FormatInt(pid, 10) + "/build"
+	data, _ := json.Marshal(map[string]bool{"partial": partial})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(data))
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if s.Token != "" {
+		req.Header.Set("X-INVC-Token", s.Token)
+	}
+	if who := store.OperatorFrom(ctx); who != "" {
+		req.Header.Set("X-INVC-Operator", who)
+	}
+	resp, err := s.Client.Do(req)
+	if err != nil {
+		return 0, nil, fmt.Errorf("reach server %s: %w", s.BaseURL, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusConflict {
+		var body struct {
+			Short []store.BomLine `json:"short"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&body); err == nil {
+			return 0, body.Short, &ShortageError{Short: body.Short}
+		}
+		return 0, nil, store.ErrShortStock
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return 0, nil, fmt.Errorf("server: build failed (HTTP %d)", resp.StatusCode)
+	}
+	var out struct {
+		Taken int             `json:"taken"`
+		Short []store.BomLine `json:"short"`
+	}
+	err = json.NewDecoder(resp.Body).Decode(&out)
+	return out.Taken, out.Short, err
+}
+
+func (s *Store) RecordCount(ctx context.Context, cid int64, actual int, scope string) (store.Item, error) {
+	var out store.Item
+	err := s.do(ctx, http.MethodPost, "items/"+strconv.FormatInt(cid, 10)+"/count", nil,
+		map[string]any{"actual": actual, "scope": scope}, &out)
+	return out, err
+}
+
+func (s *Store) CountLog(ctx context.Context, limit int) ([]store.CountEntry, error) {
+	var out []store.CountEntry
+	v := url.Values{}
+	if limit > 0 {
+		v.Set("limit", strconv.Itoa(limit))
+	}
+	err := s.do(ctx, http.MethodGet, "countlog", v, nil, &out)
+	return out, err
+}
+
+func (s *Store) BulkUpdate(ctx context.Context, patches []store.ItemPatch, what string) (int, error) {
+	var out struct {
+		Changed int `json:"changed"`
+	}
+	err := s.do(ctx, http.MethodPost, "items/bulk-update", nil,
+		map[string]any{"patches": patches, "what": what}, &out)
+	return out.Changed, err
+}
+
+func (s *Store) MergeItems(ctx context.Context, keep, drop int64) error {
+	return s.do(ctx, http.MethodPost, "items/merge", nil, map[string]int64{"keep": keep, "drop": drop}, nil)
+}
+
+// Backup is deliberately local-only: writing a server-consistent copy must run
+// on the machine that owns the SQLite file.
+func (s *Store) Backup(ctx context.Context, destPath string) error {
+	return errors.New("backup must be run on the station holding the database")
+}
+
+// Path reports the remote endpoint rather than a local file.
+func (s *Store) Path() string { return s.BaseURL }
+
+func (s *Store) Stats(ctx context.Context) (store.Stats, error) {
+	var out store.Stats
+	err := s.do(ctx, http.MethodGet, "stats", nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) Meta(ctx context.Context, key string) (string, error) {
+	var out struct {
+		Value string `json:"value"`
+	}
+	err := s.do(ctx, http.MethodGet, "meta/"+url.PathEscape(key), nil, nil, &out)
+	return out.Value, err
+}
+
+func (s *Store) SetMeta(ctx context.Context, key, value string) error {
+	return s.do(ctx, http.MethodPut, "meta/"+url.PathEscape(key), nil, map[string]string{"value": value}, nil)
+}
+
+func (s *Store) Close() error { return nil }
+
+// compile-time proof the remote client implements the same contract as SQLite.
+var _ store.Store = (*Store)(nil)

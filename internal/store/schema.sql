@@ -1,0 +1,144 @@
+-- INVC schema v1. Same CRUD invariants as INV.OS, trimmed to the terminal product.
+-- Every ID is AUTOINCREMENT so numbers are NEVER reused: a printed label points at
+-- exactly one thing forever.
+
+CREATE TABLE IF NOT EXISTS meta (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+-- Dewey-style location model: bin is a 4-digit number that encodes where the thing
+-- physically is: bin/1000 = department (0-9), (bin/100)%10 = section (0-9).
+-- Nothing stores a redundant category: it is always derived from the bin.
+CREATE TABLE IF NOT EXISTS depts (
+  n     INTEGER PRIMARY KEY CHECK (n BETWEEN 0 AND 9),
+  label TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sections (
+  code  TEXT PRIMARY KEY,                    -- "11" = dept 1, section 1
+  dept  INTEGER NOT NULL REFERENCES depts(n) ON DELETE CASCADE,
+  digit INTEGER NOT NULL CHECK (digit BETWEEN 0 AND 9),
+  label TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS items (
+  cid        INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT    NOT NULL,
+  norm       TEXT    NOT NULL DEFAULT '',    -- normalized search haystack
+  bin        INTEGER NOT NULL,
+  qty        INTEGER NOT NULL DEFAULT 0,
+  min        INTEGER NOT NULL DEFAULT 0,
+  value      TEXT    NOT NULL DEFAULT '',
+  pkg        TEXT    NOT NULL DEFAULT '',
+  part       TEXT    NOT NULL DEFAULT '',
+  supplier   TEXT    NOT NULL DEFAULT '',
+  source     TEXT    NOT NULL DEFAULT '',
+  link       TEXT    NOT NULL DEFAULT '',
+  notes      TEXT    NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  counted_at INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_items_bin  ON items(bin);
+CREATE INDEX IF NOT EXISTS idx_items_name ON items(name COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_items_bin_qty ON items(bin, qty);
+CREATE INDEX IF NOT EXISTS idx_items_low  ON items(bin) WHERE qty <= min;
+
+-- Trigram FTS makes any fragment of 3+ characters an index lookup. Short fragments
+-- fall back to LIKE in SQLite queries, so search behavior is identical either way.
+CREATE VIRTUAL TABLE IF NOT EXISTS items_fts USING fts5(
+  norm,
+  content     = 'items',
+  content_rowid = 'cid',
+  tokenize    = 'trigram'
+);
+
+CREATE TRIGGER IF NOT EXISTS items_fts_ai AFTER INSERT ON items BEGIN
+  INSERT INTO items_fts(rowid, norm) VALUES (new.cid, new.norm);
+END;
+CREATE TRIGGER IF NOT EXISTS items_fts_ad AFTER DELETE ON items BEGIN
+  INSERT INTO items_fts(items_fts, rowid, norm) VALUES ('delete', old.cid, old.norm);
+END;
+CREATE TRIGGER IF NOT EXISTS items_fts_au AFTER UPDATE OF norm ON items BEGIN
+  INSERT INTO items_fts(items_fts, rowid, norm) VALUES ('delete', old.cid, old.norm);
+  INSERT INTO items_fts(rowid, norm) VALUES (new.cid, new.norm);
+END;
+
+-- Trigger-maintained shelf counters keep the home/map screen O(number of shelves)
+-- regardless of inventory size.
+CREATE TABLE IF NOT EXISTS shelf_counts (
+  dept  INTEGER NOT NULL,
+  digit INTEGER NOT NULL,
+  items INTEGER NOT NULL DEFAULT 0,
+  qty   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (dept, digit)
+);
+
+CREATE TRIGGER IF NOT EXISTS shelf_ai AFTER INSERT ON items BEGIN
+  INSERT INTO shelf_counts(dept, digit, items, qty)
+       VALUES (new.bin / 1000, (new.bin / 100) % 10, 1, new.qty)
+  ON CONFLICT(dept, digit) DO UPDATE
+     SET items = shelf_counts.items + 1,
+         qty   = shelf_counts.qty + new.qty;
+END;
+
+CREATE TRIGGER IF NOT EXISTS shelf_ad AFTER DELETE ON items BEGIN
+  UPDATE shelf_counts
+     SET items = items - 1, qty = qty - old.qty
+   WHERE dept = old.bin / 1000 AND digit = (old.bin / 100) % 10;
+END;
+
+CREATE TRIGGER IF NOT EXISTS shelf_au AFTER UPDATE OF bin, qty ON items BEGIN
+  UPDATE shelf_counts
+     SET items = items - 1, qty = qty - old.qty
+   WHERE dept = old.bin / 1000 AND digit = (old.bin / 100) % 10;
+  INSERT INTO shelf_counts(dept, digit, items, qty)
+       VALUES (new.bin / 1000, (new.bin / 100) % 10, 1, new.qty)
+  ON CONFLICT(dept, digit) DO UPDATE
+     SET items = shelf_counts.items + 1,
+         qty   = shelf_counts.qty + new.qty;
+END;
+
+CREATE TABLE IF NOT EXISTS projects (
+  pid        INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT    NOT NULL,
+  notes      TEXT    NOT NULL DEFAULT '',
+  status     TEXT    NOT NULL DEFAULT 'planning',
+  created_at INTEGER NOT NULL,
+  active     INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS bom (
+  pid INTEGER NOT NULL REFERENCES projects(pid) ON DELETE CASCADE,
+  cid INTEGER NOT NULL REFERENCES items(cid)    ON DELETE CASCADE,
+  qty INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (pid, cid)
+);
+CREATE INDEX IF NOT EXISTS idx_bom_cid ON bom(cid);
+
+-- The log IS the undo stack: every mutation writes one row, and entries carrying a
+-- non-null undo payload can be reversed in one transaction.
+CREATE TABLE IF NOT EXISTS log (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts       INTEGER NOT NULL,
+  op       TEXT    NOT NULL,
+  text     TEXT    NOT NULL,
+  cid      INTEGER,
+  operator TEXT    NOT NULL DEFAULT '',
+  undo     TEXT,                              -- JSON; NULL = not undoable
+  undone   INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_log_ts   ON log(ts DESC);
+CREATE INDEX IF NOT EXISTS idx_log_undo ON log(id DESC) WHERE undo IS NOT NULL AND undone = 0;
+
+CREATE TABLE IF NOT EXISTS countlog (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts       INTEGER NOT NULL,
+  cid      INTEGER,
+  expected INTEGER NOT NULL,
+  actual   INTEGER NOT NULL,
+  scope    TEXT    NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_countlog_ts ON countlog(ts DESC);

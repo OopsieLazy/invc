@@ -1,0 +1,99 @@
+# Handoff — current project state
+
+> **Every agent/session must read this after `docs/roadmap.md`.**
+> Update this file at the end of every work chunk so the next agent can continue
+> without chat history.
+
+**Last updated:** 2026-12-26 (initial v0.1 branch-out session)
+
+## What exists and works
+
+- New repository/branch-out at `C:\Users\<you>\Code\invc` (module `invc`), separate
+  from `../invos` as the owner allowed when git branching is awkward.
+- Command-first Go binary `cmd/invc` with packages:
+  - `internal/store` — SQLite Store copied/adapted from INV.OS CRUD principles
+    (transactions, log/undo payloads, permanent CIDs, Dewey bins, FTS trigram
+    search, projects/BOM atomic build, count log, bulk import/maintenance, backup).
+  - `internal/cli` — git-style commands and REPL, output formatting, QR label
+    encoder, import/export, projects, scan actions, config, update commands, serve.
+  - `internal/server` — HTTP API under a configurable base path, bare `/scan`
+    page, private-network guard, token auth (constant-time), same-origin write
+    guard, CSP/security headers, per-IP rate limit, update push/status routes.
+  - `internal/remote` — HTTP implementation of `store.Store` (no local replica).
+  - `internal/update` — staged update manager (SHA-256 + `version` validation,
+    atomic activation with `.old` rollback), git fast-forward/rebuild source,
+    inbox manifests.
+  - `internal/config` — per-user config, data dir (`INVC_DATA_DIR`), URL checks.
+- Scanning kept: QR labels (`INV:<bin>`), `scan` codes/actions/stdin loop, `/scan`
+  phone page with optional BarcodeDetector; ML Scan Identifier plan in
+  `docs/scanning.md` (not implemented).
+- Auto-updates implemented for both git and external push; `serve` auto-restarts
+  itself into the new binary.
+- Co-hosting ready: loopback default, own port, `--base-path`, token, reverse proxy
+  and systemd/Caddy/nginx templates in `deploy/`.
+- Docs + operating rules modeled on Ularis: `AGENTS.md`, `deepseek.md`, README,
+  MANUAL, architecture, roadmap, handoff, known issues, ADRs 0001–0004, review
+  note, development/hosting/updates/sync/scanning/skills docs, and `.opencode`
+  skills `verify-invc` + `update-invc`.
+- Ularis bug fixed: desktop `auto_sync` no longer skips the server when local data
+  is unchanged (root cause of Tailscale phone additions not reaching the
+  Windows/Linux app); regression test pulls a remote-only task. See
+  `C:\Users\<you>\Desktop\Ularis\docs\reviews\2026-12-26-sync-remote-pull-fix.md`.
+
+## Verification evidence (run this session)
+
+INVC (`C:\Users\<you>\Code\invc`):
+
+- `go vet ./...` — clean.
+- `go test ./...` — all packages pass:
+  - `internal/store`: CRUD/undo/permanent IDs/attribution/operator filter, Dewey
+    bins + normalization + layout rename, atomic project build shortage/partial/
+    undo, bulk import undo, count log undo, merge undo, backup opens.
+  - `internal/cli`: command workflow CRUD/projects/scan/labels/import/export/undo,
+    doctor, REPL pipe, config save/load, invalid input errors, QR matrix/svg.
+  - `internal/server`: prefixed + stripped-prefix routes, unrelated path 404, scan
+    page self-contained/CSP, private/Tailscale/LAN/public guards, token auth and
+    require-key, CSRF Origin, remote CLI + phone addition visibility, scan API
+    resolution, push-update auth/checksum/version/staging/status.
+  - `internal/update`: stage/validate/tamper-reject/activate/cleanup, inbox
+    manifests (good + rejected checksum), real git remote ff + version build +
+    dirty-tree refusal, build-failure retry.
+- Real binary smoke (v1):
+  - built `invc.exe` version `v1`; `serve --addr 127.0.0.1:18139 --base-path /invc --token ...`
+  - health returned `{"ok":true,"service":"invc","version":"v1","basePath":"/invc"}`
+  - phone-style POST `/invc/api/v1/items` with operator `iphone` added a part;
+    remote CLI (`INVC_SERVER=http://127.0.0.1:18139/invc`) `find ESP32` saw it and
+    `recent` showed operator `iphone`.
+- Real auto-update smoke (v1 → v2):
+  - built v1 and v2 binaries; started `serve` v1; `push-update invc-v2.exe --to
+    http://127.0.0.1:18140/invc --version v2 --token ...` returned staged;
+    server validated/activated/restarted; health then reported `"version":"v2"`,
+    old PID exited, new PID listened on the same port, pending folder consumed.
+- `go test`/`go vet` pass after final docs/code edits (re-run in verify skill).
+
+Ularis (`C:\Users\<you>\Desktop\Ularis`):
+
+- `cargo fmt --all -- --check` — exit 0.
+- `cargo test -p ularis-desktop --lib sync` — 4 passed, including new regression
+  test: remote-only phone task created on server DB is pulled by auto sync when
+  local fingerprint is unchanged.
+- Note: Ularis working tree had pre-existing uncommitted owner work (v1.1 updater
+  files etc.); this session only changed sync auto-pull behaviour in `sync.rs` /
+  `lib.rs` plus added review note. Do not discard those other changes.
+
+## Next step
+
+Owner review of v0.1 INVC, then decide whether to:
+1. try the real binary on a shop dataset (`import` / `add` / `labels` / `serve`
+   behind Tailscale with `tailscale cert` and phone `/scan`),
+2. approve or defer the ML Scan Identifier phases in `docs/scanning.md`,
+3. tag/copy builds via `scripts/build.sh` and deploy behind the shared proxy using
+   `deploy/` templates.
+
+## Known limits
+
+See `docs/known-issues.md`. Key ones: attribution not auth; single shared token;
+not encrypted at rest; update push is code execution for token holders; git update
+needs Go + git on host; camera scan needs HTTPS + BarcodeDetector; no offline
+replica sync by design; Ularis fix verified by Rust tests, not a physical
+Tailscale phone/desktop run this session.

@@ -1,0 +1,81 @@
+# Development
+
+## Requirements
+
+- Go 1.27+ (pure-Go SQLite via `modernc.org/sqlite`, no CGO toolchain)
+- `git` only for the optional git auto-update source and its integration test
+- Windows, Linux, macOS, Raspberry Pi (arm64) all build from the same source
+
+## Setup and checks
+
+```bash
+gofmt -l .                 # must print nothing
+go vet ./...
+go test ./...
+go build -ldflags "-X main.version=v0.1.0" -o invc ./cmd/invc
+```
+
+On Windows use `invc.exe` as the output path. The `verify-invc` skill in
+`.opencode/skills/verify-invc/SKILL.md` runs the full gate plus a real binary smoke.
+
+## Running locally without touching your real data
+
+Set `INVC_DATA_DIR` to a temporary folder for every experiment:
+
+```bash
+# bash
+export INVC_DATA_DIR=/tmp/invc-dev
+./invc add "10k resistor" x50
+./invc list
+
+# PowerShell
+$env:INVC_DATA_DIR = Join-Path $env:TEMP "invc-dev"
+.\invc.exe add '"10k resistor"' x50
+```
+
+Because `INVC_DATA_DIR` also redirects config and staged updates, tests never
+touch a real shop database, token, or update folder.
+
+## Manual test recipes
+
+- **Piped REPL:** `printf 'add "widget" x2\nlist\nexit\n' | ./invc`
+- **USB scanner feed:** `printf 'INV:1101\nINV:1601\n' | ./invc scan`
+- **Hosted server:** build, then
+  `./invc -db /tmp/invc-test.db serve --addr 127.0.0.1:18139 --base-path /invc --token <32+ chars>`
+  and exercise `curl -H 'X-INVC-Token: ...' http://127.0.0.1:18139/invc/api/v1/health`.
+- **Remote CLI:** `INVC_SERVER=http://127.0.0.1:18139/invc INVC_TOKEN=... ./invc find ...`
+- **Auto-update push:** see `update-invc` skill (two versioned binaries, push, poll
+  health for the new version).
+- **Git update:** create a temp clone with a remote commit, run
+  `./invc update check --git <clone>`; staging must happen, then `update apply`.
+  `serve --git-dir <clone>` polls and restarts automatically.
+
+## Test layout
+
+| path | covers |
+| --- | --- |
+| `internal/store/sqlite_test.go` | CRUD/undo, permanent IDs, attribution, bins/search/layout, atomic builds, bulk import/count/merge/backup |
+| `internal/cli/cli_test.go` | command workflows, projects, scan, labels, import/export, REPL, config, QR |
+| `internal/server/server_test.go` | base-path co-hosting/headers, network guard/auth/CSRF, remote store + phone additions, scan API, push-update endpoint |
+| `internal/update/update_test.go` | stage/validate/tamper/activate, inbox, real git repository ff + dirty refusal, build-failure retry |
+
+## Architecture rules in one line
+
+SQL only in `internal/store`; every mutation transactional + logged + undoable; C-IDs
+never reused; bins encode category; remote mode is a shared store (no replica);
+updates verify checksum + version before replacing the binary. See
+[`ARCHITECTURE.md`](ARCHITECTURE.md).
+
+## Troubleshooting
+
+- **Port already in use:** `serve` fails loudly with the bind error; pick another
+  `--addr`/`--port` (it never silently kills another app).
+- **`serve` refused non-loopback without token:** deliberate. Add `--token` or bind
+  `127.0.0.1` and front with a reverse proxy.
+- **Camera scan unavailable on phone:** requires HTTPS (Tailscale cert or proxy TLS)
+  and a browser with `BarcodeDetector` (Chrome/Edge/Android). Typing the bin still
+  works everywhere.
+- **Wrong token errors in remote CLI:** tokens are never logged; re-check with
+  `invc config show` (shows only whether a token is set) or set `INVC_TOKEN`.
+- **Staged update not applying:** `invc update status`; pending stays if activation
+  failed (e.g. binary locked or checksum changed); restage and retry.

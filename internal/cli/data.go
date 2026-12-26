@@ -1,0 +1,493 @@
+package cli
+
+import (
+	"bufio"
+	"encoding/csv"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+
+	"invc/internal/store"
+)
+
+var csvHeader = []string{"name", "bin", "qty", "min", "value", "pkg", "part", "supplier", "source", "link", "notes"}
+
+func (a *App) cmdTemplate() error {
+	a.println(strings.Join(csvHeader, ","))
+	a.println("Resistor 10k 1/4W,1101,50,10,10kΩ,0805,RC0805FR-0710KL,,,,")
+	return nil
+}
+
+func headerIndex(header []string) map[string]int {
+	idx := map[string]int{}
+	for i, h := range header {
+		h = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(h, "\ufeff")))
+		switch h {
+		case "cid", "id":
+			idx["cid"] = i
+		case "name", "item", "item name", "description", "part name", "component":
+			idx["name"] = i
+		case "bin", "bin number", "bin no", "location", "location code":
+			idx["bin"] = i
+		case "qty", "quantity", "count", "on hand", "stock":
+			idx["qty"] = i
+		case "min", "minimum", "min qty", "reorder", "reorder point":
+			idx["min"] = i
+		case "value", "rating":
+			idx["value"] = i
+		case "pkg", "package", "footprint":
+			idx["pkg"] = i
+		case "part", "part number", "part no", "sku", "mpn":
+			idx["part"] = i
+		case "supplier", "vendor":
+			idx["supplier"] = i
+		case "source", "where":
+			idx["source"] = i
+		case "link", "url":
+			idx["link"] = i
+		case "notes", "note", "comments":
+			idx["notes"] = i
+		}
+	}
+	return idx
+}
+
+func cell(row []string, idx map[string]int, key string) string {
+	i, ok := idx[key]
+	if !ok || i < 0 || i >= len(row) {
+		return ""
+	}
+	return strings.TrimSpace(row[i])
+}
+
+func (a *App) cmdImport(args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: import <file.csv|file.tsv>  (template shows the columns)")
+	}
+	path := args[0]
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	comma := ','
+	if strings.EqualFold(filepath.Ext(path), ".tsv") || strings.EqualFold(filepath.Ext(path), ".tab") {
+		comma = '\t'
+	}
+	r := csv.NewReader(bufio.NewReaderSize(f, 1<<20))
+	r.Comma = comma
+	r.FieldsPerRecord = -1
+	r.LazyQuotes = true
+	header, err := r.Read()
+	if err != nil {
+		return fmt.Errorf("read header: %w", err)
+	}
+	idx := headerIndex(header)
+	if _, ok := idx["name"]; !ok {
+		return errors.New("no name column found (template shows the expected headers)")
+	}
+
+	existing, err := allItems(a, store.ItemQuery{Limit: store.MaxLimit})
+	if err != nil {
+		return err
+	}
+	reserved := map[int]bool{}
+	for _, it := range existing {
+		reserved[it.Bin] = true
+	}
+
+	var items []store.Item
+	line := 1
+	for {
+		row, err := r.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		line++
+		if err != nil {
+			return fmt.Errorf("row %d: %w", line, err)
+		}
+		name := cell(row, idx, "name")
+		if name == "" {
+			continue
+		}
+		it := store.Item{
+			Name: name, Value: cell(row, idx, "value"), Pkg: cell(row, idx, "pkg"),
+			Part: cell(row, idx, "part"), Supplier: cell(row, idx, "supplier"),
+			Source: cell(row, idx, "source"), Link: cell(row, idx, "link"),
+			Notes: cell(row, idx, "notes"),
+		}
+		if v := cell(row, idx, "qty"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 {
+				return fmt.Errorf("row %d: qty %q is not a non-negative whole number", line, v)
+			}
+			it.Qty = n
+		}
+		if v := cell(row, idx, "min"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 {
+				return fmt.Errorf("row %d: min %q is not a non-negative whole number", line, v)
+			}
+			it.Min = n
+		}
+		if v := cell(row, idx, "bin"); v != "" {
+			b, ok := parseBin(v)
+			if !ok {
+				return fmt.Errorf("row %d: bin %q must be a 1-4 digit number", line, v)
+			}
+			it.Bin = b
+		} else {
+			dept, sec := classify(name)
+			base := dept*1000 + sec*100
+			b := base + 1
+			for b < base+100 && reserved[b] {
+				b++
+			}
+			if b >= base+100 {
+				return fmt.Errorf("row %d: section %d%d is full", line, dept, sec)
+			}
+			it.Bin = b
+		}
+		reserved[it.Bin] = true
+		items = append(items, it)
+	}
+	if len(items) == 0 {
+		a.println("no rows to import")
+		return nil
+	}
+	n, err := a.St.BulkAdd(a.ctx(), items, filepath.Base(path))
+	if err != nil {
+		return err
+	}
+	a.printf("imported %d item%s as one undoable step — `undo` removes them all; `doctor` finds duplicates\n",
+		n, plural(n))
+	return nil
+}
+
+func (a *App) cmdExport(args []string) error {
+	var w io.Writer = a.Out
+	var file *os.File
+	if len(args) > 0 && args[0] != "-" {
+		f, err := os.Create(args[0])
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		file = f
+		w = f
+	} else if len(args) > 0 {
+		w = a.Out
+	}
+	items, err := allItems(a, store.ItemQuery{Sort: "bin", Limit: store.MaxLimit})
+	if err != nil {
+		return err
+	}
+	cw := csv.NewWriter(w)
+	header := append([]string{"cid"}, csvHeader...)
+	if err := cw.Write(header); err != nil {
+		return err
+	}
+	for _, it := range items {
+		rec := []string{
+			cidStr(it.CID), it.Name, strconv.Itoa(it.Bin), strconv.Itoa(it.Qty),
+			strconv.Itoa(it.Min), it.Value, it.Pkg, it.Part, it.Supplier, it.Source, it.Link, it.Notes,
+		}
+		if err := cw.Write(rec); err != nil {
+			return err
+		}
+	}
+	cw.Flush()
+	if err := cw.Error(); err != nil {
+		return err
+	}
+	if file != nil {
+		a.printf("exported %d items to %s\n", len(items), args[0])
+	}
+	return nil
+}
+
+func (a *App) cmdBackup(args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: backup <file.db>")
+	}
+	if err := a.St.Backup(a.ctx(), args[0]); err != nil {
+		return err
+	}
+	a.printf("backup written to %s (consistent copy; safe while the inventory is in use)\n", args[0])
+	return nil
+}
+
+func (a *App) cmdSet(args []string) error {
+	if len(args) >= 2 {
+		switch strings.ToLower(args[0]) {
+		case "dept", "department":
+			n, err := strconv.Atoi(args[1])
+			if err != nil || n < 0 || n > 9 {
+				return errors.New("department must be 0-9")
+			}
+			label := strings.TrimSpace(strings.Join(args[2:], " "))
+			if label == "" {
+				return errors.New("usage: set dept <0-9> <label>")
+			}
+			if err := a.St.SetDept(a.ctx(), n, label); err != nil {
+				return err
+			}
+			a.printf("department %d renamed to %s\n", n, label)
+			return nil
+		case "section", "shelf":
+			code := args[1]
+			if len(code) != 2 || !allDigits(code) {
+				return errors.New("section code must be two digits, e.g. 15")
+			}
+			label := strings.TrimSpace(strings.Join(args[2:], " "))
+			if label == "-" {
+				label = ""
+			}
+			if err := a.St.SetSection(a.ctx(), code, label); err != nil {
+				return err
+			}
+			if label == "" {
+				a.printf("section %s cleared\n", code)
+			} else {
+				a.printf("section %s renamed to %s\n", code, label)
+			}
+			return nil
+		}
+	}
+	return errors.New("usage: set dept <0-9> <label>  ·  set section <code> <label|->")
+}
+
+// ── labels ─────────────────────────────────────────────────────────────────
+
+func (a *App) cmdLabels(args []string) error {
+	outPath := ""
+	rest := args
+	for i := 0; i < len(args); i++ {
+		if args[i] == "-o" || args[i] == "--out" {
+			if i+1 >= len(args) {
+				return errors.New("-o needs a file path")
+			}
+			outPath = args[i+1]
+			rest = append(append([]string{}, args[:i]...), args[i+2:]...)
+			break
+		}
+		if strings.HasPrefix(args[i], "--out=") {
+			outPath = strings.TrimPrefix(args[i], "--out=")
+			rest = append(append([]string{}, args[:i]...), args[i+1:]...)
+			break
+		}
+	}
+	scope := ""
+	if len(rest) > 1 {
+		return errors.New("usage: labels [scope] [-o file.html]")
+	}
+	if len(rest) == 1 {
+		scope = rest[0]
+	}
+
+	var items []store.Item
+	var err error
+	binSet := map[int]bool{}
+	q := store.ItemQuery{Sort: "bin", Limit: store.MaxLimit}
+	if scope != "" {
+		if scopeBin, ok := parseBin(scope); ok && len(strings.TrimPrefix(scope, "@")) == 4 {
+			binSet[scopeBin] = true
+			page, err := a.St.Items(a.ctx(), store.ItemQuery{Bin: &scopeBin, Limit: 200})
+			if err != nil {
+				return err
+			}
+			items = page.Rows
+		} else {
+			if err := applyScope(&q, scope); err != nil {
+				return err
+			}
+			items, err = allItems(a, q)
+			if err != nil {
+				return err
+			}
+		}
+	} else {
+		items, err = allItems(a, q)
+		if err != nil {
+			return err
+		}
+	}
+	byBin := map[int][]store.Item{}
+	for _, it := range items {
+		byBin[it.Bin] = append(byBin[it.Bin], it)
+		binSet[it.Bin] = true
+	}
+	if len(binSet) == 0 {
+		a.println("no bins to label")
+		return nil
+	}
+	bins := make([]int, 0, len(binSet))
+	for b := range binSet {
+		bins = append(bins, b)
+	}
+	sort.Ints(bins)
+
+	depts, _ := a.St.Depts(a.ctx())
+	dlabel := map[int]string{}
+	for _, d := range depts {
+		dlabel[d.N] = d.Label
+	}
+	secs, _ := a.St.Sections(a.ctx(), -1)
+	slabel := map[string]string{}
+	for _, s := range secs {
+		slabel[s.Code] = s.Label
+	}
+
+	var b strings.Builder
+	b.WriteString("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">")
+	b.WriteString("<title>INVC bin labels</title><style>")
+	b.WriteString("@page{margin:8mm}body{font:11px/1.25 ui-monospace,Consolas,monospace;color:#111;background:#fff;margin:0}")
+	b.WriteString("h1{font-size:15px;margin:0 0 8px}.grid{display:flex;flex-wrap:wrap;gap:3mm}")
+	b.WriteString(".lbl{display:flex;gap:2mm;align-items:center;width:62mm;height:29mm;box-sizing:border-box;border:1px solid #111;padding:2mm;page-break-inside:avoid}")
+	b.WriteString(".lbl svg{width:24mm;height:24mm;flex:none}.bno{font-size:18px;font-weight:bold}.sec{font-size:9px;text-transform:uppercase}")
+	b.WriteString(".contents{font-size:8px;color:#333;overflow:hidden;max-height:3.6em}</style></head><body>")
+	fmt.Fprintf(&b, "<h1>BIN LABELS · %d label%s</h1><div class=\"grid\">", len(bins), plural(len(bins)))
+	for _, bin := range bins {
+		contains := byBin[bin]
+		sec := slabel[fmt.Sprintf("%d%d", bin/1000, (bin/100)%10)]
+		if sec == "" {
+			sec = dlabel[bin/1000]
+		}
+		names := make([]string, 0, len(contains))
+		for _, it := range contains {
+			names = append(names, it.Name)
+		}
+		payload := fmt.Sprintf("INV:%04d", bin)
+		fmt.Fprintf(&b, "<div class=\"lbl\">%s<div><div class=\"bno\">%04d</div><div class=\"sec\">%s</div><div class=\"contents\">%s</div></div></div>",
+			qrSVG(payload), bin, html.EscapeString(sec), html.EscapeString(strings.Join(names, " · ")))
+	}
+	b.WriteString("</div><p style=\"font-size:8px;margin-top:8px\">scan with invc scan, the /scan page, or type the bin · INVC</p></body></html>")
+	htmlOut := b.String()
+	if outPath == "" {
+		_, err = io.WriteString(a.Out, htmlOut)
+		return err
+	}
+	if err := os.WriteFile(outPath, []byte(htmlOut), 0o644); err != nil {
+		return err
+	}
+	a.printf("wrote %d label%s to %s\n", len(bins), plural(len(bins)), outPath)
+	return nil
+}
+
+func (a *App) cmdScan(args []string) error {
+	action := "info"
+	qty := 1
+	actual := 0
+	hasActual := false
+	var positional []string
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--action" && i+1 < len(args):
+			action = strings.ToLower(args[i+1])
+			i++
+		case strings.HasPrefix(arg, "--action="):
+			action = strings.ToLower(strings.TrimPrefix(arg, "--action="))
+		case arg == "--qty" && i+1 < len(args):
+			n, err := strconv.Atoi(args[i+1])
+			if err != nil || n <= 0 {
+				return errors.New("--qty must be a positive number")
+			}
+			qty = n
+			i++
+		case strings.HasPrefix(arg, "--qty="):
+			n, err := strconv.Atoi(strings.TrimPrefix(arg, "--qty="))
+			if err != nil || n <= 0 {
+				return errors.New("--qty must be a positive number")
+			}
+			qty = n
+		case arg == "--actual" && i+1 < len(args):
+			n, err := strconv.Atoi(args[i+1])
+			if err != nil || n < 0 {
+				return errors.New("--actual must be a non-negative number")
+			}
+			actual, hasActual = n, true
+			i++
+		default:
+			positional = append(positional, arg)
+		}
+	}
+	if action != "info" && action != "take" && action != "stock" && action != "count" {
+		return fmt.Errorf("unknown scan action %q (info, take, stock, count)", action)
+	}
+	code := strings.TrimSpace(strings.Join(positional, " "))
+	if code == "" {
+		if a.IsTTY {
+			return errors.New("usage: scan <code>  (or pipe scan codes on stdin, e.g. a USB scanner)")
+		}
+		sc := bufio.NewScanner(a.In)
+		for sc.Scan() {
+			line := strings.TrimSpace(sc.Text())
+			if line == "" {
+				continue
+			}
+			if err := a.scanOne(line, action, qty, actual, hasActual); err != nil {
+				a.printf("error: %v\n", err)
+			}
+		}
+		return sc.Err()
+	}
+	return a.scanOne(code, action, qty, actual, hasActual)
+}
+
+func (a *App) scanOne(code, action string, qty, actual int, hasActual bool) error {
+	res, err := resolveScanCode(a, code)
+	if err != nil {
+		return err
+	}
+	if res.Kind == "empty" {
+		a.printf("%s\n", res.Message)
+		return nil
+	}
+	var target *store.Item
+	switch res.Kind {
+	case "item":
+		target = res.Item
+		a.printItem(*target)
+	case "bin":
+		a.printf("bin %04d  (%d item%s)\n", res.Bin, len(res.Items), plural(len(res.Items)))
+		a.printItems(res.Items)
+		if len(res.Items) == 1 {
+			target = &res.Items[0]
+		}
+	}
+	if action == "info" {
+		return nil
+	}
+	if target == nil {
+		return fmt.Errorf("bin %04d holds %d items — take/stock/count needs a C-ID label or a single-item bin", res.Bin, len(res.Items))
+	}
+	if action == "count" {
+		if !hasActual {
+			return errors.New("count via scan needs --actual <quantity>")
+		}
+		out, err := a.St.RecordCount(a.ctx(), target.CID, actual, "scan")
+		if err != nil {
+			return err
+		}
+		a.printf("counted %s %s: %d (was %d)\n", cidStr(out.CID), out.Name, out.Qty, target.Qty)
+		return nil
+	}
+	delta := qty
+	if action == "take" {
+		delta = -qty
+	}
+	out, err := a.St.AdjustQty(a.ctx(), target.CID, delta)
+	if err != nil {
+		return err
+	}
+	a.printf("%s %d: %s %s now qty %d\n", action, qty, cidStr(out.CID), out.Name, out.Qty)
+	return nil
+}
