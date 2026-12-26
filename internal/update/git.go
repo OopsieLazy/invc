@@ -35,6 +35,14 @@ func (m *Manager) CheckGit(ctx context.Context, dir, remote, branch string) (boo
 	if branch == "" {
 		branch = "main"
 	}
+	// Reject option-looking or whitespace-containing git arguments so flags cannot
+	// smuggle extra git options through the updater configuration.
+	badGitArg := func(s string) bool {
+		return s == "" || strings.HasPrefix(s, "-") || strings.ContainsAny(s, " \t\r\n")
+	}
+	if badGitArg(remote) || badGitArg(branch) {
+		return false, "", errors.New("git remote/branch must be plain names (no leading '-', no whitespace)")
+	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return false, "", err
@@ -67,20 +75,24 @@ func (m *Manager) CheckGit(ctx context.Context, dir, remote, branch string) (boo
 	pending, _, _ := m.Pending()
 	haveTarget := m.Version == targetVersion || (pending != nil && pending.Version == targetVersion)
 
-	if localRev != remoteRev {
-		status, err := run(ctx, abs, "status", "--porcelain")
-		if err != nil {
-			return false, "", fmt.Errorf("git status: %w", err)
-		}
-		if strings.TrimSpace(status) != "" {
-			return false, "", errors.New("working tree has local changes; refusing to merge an update over them")
-		}
+	needMerge := localRev != remoteRev
+	if !needMerge && haveTarget {
+		return false, "already at " + targetVersion, nil
+	}
+	// Require a clean working tree whenever we are about to merge OR build from
+	// the checkout. Checking only before a merge would let a previous failed build
+	// run against leftover/untracked local edits on the next retry.
+	status, err := run(ctx, abs, "status", "--porcelain")
+	if err != nil {
+		return false, "", fmt.Errorf("git status: %w", err)
+	}
+	if strings.TrimSpace(status) != "" {
+		return false, "", errors.New("working tree has local changes; refusing to merge or build an update over them")
+	}
+	if needMerge {
 		if _, err := run(ctx, abs, "merge", "--ff-only", "FETCH_HEAD"); err != nil {
 			return false, "", fmt.Errorf("git merge --ff-only: %w", err)
 		}
-	}
-	if haveTarget && localRev == remoteRev {
-		return false, "already at " + targetVersion, nil
 	}
 
 	build := m.BuildFunc

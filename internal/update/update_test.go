@@ -234,6 +234,58 @@ func TestCheckGitRealRepository(t *testing.T) {
 	}
 }
 
+func TestCheckGitRefusesDirtyTreeBeforeRebuildAndBadArgs(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.Mkdir(filepath.Join(repo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mgr := New(t.TempDir(), filepath.Join(t.TempDir(), "invc.exe"), "v1")
+	mgr.RunGit = func(_ context.Context, _ string, args ...string) (string, error) {
+		switch strings.Join(args, " ") {
+		case "rev-parse HEAD":
+			return "aaaaaaaaaaaa", nil
+		case "fetch --quiet origin main":
+			return "", nil
+		case "rev-parse FETCH_HEAD":
+			return "aaaaaaaaaaaa", nil
+		case "status --porcelain":
+			return " M local-edit.go", nil
+		}
+		return "", errors.New("unexpected git " + strings.Join(args, " "))
+	}
+	buildCalled := false
+	mgr.BuildFunc = func(_ context.Context, _ string, version, outPath string) error {
+		buildCalled = true
+		return os.WriteFile(outPath, []byte("built-"+version), 0o755)
+	}
+	mgr.Validate = func(path, version string) error {
+		data, _ := os.ReadFile(path)
+		if string(data) != "built-"+version {
+			return errors.New("bad build")
+		}
+		return nil
+	}
+	// HEAD matches FETCH_HEAD and no target is staged, so this is the retry/build
+	// path; a dirty tree must refuse before building.
+	staged, _, err := mgr.CheckGit(context.Background(), repo, "origin", "main")
+	if err == nil || staged || !strings.Contains(err.Error(), "local changes") {
+		t.Fatalf("dirty rebuild staged=%v err=%v", staged, err)
+	}
+	if buildCalled {
+		t.Fatal("BuildFunc ran on a dirty working tree")
+	}
+	// Option-looking or whitespace-containing git arguments are rejected.
+	for _, pair := range [][2]string{
+		{"--upload-pack=evil", "main"},
+		{"origin", "--upload-pack=evil"},
+		{"origin", "main branch"},
+	} {
+		if staged, _, err := mgr.CheckGit(context.Background(), repo, pair[0], pair[1]); err == nil || staged {
+			t.Errorf("CheckGit(%q,%q) should be rejected, staged=%v err=%v", pair[0], pair[1], staged, err)
+		}
+	}
+}
+
 func TestCheckGitRetriesAfterBuildFailure(t *testing.T) {
 	head := "aaaaaaaaaaaa"
 	const remoteRev = "bbbbbbbbbbbbbbbb"
