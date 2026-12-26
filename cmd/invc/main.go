@@ -136,21 +136,24 @@ parsed:
 		// person typing `-db scratch.db` expects. Keep as-is.
 	}
 
+	firstCmd := ""
+	if len(args) > 0 {
+		firstCmd = strings.ToLower(args[0])
+	}
 	// Apply a previously staged update before doing work. Activation swaps the
 	// binary on disk; this process keeps running its current code for the command
-	// in progress, and the next invocation uses the new build.
-	if os.Getenv("INVC_NO_AUTO_APPLY") != "1" && len(args) > 0 && args[0] != "update" &&
-		args[0] != "serve" && args[0] != "daemon" && args[0] != "host" {
+	// in progress, and the next invocation uses the new build. `serve` and its
+	// aliases leave activation to their updater loop so the new binary actually
+	// serves.
+	skipAutoApply := firstCmd == "update" || firstCmd == "serve" || firstCmd == "daemon" || firstCmd == "host"
+	if os.Getenv("INVC_NO_AUTO_APPLY") != "1" && firstCmd != "" && !skipAutoApply {
 		mgr := update.New(dataDir, executablePath(), version)
 		if ok, err := mgr.Activate(); err == nil && ok {
 			fmt.Fprintln(os.Stderr, "invc: staged update activated (takes effect next run)")
 		}
 	}
 
-	cmd := ""
-	if len(args) > 0 {
-		cmd = strings.ToLower(args[0])
-	}
+	cmd := firstCmd
 
 	var st store.Store
 	// `serve` and its aliases always own a local SQLite file on this machine,
