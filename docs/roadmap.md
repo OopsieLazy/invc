@@ -61,6 +61,12 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
 
 - [ ] **ML Scan Identifier** — phased plan in `docs/scanning.md`; needs owner
   approval for any model/runtime dependency and data-collection policy.
+
+- [x] **M7 — Language evaluation and commit/release standard** (ADR 0005)
+  - evaluated rewriting to Rust or Python vs staying Go; decided to keep Go for
+    the core binary, with Python/Rust allowed only as optional ML/data helpers
+    under a future ADR
+  - added `CONTRIBUTING.md` Conventional Commit/branch/release timeline standard
 - [ ] **Optional local photo attachments** for ML training/review (not in v0.1;
   would add a blob table and CLI commands).
 - [ ] **Per-device keys / read-only keys** — the current single token is a door
