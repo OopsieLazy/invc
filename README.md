@@ -132,6 +132,7 @@ See [`docs/updates.md`](docs/updates.md).
 - [`docs/known-issues.md`](docs/known-issues.md) — honest limits
 - [`docs/decisions/`](docs/decisions/) — ADRs
 - [`docs/skills.md`](docs/skills.md) — repo-scoped skills
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — verification gate, commit standard, release timeline
 
 ## Building and verifying
 

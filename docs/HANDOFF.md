@@ -91,6 +91,20 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   files etc.); this session only changed sync auto-pull behaviour in `sync.rs` /
   `lib.rs` plus added review note. Do not discard those other changes.
 
+## Language and history notes (2026-12-26 follow-up)
+
+- **Language decision:** owner asked about swapping to Rust or keeping Python;
+  evaluated in `docs/decisions/0005-language-choice-go-vs-rust-vs-python.md`.
+  Decision: stay Go for the single cross-compiled binary; Python/Rust only for
+  optional offline ML helper/training roles with a future ADR.
+- **Commit/release standard:** `CONTRIBUTING.md` records Conventional Commits,
+  atomic changes, short-lived branches, annotated SemVer tags and the release
+  checklist. Existing INVC commits are chronological on `main`; release tagged
+  annotated `v0.1.0`.
+- Ularis sync fix was committed by the Ularis session as
+  `fix(sync): always merge remote snapshots so phone additions pull automatically`
+  (`eaffd7d`); working tree clean.
+
 ## Next step
 
 Owner review of v0.1 INVC, then decide whether to:
