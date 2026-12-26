@@ -76,6 +76,9 @@ INVC (`C:\Users\<you>\Code\invc`):
     staged `git-4fb87ce21179`; `update status` showed pending source/sha256;
   - `invc update apply` activated it; invoking the binary printed
     `invc git-4fb87ce21179` and the pending folder was consumed.
+- `scripts/build.ps1 -Version v0.1.0` cross-built 6 targets (windows/linux/darwin,
+  amd64/arm64) into `dist/` with `SHA256SUMS` (Windows amd64 binary 12,990,464
+  bytes; pure Go, no CGO).
 - `go test`/`go vet` pass after final docs/code edits (re-run in verify skill).
 
 Ularis (`C:\Users\<you>\Desktop\Ularis`):
