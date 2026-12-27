@@ -20,13 +20,21 @@ func TestParseServeOptions(t *testing.T) {
 		"--addr", "127.0.0.1:9000", "--port", "9001", "--base-path", "/invc/",
 		"--token", "0123456789abcdef", "--exit-on-update", "--update-interval", "1s",
 		"--git-dir", "/srv/invc", "--inbox", "/srv/inbox",
+		"--backup-dir", "/srv/backups", "--backup-interval", "2h", "--backup-keep", "5",
 	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if o.addr != "127.0.0.1:9001" || o.basePath != "/invc" || o.token != "0123456789abcdef" ||
-		!o.exitOnUpdate || o.updateInterval != time.Second || o.gitDir != "/srv/invc" || o.inboxDir != "/srv/inbox" {
+		!o.exitOnUpdate || o.updateInterval != time.Second || o.gitDir != "/srv/invc" || o.inboxDir != "/srv/inbox" ||
+		o.backupDir != "/srv/backups" || o.backupInterval != 2*time.Hour || o.backupKeep != 5 {
 		t.Fatalf("parsed options = %+v", o)
+	}
+	if _, err := parseServeOptions([]string{"--backup-dir", "/tmp/b", "--backup-keep", "0"}, ""); err == nil {
+		t.Fatal("backup-keep 0 should error")
+	}
+	if _, err := parseServeOptions([]string{"--backup-dir", "/tmp/b", "--backup-interval", "10ms"}, ""); err == nil {
+		t.Fatal("backup-interval below 1s should error")
 	}
 
 	// token fallback comes from client config/env

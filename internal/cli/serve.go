@@ -35,12 +35,16 @@ type serveOptions struct {
 	updateInterval time.Duration
 	noUpdate       bool
 	exitOnUpdate   bool
+	backupDir      string
+	backupInterval time.Duration
+	backupKeep     int
 }
 
 func parseServeOptions(args []string, fallbackToken string) (serveOptions, error) {
 	o := serveOptions{
 		addr: "127.0.0.1:8139", port: 8139, basePath: "", token: fallbackToken,
 		gitRemote: "origin", gitBranch: "main", updateInterval: 5 * time.Minute,
+		backupInterval: 24 * time.Hour, backupKeep: 7,
 	}
 	value := func(i *int, flag string, eq string) (string, error) {
 		if eq != "" {
@@ -140,6 +144,32 @@ func parseServeOptions(args []string, fallbackToken string) (serveOptions, error
 			o.noUpdate = true
 		case "--exit-on-update", "-exit-on-update":
 			o.exitOnUpdate = true
+		case "--backup-dir", "-backup-dir":
+			v, err := value(&i, name, eq)
+			if err != nil {
+				return o, err
+			}
+			o.backupDir = v
+		case "--backup-interval", "-backup-interval":
+			v, err := value(&i, name, eq)
+			if err != nil {
+				return o, err
+			}
+			d, err := time.ParseDuration(v)
+			if err != nil || d < time.Second {
+				return o, fmt.Errorf("backup-interval must be a duration >= 1s, got %q", v)
+			}
+			o.backupInterval = d
+		case "--backup-keep", "-backup-keep":
+			v, err := value(&i, name, eq)
+			if err != nil {
+				return o, err
+			}
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 || n > 365 {
+				return o, fmt.Errorf("backup-keep must be 1-365, got %q", v)
+			}
+			o.backupKeep = n
 		default:
 			return o, fmt.Errorf("unknown serve option %q", arg)
 		}
@@ -205,6 +235,8 @@ type localServer struct {
 	scheme  string
 	errCh   chan error
 	o       serveOptions
+
+	backupCancel context.CancelFunc
 }
 
 func (a *App) startLocalServer(o serveOptions) (*localServer, error) {
@@ -241,6 +273,11 @@ func (a *App) startLocalServer(o serveOptions) (*localServer, error) {
 		srv: srv, httpSrv: httpSrv, ln: ln, mgr: mgr, wakeCh: wakeCh,
 		scheme: scheme, errCh: make(chan error, 1), o: o,
 	}
+	if o.backupDir != "" {
+		bctx, bcancel := context.WithCancel(context.Background())
+		ls.backupCancel = bcancel
+		go a.backupLoop(bctx, o)
+	}
 	go func() {
 		var serveErr error
 		if o.certFile != "" {
@@ -264,6 +301,9 @@ func (ls *localServer) baseURL() string {
 }
 
 func (ls *localServer) shutdown() error {
+	if ls.backupCancel != nil {
+		ls.backupCancel()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return ls.httpSrv.Shutdown(ctx)
