@@ -27,3 +27,4 @@ labels*.html
 Thumbs.db
 .idea/
 .vscode/
+*~

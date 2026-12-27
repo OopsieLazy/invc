@@ -11,7 +11,10 @@ automatically.
 - `nginx-invc.conf` — nginx snippet (preserving or stripped prefix; server accepts
   both).
 
-Quick checklist:
+- `invc-station.desktop` — desktop entry for `scripts/invc-station.sh`; copy to
+  `~/.local/share/applications/` after installing `invc-station.sh` in PATH
+  (launches the full-screen station app).
+- Quick checklist:
 
 1. `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=v0.1.0" -o invc ./cmd/invc`
 2. Put `invc` in `~/.local/bin` (service account) and create

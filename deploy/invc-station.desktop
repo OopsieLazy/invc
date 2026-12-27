@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=INVC Station
+Comment=Full-screen inventory command station
+Exec=invc-station.sh
+Terminal=false
+Categories=Office;Utility;
