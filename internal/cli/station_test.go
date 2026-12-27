@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
@@ -47,6 +48,46 @@ func TestStartLocalServerHealthAndScanPage(t *testing.T) {
 	if resp.StatusCode != 200 || !strings.Contains(string(body), `"service":"invc"`) || !strings.Contains(string(body), `"version":"test"`) {
 		t.Fatalf("health = %d %s", resp.StatusCode, body)
 	}
+	// Root and /app serve the embedded command window UI.
+	for _, p := range []string{"/", "/app"} {
+		resp, err = http.Get(ls.baseURL() + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ = io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != 200 || !strings.Contains(string(body), "<title>INVC</title>") || !strings.Contains(string(body), `id="inp"`) {
+			t.Fatalf("app page %s = %d", p, resp.StatusCode)
+		}
+	}
+	// Command endpoint runs the real CLI dispatcher against the same store.
+	postCmd := func(line string) map[string]any {
+		req, _ := http.NewRequest(http.MethodPost, ls.baseURL()+"/api/v1/command", strings.NewReader(`{"input":`+strconv.Quote(line)+`}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		data, _ := io.ReadAll(resp.Body)
+		var out map[string]any
+		if err := json.Unmarshal(data, &out); err != nil {
+			t.Fatalf("command %q response: %v (%s)", line, err, data)
+		}
+		return out
+	}
+	res := postCmd(`add "ui widget" x3`)
+	if res["ok"] != true || !strings.Contains(res["output"].(string), "C-001") || !strings.Contains(res["output"].(string), "ui widget") {
+		t.Fatalf("add command response = %+v", res)
+	}
+	res = postCmd("list")
+	if res["ok"] != true || !strings.Contains(res["output"].(string), "ui widget") {
+		t.Fatalf("list command response = %+v", res)
+	}
+	res = postCmd("serve")
+	if res["ok"] != false || !strings.Contains(res["error"].(string), "not available inside the station window") {
+		t.Fatalf("nested serve should be refused: %+v", res)
+	}
 	resp, err = http.Get(ls.baseURL() + "/scan")
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +109,7 @@ func TestStationNonInteractiveStartsServerAndRunsCommands(t *testing.T) {
 	a.In = strings.NewReader("add \"widget\" x2\nlist\nstats\nexit\n")
 	var out bytes.Buffer
 	a.Out = &out
-	if err := a.cmdStation([]string{"--addr", addr, "--base-path", "/invc", "--no-update"}); err != nil {
+	if err := a.cmdStation([]string{"--tui", "--addr", addr, "--base-path", "/invc", "--no-update"}); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -83,6 +124,36 @@ func TestStationNonInteractiveStartsServerAndRunsCommands(t *testing.T) {
 	page, err := db.Items(a.ctx(), store.ItemQuery{})
 	if err != nil || len(page.Rows) != 1 || page.Rows[0].Name != "widget" || page.Rows[0].Qty != 2 {
 		t.Fatalf("station commands did not persist: %+v err=%v", page.Rows, err)
+	}
+}
+
+func TestParseStationOptionsAndWindowArgs(t *testing.T) {
+	o, so, err := parseStationOptions([]string{"--fullscreen", "--addr", "127.0.0.1:9100"}, "")
+	if err != nil || !so.fullscreen || so.tui || so.noWindow || o.addr != "127.0.0.1:9100" {
+		t.Fatalf("parse station = %+v %+v err=%v", o, so, err)
+	}
+	if _, so, err := parseStationOptions([]string{"--tui", "--agent"}, ""); err == nil || !so.tui {
+		// unknown serve flag still rejected
+		t.Fatalf("unknown station flag err=%v so=%+v", err, so)
+	}
+	if _, _, err := parseStationOptions([]string{"--tui", "--no-window"}, ""); err == nil {
+		t.Fatal("--tui and --no-window together should error")
+	}
+	args := chromiumWindowArgs("http://127.0.0.1:8139/invc/app", `C:\profile`, true)
+	joined := strings.Join(args, " ")
+	for _, want := range []string{"--app=http://127.0.0.1:8139/invc/app", "--user-data-dir=C:\\profile", "--start-fullscreen"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("fullscreen args missing %q: %v", want, args)
+		}
+	}
+	args = chromiumWindowArgs("http://x/app", "profile", false)
+	if strings.Contains(strings.Join(args, " "), "--start-fullscreen") || !strings.Contains(strings.Join(args, " "), "--window-size=1180,780") {
+		t.Errorf("normal window args = %v", args)
+	}
+	if findChromium() == "" {
+		// environment dependent; do not fail tests when no browser is installed,
+		// but keep the check visible in test output
+		t.Log("no Chromium/Edge found in this environment (window mode will use browser fallback)")
 	}
 }
 

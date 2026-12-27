@@ -9,19 +9,24 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 )
 
-// cmdStation is the full-screen station application: it owns the local SQLite
-// database, starts the embedded HTTP/scan/update server in-process, and presents
-// the whole command language in a terminal-style UI (alternate screen, fixed
-// status header, scrollback, prompt). It is the command-line equivalent of the
-// old INV.OS station experience without the graph/browser UI.
+// cmdStation is the station application. By default it owns the local SQLite
+// database, starts the embedded HTTP/scan/update server in-process, and opens the
+// embedded command window page in Chromium/Edge app mode (the same dedicated
+// window approach the original INV.OS used). `--tui` keeps the previous
+// full-screen terminal UI for SSH/kiosk terminals; `--no-window` is headless
+// serve mode.
 func (a *App) cmdStation(args []string) error {
-	o, err := parseServeOptions(args, a.Cfg.Token)
+	o, so, err := parseStationOptions(args, a.Cfg.Token)
 	if err != nil {
 		return err
+	}
+	if so.noWindow {
+		return a.runServeOptions(o)
 	}
 	ls, err := a.startLocalServer(o)
 	if err != nil {
@@ -31,6 +36,122 @@ func (a *App) cmdStation(args []string) error {
 	runCtx, stopUpdater := context.WithCancel(context.Background())
 	defer stopUpdater()
 
+	if so.tui {
+		return a.runStationTUIWithServer(ls, o, activateCh, runCtx, stopUpdater)
+	}
+	// Window mode is the default station experience.
+	windowURL := strings.TrimRight(ls.baseURL(), "/") + "/app"
+	profileDir := ""
+	if a.DataDir != "" {
+		profileDir = filepath.Join(a.DataDir, "window")
+	}
+	win, winErr := openAppWindow(windowURL, profileDir, so.fullscreen)
+	if winErr != nil {
+		if a.IsTTY && isTerminalWriter(a.Out) {
+			a.printf("app window unavailable (%v); falling back to terminal UI\n", winErr)
+			return a.runStationTUIWithServer(ls, o, activateCh, runCtx, stopUpdater)
+		}
+		_ = ls.shutdown()
+		return winErr
+	}
+	return a.runStationWindowLoop(ls, o, win, windowURL, activateCh, runCtx, stopUpdater)
+}
+
+type stationOptions struct {
+	tui        bool
+	noWindow   bool
+	fullscreen bool
+}
+
+func parseStationOptions(args []string, fallbackToken string) (serveOptions, stationOptions, error) {
+	var rest []string
+	var so stationOptions
+	for _, arg := range args {
+		switch arg {
+		case "--tui", "-tui":
+			so.tui = true
+		case "--no-window", "-no-window":
+			so.noWindow = true
+		case "--fullscreen", "-fullscreen", "--kiosk":
+			so.fullscreen = true
+		default:
+			rest = append(rest, arg)
+		}
+	}
+	if so.tui && so.noWindow {
+		return serveOptions{}, so, errors.New("--tui and --no-window cannot be combined")
+	}
+	o, err := parseServeOptions(rest, fallbackToken)
+	return o, so, err
+}
+
+func (a *App) activateStationUpdate(ls *localServer, o serveOptions) error {
+	ok, actErr := ls.mgr.Activate()
+	if actErr != nil || !ok {
+		_ = ls.shutdown()
+		if actErr != nil {
+			return fmt.Errorf("update activation failed: %w", actErr)
+		}
+		return nil
+	}
+	_ = ls.shutdown()
+	if o.exitOnUpdate {
+		a.println("update activated - closing for the service manager to restart")
+		return nil
+	}
+	a.println("update activated - restarting invc station")
+	return spawnSelf()
+}
+
+func (a *App) runStationWindowLoop(ls *localServer, o serveOptions, win *appWindow, windowURL string, activateCh chan struct{}, runCtx context.Context, stopUpdater context.CancelFunc) error {
+	if !o.noUpdate {
+		go a.updaterLoop(runCtx, ls.mgr, o, ls.wakeCh, activateCh, a.printf)
+	}
+	a.printf("invc station %s\n", a.Version)
+	a.printf("  database  %s\n", a.St.Path())
+	a.printf("  server    %s\n", ls.baseURL())
+	a.printf("  scan page %s/scan\n", strings.TrimRight(ls.baseURL(), "/"))
+	if win.appMode {
+		a.printf("  window    %s (dedicated app window)\n", windowURL)
+	} else {
+		a.printf("  window    %s (default browser fallback)\n", windowURL)
+	}
+	a.println("  close the window or ctrl+c to stop")
+
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sigCh)
+
+	for {
+		select {
+		case err := <-ls.errCh:
+			win.Close()
+			return err
+		case <-sigCh:
+			a.println("\nshutting down…")
+			stopUpdater()
+			win.Close()
+			return ls.shutdown()
+		case <-activateCh:
+			ok, actErr := ls.mgr.Activate()
+			if actErr != nil || !ok {
+				a.printf("update activation failed: %v (still serving current version)\n", actErr)
+				continue
+			}
+			stopUpdater()
+			win.Close()
+			_ = ls.shutdown()
+			if o.exitOnUpdate {
+				a.println("update activated - closing for the service manager to restart")
+				return nil
+			}
+			a.println("update activated - restarting invc station")
+			return spawnSelf()
+		}
+	}
+}
+
+func (a *App) runStationTUIWithServer(ls *localServer, o serveOptions, activateCh chan struct{}, runCtx context.Context, stopUpdater context.CancelFunc) error {
 	interactive := a.IsTTY && isTerminalWriter(a.Out)
 	if !interactive {
 		// Piped/non-tty use (scripts, tests, CI): same server + commands, plain
@@ -72,22 +193,7 @@ func (a *App) cmdStation(args []string) error {
 	if !activate {
 		return ls.shutdown()
 	}
-	// Terminal is restored before this point; handle activation like serve.
-	ok, actErr := ls.mgr.Activate()
-	if actErr != nil || !ok {
-		_ = ls.shutdown()
-		if actErr != nil {
-			return fmt.Errorf("update activation failed: %w", actErr)
-		}
-		return nil
-	}
-	_ = ls.shutdown()
-	if o.exitOnUpdate {
-		a.println("update activated - closing for the service manager to restart")
-		return nil
-	}
-	a.println("update activated - restarting invc station")
-	return spawnSelf()
+	return a.activateStationUpdate(ls, o)
 }
 
 func isTerminalWriter(w io.Writer) bool {

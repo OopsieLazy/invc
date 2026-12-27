@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"invc/internal/config"
 	"invc/internal/store"
@@ -32,6 +33,13 @@ type App struct {
 	DataDir string
 	// UpdatedExe is set if a command changed the configured executable/state in a
 	// way the caller (serve) should act on. Currently unused by pure commands.
+
+	// execMu serializes command execution from the hosted app window (HTTP
+	// /api/v1/command) because one App shares a Store and output/config state.
+	execMu sync.Mutex
+	// reqCtx carries the HTTP request context (including operator attribution)
+	// while ExecuteCommand runs; nil for normal CLI/TUI calls.
+	reqCtx context.Context
 }
 
 // New builds an App.
@@ -43,11 +51,19 @@ func (a *App) printf(format string, args ...any) { fmt.Fprintf(a.Out, format, ar
 func (a *App) println(args ...any)               { fmt.Fprintln(a.Out, args...) }
 
 func (a *App) ctx() context.Context {
-	ctx := context.Background()
-	if a.Cfg.Operator != "" {
-		ctx = store.WithOperator(ctx, a.Cfg.Operator)
+	base := a.reqCtx
+	if base == nil {
+		base = context.Background()
 	}
-	return ctx
+	// A server operator header is already on the request context; otherwise apply
+	// the station's `who` attribution setting.
+	if store.OperatorFrom(base) != "" {
+		return base
+	}
+	if a.Cfg.Operator != "" {
+		return store.WithOperator(base, a.Cfg.Operator)
+	}
+	return base
 }
 
 // Exec runs one parsed command line. Errors are returned for the caller to print.
@@ -143,8 +159,12 @@ func (a *App) Exec(args []string) error {
 		return a.cmdPushUpdate(rest)
 	case "serve", "daemon", "host":
 		return a.cmdServe(rest)
-	case "station", "app", "kiosk", "fullscreen":
+	case "station", "app", "gui", "window":
 		return a.cmdStation(rest)
+	case "kiosk", "fullscreen":
+		return a.cmdStation(append([]string{"--fullscreen"}, rest...))
+	case "tui":
+		return a.cmdStation(append([]string{"--tui"}, rest...))
 	case "shell", "repl":
 		return a.RunREPL()
 	default:
@@ -478,7 +498,9 @@ func (a *App) help() {
 	a.println("  db · who <name|-> · config server <url>")
 	a.println("")
 	a.println("Updates and hosting:")
-	a.println("  station [serve flags]    full-screen station app: server + database + cmd terminal")
+	a.println("  station [serve flags]    station app: DB + server + embedded cmd window (default)")
+	a.println("  station --tui            full-screen terminal UI instead of window (SSH/kiosk tty)")
+	a.println("  station --no-window      headless server (same as serve); --fullscreen opens window fullscreen")
 	a.println("  update status|check|stage <file> --version V|apply")
 	a.println("  push-update <file> --to <url> --version V [--token T]")
 	a.println("  serve [--addr host:port] [--base-path /invc] [--token T]")

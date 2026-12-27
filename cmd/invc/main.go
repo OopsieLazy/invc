@@ -141,7 +141,8 @@ parsed:
 		firstCmd = strings.ToLower(args[0])
 	}
 	localOnly := firstCmd == "serve" || firstCmd == "daemon" || firstCmd == "host" ||
-		firstCmd == "station" || firstCmd == "app" || firstCmd == "kiosk" || firstCmd == "fullscreen"
+		firstCmd == "station" || firstCmd == "app" || firstCmd == "gui" || firstCmd == "window" ||
+		firstCmd == "kiosk" || firstCmd == "fullscreen" || firstCmd == "tui"
 	// Apply a previously staged update before doing work. Activation swaps the
 	// binary on disk; this process keeps running its current code for the command
 	// in progress, and the next invocation uses the new build. `serve`, `station`

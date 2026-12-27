@@ -219,6 +219,7 @@ func (a *App) startLocalServer(o serveOptions) (*localServer, error) {
 	srv.OpenToInternet = o.openInternet
 	srv.BasePath = o.basePath
 	srv.Version = a.Version
+	srv.Commander = a
 	if !o.noUpdate {
 		srv.UpdateMgr = mgr
 		srv.OnUpdateReady = wakeCh
@@ -273,6 +274,12 @@ func (a *App) cmdServe(args []string) error {
 	if err != nil {
 		return err
 	}
+	return a.runServeOptions(o)
+}
+
+// runServeOptions is the headless server loop shared by `serve`, `station
+// --no-window`, and testable server paths.
+func (a *App) runServeOptions(o serveOptions) error {
 	ls, err := a.startLocalServer(o)
 	if err != nil {
 		return err
