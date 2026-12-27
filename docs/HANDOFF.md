@@ -161,6 +161,34 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   URL: `http://127.0.0.1:8139/invc/scan`.
 - Tag: annotated `v0.1.2`.
 
+## v0.1.3 verification and live station app (2026-12-26)
+
+- `gofmt -l .` empty; `go vet ./...` exit 0; `go test ./...` all packages pass
+  (new station tests: shared local server health+scan page, non-TTY station
+  commands persisting to SQLite, ANSI frame/wrap/header/prompt/cursor assertions;
+  serve parsing tests still pass).
+- Cross-build: `scripts/build.ps1 -Version v0.1.3` produced 6 targets +
+  `SHA256SUMS`; Linux/Darwin compile checks passed with platform terminal sizing.
+- Non-TTY station pipe run: banner + server/scan URLs printed; `list` and `stats`
+  ran and exited cleanly with `station-pipe-exit=0`.
+- **Live station application launched** (full-screen command UI + in-process
+  server + DB): PID **32816**,
+  `invc.exe -db dev.db station --addr 127.0.0.1:8139 --base-path /invc --no-update`.
+  Health: `{"basePath":"/invc","ok":true,"service":"invc","version":"v0.1.3"}`.
+  Station process alive awaiting terminal input; port 8139 owned by 32816.
+- Phone `/scan` frontend re-tested via Playwright against the live station
+  server: all checks PASS (lookup INV:1101, take 1 qty 49, stock 1 qty 50, C-002
+  via Enter, empty bin hint, overflow 0, no external requests, no console/page
+  errors); C-001 qty 50 and C-002 qty 2 restored.
+- Station app details: `docs/decisions/0006-fullscreen-station-app.md`,
+  `docs/reviews/2026-12-26-station-app-review.md`; Linux launcher
+  `scripts/invc-station.sh` (TTY direct or fullscreen terminal emulator) +
+  `deploy/invc-station.desktop`.
+- Tag: annotated `v0.1.3`.
+- Note: station TUI uses canonical terminal line input (no in-app arrow history /
+  tab completion / live resize redraw until next command); fullscreen on Linux is
+  the terminal emulator or TTY alternate screen, not a browser window.
+
 ## Next step
 
 Owner review of v0.1 INVC, then decide whether to:

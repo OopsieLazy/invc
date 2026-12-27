@@ -12,6 +12,7 @@ browser UI. Everything below describes what the current build actually does.
 ```bash
 invc                                  # interactive prompt (or run piped lines)
 invc add "10k resistor" x50           # one-shot command
+invc station                           # full-screen station app (DB + server + cmd UI)
 invc -db shop.db list                 # pick a database
 invc -server https://shop.ts.net/invc find resistor  # use a shared station
 invc -token <secret> serve --base-path /invc
@@ -43,6 +44,17 @@ it on a USB stick. In remote mode `invc db` prints the server URL instead.
 
 Interactive mode reads one command per line with the same parser and quotes as
 one-shot mode. `exit`/`quit` leaves; Ctrl+C stops `serve`.
+
+**Full-screen station application:** `invc station [serve options]` starts the
+local SQLite store and embedded HTTP server in-process, then takes over the
+terminal (alternate screen) with a status header, scrollback, and `invc> ` prompt.
+It accepts every option in the `serve` table below (`--addr`, `--port`,
+`--base-path`, `--token`, `--lan`, `--require-key`, `--open-to-internet`,
+`--cert/--key`, update sources, `--no-update`, `--exit-on-update`). Type normal
+commands; `clear` clears scrollback; `exit`/`quit`/Ctrl+C restores the terminal and
+stops the server. On Linux use `scripts/invc-station.sh` to open a fullscreen
+terminal emulator when not already on a TTY. Non-TTY stdin/stdout runs the same
+station server and command loop without ANSI redraws (scripts/tests).
 
 ---
 
@@ -215,7 +227,11 @@ invc -db /srv/invc/invc.db serve \
 | `--inbox <dir>` | auto-update from dropped manifest+binary pairs |
 | `--update-interval <duration>` | poll interval (default `5m`, min `100ms`) |
 | `--no-update` | disable the updater and update-push endpoint |
-| `--exit-on-update` | after activation, exit 0 instead of spawning a replacement; use with a service manager `Restart=always` |
+| `--exit-on-update` | after activation, exit 0 instead of spawning a replacement; use with a service manager `Restart=always` (also honored by `station`) |
+
+`invc station` accepts the same table (without needing a separate `serve`
+process); it is the full-screen station application and also exposes the HTTP API
+and `/scan` page while running.
 
 The server exposes JSON CRUD for every Store operation under
 `/api/v1/...`, health at `/api/v1/health`, scan resolution at

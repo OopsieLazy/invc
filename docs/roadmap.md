@@ -1,14 +1,14 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-26 · v0.1.2):**
+> **WHERE WE ARE (updated 2026-12-26 · v0.1.3):**
 > **Done:** v0.1.0 command-first baseline, v0.1.1 senior-audit hardening,
-> v0.1.2 Phase-2 polish (CSV formula guard, remote client caps/errors,
-> exit-on-update smoke, default integrity-checked backups, C-ID item labels, API
-> reference doc). **Gated:** Phase 3 ML Scan Identifier (plan only; owner
-> approval needed). **Next up:** Phase 4 packaging/deployment (Windows service
-> wrapper, Linux install helper, CI cross-build workflow; code signing blocked on
-> owner certificate). Detailed ordered phases, acceptance gates and non-goals:
-> [`BUILDPLAN.md`](BUILDPLAN.md).
+> v0.1.2 Phase-2 polish, **v0.1.3 full-screen station app (`invc station`: DB +
+> in-process server + full-screen command-line terminal UI; Linux fullscreen
+> launcher; updater restart; phone `/scan` still served).** **Gated:** Phase 3 ML
+> Scan Identifier (plan only; owner approval needed). **Next up:** Phase 4
+> packaging/deployment (Windows service wrapper, Linux install helper, CI
+> cross-build workflow; code signing blocked on owner certificate). Detailed
+> ordered phases, acceptance gates and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
@@ -81,6 +81,16 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
   - `backup` default timestamped path + post-write `PRAGMA integrity_check`
   - `labels --items` per-item C-ID QR label sheet
   - `docs/api.md` HTTP route reference
+
+- [x] **M10 — Full-screen station application (v0.1.3)**
+  - `invc station` (aliases `app`, `kiosk`, `fullscreen`) owns local SQLite +
+    in-process HTTP/scan/update server + full-screen terminal UI (alternate screen,
+    status header, scrollback, prompt, hint)
+  - shared `startLocalServer` runtime with `serve`; serve flags/update/restart;
+    non-TTY plain fallback; `scripts/invc-station.sh` Linux fullscreen launcher;
+    `deploy/invc-station.desktop`; ADR 0006
+  - terminal sizing via existing `golang.org/x/sys` dependency; cross-compiled
+    Linux/Windows/Darwin; unit tests + live station process + `/scan` frontend test
 
 ## Deferred / proposed next (owner decides)
 

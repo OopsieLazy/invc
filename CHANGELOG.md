@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.1.3 — 2026-12-26
+
+Full-screen station application: the station PC now has a real command-line app
+that owns the DB and server, not just the phone scan frontend. No graph/browser UI.
+
+### Added
+
+- `invc station` (aliases `app`, `kiosk`, `fullscreen`): starts the local SQLite
+  store and embedded HTTP/scan/update server in-process, then takes over the
+  terminal alternate screen with a status header (version, counts, server URL, DB),
+  wrapping scrollback, `invc> ` prompt and hint line. Any normal command runs
+  inside; `clear` clears scrollback; `exit`/Ctrl+C restores the terminal and shuts
+  the server down. Same serve flags (addr/port/base path/token/LAN/TLS/update
+  sources/exit-on-update) and same verified auto-update restart path.
+- Non-TTY fallback prints a plain banner and runs the station command loop without
+  ANSI redraws (pipes/scripts/tests).
+- Linux launcher `scripts/invc-station.sh` (TTY direct or fullscreen kitty /
+  alacritty / foot / gnome-terminal / xfce4-terminal / xterm) and desktop entry
+  `deploy/invc-station.desktop`; hosting docs + ADR 0006.
+- Terminal size detection: Linux `TIOCGWINSZ` and Windows console window via
+  `golang.org/x/sys` (already a transitive dependency; promoted to direct; no new
+  module download, no CGO).
+- Shared `startLocalServer` runtime extracted from `serve` and reused by `station`.
+
+### Tests / verification
+
+- New station tests: local server health + `/scan`, non-interactive station
+  commands persisting to SQLite, frame wrapping/header/prompt/ANSI assertions.
+- Cross-build 6 targets; live station process on station PC verified with health
+  and phone `/scan` Playwright test.
+
 ## v0.1.2 — 2026-12-26
 
 Phase 2 polish / hardening from `docs/BUILDPLAN.md`.

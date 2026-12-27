@@ -97,6 +97,52 @@ Use HTTPS on the public side. The scan page needs a secure context for the camer
 5. On a laptop CLI: `invc config server https://<name>:8139/invc`, `invc config token ...`.
    Every command then reads/writes the same store; phone additions appear immediately.
 
+## Full-screen station application (v0.1.3)
+
+`invc station` is the station-PC app. It owns the local SQLite database, starts the
+embedded HTTP/scan/update server in-process, and fills the terminal with a
+command-line UI: fixed status header (version, counts, server URL, DB file),
+scrollback output, `invc> ` prompt, and hint line. It uses the terminal alternate
+screen (fullscreen on a TTY, no browser/graph UI), accepts all `serve` flags, and
+supports auto-update with the same verified activation path as `serve`.
+
+```
+invc station                                   # loopback 127.0.0.1:8139, /invc optional
+invc -db /srv/invc/invc.db station --base-path /invc --token <secret>
+invc station --addr 0.0.0.0:8139 --token <secret> --base-path /invc   # LAN/phone
+```
+
+- Type any normal command (`add`, `take`, `find`, `project`, `build`, `scan`,
+  `help`, ...). `clear`/`cls` clears scrollback; `exit`/`quit` or Ctrl+C restores
+  the terminal and shuts the server down. The prompt keeps the terminal's own line
+  editing; outputs are captured into scrollback.
+- Non-interactive stdin/stdout (pipes/scripts/tests) runs the same station server
+  and command loop without ANSI redraws.
+- On Linux, `scripts/invc-station.sh` launches `invc station` directly in a TTY or
+  opens the first available fullscreen terminal emulator (kitty, alacritty, foot,
+  gnome-terminal, xfce4-terminal, xterm). `deploy/invc-station.desktop` is a
+  desktop entry. For a dedicated kiosk box, autostart the script on the console;
+  `invc serve` remains the headless service mode with `--exit-on-update`.
+- While station runs, the same DB/API is reachable from phones/laptops:
+  `<base>/scan` and `<base>/api/v1/...` (see `docs/api.md`).
+
+## Full-screen Linux station (launcher and kiosk)
+
+```bash
+# from a terminal/tty: takes over that terminal's alternate screen
+invc -db /srv/invc/invc.db station --base-path /invc
+
+# from a desktop/autostart without a terminal: picks a fullscreen terminal emulator
+scripts/invc-station.sh --base-path /invc
+# install deploy/invc-station.desktop into ~/.local/share/applications if wanted
+```
+
+For a kiosk/dedicated box, start `invc-station.sh` (or directly `invc station`)
+from the console autostart/display manager; no browser, Chromium, Node, or Python
+is required on the station. Keep the data directory and `-db` file private.
+`invc station --exit-on-update` exits 0 after verified update activation if a
+service/supervisor restarts the command.
+
 ## systemd user unit
 
 A ready template is in `deploy/invc.service` and `deploy/INVC.env.example`. Copy to

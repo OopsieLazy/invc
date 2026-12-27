@@ -9,13 +9,14 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-26 · v0.1.2)
+## Where we are now (updated 2026-12-26 · v0.1.3)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
 | 0 — Baseline | **Done** (v0.1.0) | CLI/store/server/updates/scanning/docs/skills |
 | 1 — Audit hardening | **Done** (v0.1.1) | CID reuse, validation, undo fidelity, git updater safety, URL validation |
-| 2 — Polish/hardening | **Done** (v0.1.2) | CSV formula guard, remote client caps/errors, exit-on-update coverage, backup integrity+default path, C-ID item labels, API docs |
+| 2 — Polish/hardening | **Done** (v0.1.2) | CSV formula guard, remote client caps/errors, exit-on-update coverage, backups, item labels, API docs |
+| 2.5 — Station application | **Done** (v0.1.3) | `invc station`: full-screen terminal app owning DB + in-process HTTP/scan/update server, shared runtime with `serve`, Linux fullscreen launcher, updater restart |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
 | 4 — Packaging/deploy | **Next up** | Windows service wrapper, Linux install helper, CI cross-build workflow; signing blocked on owner certificate |
 
@@ -80,6 +81,31 @@ Ordered by risk-reduction per hour; no new runtime dependencies.
       QR test includes C-001/C-1234.
 - [x] **P2.6 API reference doc**: `docs/api.md` with route tables, headers, auth,
       curl examples, update push contract, scan-page endpoints.
+
+## Phase 2.5 — Full-screen station application (done, v0.1.3)
+
+Acceptance: `invc station` runs the real server and database in-process, renders
+a full-screen command-line UI on a terminal (Linux fullscreen launcher), keeps the
+phone `/scan`/API reachable, supports auto-update restart, and passes tests/app run.
+
+- [x] **P2.5.1 Shared local server runtime**: extracted `startLocalServer` from
+      `serve` for HTTP + auth/base-path/TLS/update wiring; both `serve` and
+      `station` use it (no duplicated security/update setup).
+- [x] **P2.5.2 Station TUI**: alternate-screen fullscreen app with status header
+      (version, counts, server URL, DB), wrapping scrollback, `invc> ` prompt,
+      hint line; all normal commands execute in-process; `clear`, `exit`/Ctrl+C;
+      nested `serve`/`station` refused; non-TTY plain fallback for scripts.
+- [x] **P2.5.3 Terminal sizing**: Linux ioctl + Windows console size via the
+      already-transitive `golang.org/x/sys`; fallback env/80×24 on other targets;
+      cross-build verified.
+- [x] **P2.5.4 Linux fullscreen launch**: `scripts/invc-station.sh` (TTY direct or
+      fullscreen kitty/alacritty/foot/gnome-terminal/xfce4-terminal/xterm) and
+      `deploy/invc-station.desktop`; docs/ADR 0006.
+- [x] **P2.5.5 Auto-update in station**: same verified stage/activate/restart flow
+      as `serve`, terminal restored before spawn/exit; station parser tests.
+- [x] **P2.5.6 Tests + live run**: unit tests for local server health/scan page,
+      non-interactive station command persistence, frame rendering/wrapping;
+      live station process verified with health endpoint and `/scan` frontend test.
 
 ## Phase 3 — ML Scan Identifier (gated; owner approval required)
 

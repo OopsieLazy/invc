@@ -31,6 +31,11 @@ network does not.
 
 - **Git-style commands** — one binary, one-shot commands or an interactive prompt.
   Any unknown word is treated as search, never as an error.
+- **Full-screen station application** — `invc station` owns the SQLite database,
+  runs the embedded HTTP/scan/update server in-process, and fills the terminal with
+  the command-line UI (status header, scrollback, prompt; alternate screen, no
+  browser UI). `scripts/invc-station.sh` launches it fullscreen in a Linux terminal
+  or kiosk terminal emulator; `invc serve` remains the headless service mode.
 - **Self-describing bins** — `1101` = department 1, section 1, drawer 01. Category is
   derived from the number, so it cannot drift from where the part physically is.
   Rename departments/sections with `set dept` / `set section`.
@@ -91,10 +96,25 @@ No arguments opens the interactive prompt. Piping lines runs them as a script.
 | `import <file.csv\|tsv>` · `export [file]` · `template` | spreadsheet in/out |
 | `backup <file>` · `db` · `health` · `doctor` · `merge` | safety and maintenance |
 | `labels [scope] [-o file.html]` · `scan <code>` | printable QR bin labels and code lookup/actions |
-| `serve --base-path /invc --token ...` | host the shared API + bare `/scan` page |
+| `serve --base-path /invc --token ...` | headless shared API + bare `/scan` page |
+| `station [serve flags]` | full-screen station app: DB + server + command-line terminal UI |
 | `update` · `push-update` | auto-update status, git check, stage, apply, external push |
 
 Full reference: [`MANUAL.md`](MANUAL.md).
+
+## Full-screen station app
+
+```bash
+invc station --base-path /invc --token ...     # DB + server + full-screen cmd terminal
+scripts/invc-station.sh                        # Linux: TTY or fullscreen terminal emulator
+```
+
+`station` starts the embedded HTTP/scan server in-process, then takes over the
+terminal with a status header, scrollback, and `invc> ` prompt. It accepts the same
+options as `serve` (bind address, base path, token, LAN/TLS, update sources) and
+auto-updates with the same verified restart path. Piped/non-TTY input runs the
+same station server and command loop in plain output mode. See
+[`docs/hosting.md`](docs/hosting.md) and ADR 0006.
 
 ## Hosting beside other apps
 
