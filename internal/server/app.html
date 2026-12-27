@@ -145,7 +145,8 @@
       tokenbar=document.getElementById('tokenbar'), tokenInput=document.getElementById('token'),
       keyBtn=document.getElementById('keybtn'), promptrow=document.getElementById('promptrow');
   var history=[], histIdx=0, busy=false, liveItems=[], liveSel=-1, liveTimer=null,
-      menuItems=[], menuSel=-1, token='', homeLoaded=false;
+      menuItems=[], menuSel=-1, token='', homeLoaded=false,
+      currentBatch=0, browseSel=-1;
   try{ token=localStorage.getItem('invc.token')||''; }catch(e){}
 
   var apiBase=(function(){
@@ -264,10 +265,27 @@
       if(last<str.length) d.appendChild(document.createTextNode(str.slice(last)));
       if(!d.childNodes.length && str!=='') d.textContent=str;
     }
-    if(opts.click) d.addEventListener('click',opts.click);
+    if(opts.click){ d._activate=opts.click; d.addEventListener('click',opts.click); }
+    if(opts.idx || opts.click) d.dataset.batch=String(currentBatch);
     if(opts.title) d.title=opts.title;
     (opts.parent||out).appendChild(d);
     return d;
+  }
+  function clearBrowseSelection(){
+    browseSel=-1;
+    var sels=out.querySelectorAll('.line.sel');
+    for(var i=0;i<sels.length;i++) sels[i].classList.remove('sel');
+  }
+  function browseRows(){
+    var all=out.querySelectorAll('.line.idx'), rows=[];
+    for(var i=0;i<all.length;i++) if(all[i].dataset.batch===String(currentBatch)) rows.push(all[i]);
+    return rows;
+  }
+  function paintBrowse(rows){
+    var all=out.querySelectorAll('.line.idx');
+    for(var j=0;j<all.length;j++) all[j].classList.remove('sel');
+    var row=rows[browseSel];
+    if(row){ row.classList.add('sel'); row.scrollIntoView({block:'nearest'}); }
   }
   function appendOutput(text,isErr){
     var str=String(text==null?'':text).replace(/\r\n/g,'\n').replace(/\n+$/,'');
@@ -292,6 +310,8 @@
 
   /* Home screen: minimal department index like the original INVOS homepage. */
   async function loadHome(){
+    clearBrowseSelection();
+    currentBatch=0;
     out.textContent='';
     homeLoaded=false;
     try{
@@ -322,9 +342,12 @@
     var low=line.toLowerCase();
     if(low==='clear'||low==='cls'){
       out.textContent=''; live.textContent=''; liveItems=[]; liveSel=-1; menuItems=[]; menuSel=-1;
+      clearBrowseSelection(); currentBatch=0;
       clearInput(); scrollBottom(); return;
     }
     busy=true;
+    clearBrowseSelection();
+    currentBatch++;
     clearLive(); closeMenu();
     if(history[history.length-1]!==line) history.push(line);
     if(history.length>300) history.shift();
@@ -377,12 +400,14 @@
       live.appendChild(d);
     });
     var hint=el('div','click or \u2193 then \u21b5 opens info','livehint'); live.appendChild(hint);
+    var sel=live.querySelector('.line.sel'); if(sel) sel.scrollIntoView({block:'nearest'});
   }
   function fmtCID(n){ var s=String(n); while(s.length<3) s='0'+s; return 'C-'+s; }
   function pad4(n){ var s=String(n); while(s.length<4) s='0'+s; return s; }
   function onInput(){
     var v=cmd.value;
     updatePromptVisuals();
+    clearBrowseSelection();
     if(v.charAt(0)==='/'){
       clearLiveTimer(); showMenu(v.slice(1));
       return;
@@ -431,8 +456,9 @@
     });
     var hint=el('div','\u2191\u2193 select   \u21b5 '+(menuItems[menuSel]&&menuItems[menuSel].fill?'fill':'run')+'   esc close','livehint');
     live.appendChild(hint);
+    var sel=live.querySelector('.line.sel'); if(sel) sel.scrollIntoView({block:'nearest'});
   }
-  function closeMenu(){ live.textContent=''; menuItems=[]; menuSel=-1; }
+  function closeMenu(){ live.textContent=''; menuItems=[]; menuSel=-1; liveItems=[]; liveSel=-1; }
   function pickMenu(i){
     var c=menuItems[i]; if(!c) return;
     closeMenu();
@@ -440,10 +466,28 @@
     else { run(c.k); }
   }
 
+  function activateSelection(){
+    if(menuItems.length && menuSel>=0){ pickMenu(menuSel); return true; }
+    if(liveItems.length && liveSel>=0 && liveItems[liveSel]){
+      run('info '+fmtCID(liveItems[liveSel].cid)); return true;
+    }
+    if(browseSel>=0){
+      var rows=browseRows();
+      var row=rows[browseSel];
+      if(row && row._activate){
+        var fn=row._activate;
+        clearBrowseSelection();
+        fn();
+        return true;
+      }
+      clearBrowseSelection();
+    }
+    return false;
+  }
+
   function submit(){
     if(busy) return;
-    if(menuItems.length && menuSel>=0){ pickMenu(menuSel); return; }
-    if(liveSel>=0 && liveItems[liveSel]){ run('info '+fmtCID(liveItems[liveSel].cid)); return; }
+    if(activateSelection()) return;
     var v=cmd.value.trim(); if(!v) return;
     run(v);
   }
@@ -452,20 +496,48 @@
   cmd.addEventListener('keydown',function(e){
     if(e.key==='Enter'){
       e.preventDefault();
-      if(liveItems.length && menuItems.length===0 && liveSel>=0){ run('info '+fmtCID(liveItems[liveSel].cid)); return; }
       submit(); return;
+    }
+    if(e.key===' '){
+      // Space selects a highlighted row; otherwise it types a normal space.
+      if((menuItems.length && menuSel>=0) || (liveItems.length && liveSel>=0) || browseSel>=0){
+        e.preventDefault(); activateSelection();
+      }
+      return;
     }
     if(e.key==='ArrowDown'){
       e.preventDefault();
-      if(menuItems.length){ menuSel=(menuSel+1)%menuItems.length; renderMenu(); }
-      else if(liveItems.length){ liveSel=(liveSel+1)%liveItems.length; renderLive(); }
+      if(menuItems.length){ menuSel=(menuSel+1)%menuItems.length; renderMenu(); return; }
+      if(liveItems.length){
+        if(liveSel<0) liveSel=0; else liveSel=(liveSel+1)%liveItems.length;
+        renderLive(); return;
+      }
+      var rows=browseRows();
+      if(rows.length){
+        if(browseSel<0) browseSel=0; else if(browseSel<rows.length-1) browseSel++;
+        paintBrowse(rows);
+      }
       return;
     }
     if(e.key==='ArrowUp'){
       e.preventDefault();
-      if(menuItems.length){ menuSel=(menuSel-1+menuItems.length)%menuItems.length; renderMenu(); }
-      else if(liveItems.length && liveSel>=0){ liveSel--; renderLive(); if(liveSel<0){ liveSel=-1; renderLive(); } }
-      else if(cmd.value==='' && histIdx>0){ histIdx--; cmd.value=history[histIdx]||''; updatePromptVisuals(); }
+      if(menuItems.length){ menuSel=(menuSel-1+menuItems.length)%menuItems.length; renderMenu(); return; }
+      if(liveItems.length && liveSel>=0){ liveSel--; if(liveSel<0) liveSel=-1; renderLive(); return; }
+      if(liveItems.length && liveSel<0){ return; }
+      var rows=browseRows();
+      if(browseSel>0){ browseSel--; paintBrowse(rows); return; }
+      if(browseSel===0){ clearBrowseSelection(); return; }
+      if(cmd.value==='' && histIdx>0){ histIdx--; cmd.value=history[histIdx]||''; updatePromptVisuals(); }
+      return;
+    }
+    if(e.key==='PageUp'){
+      e.preventDefault();
+      term.scrollTop=Math.max(0, term.scrollTop - Math.max(40, term.clientHeight*0.8));
+      return;
+    }
+    if(e.key==='PageDown'){
+      e.preventDefault();
+      term.scrollTop=Math.min(term.scrollHeight, term.scrollTop + Math.max(40, term.clientHeight*0.8));
       return;
     }
     if(e.key==='Tab'){
@@ -481,11 +553,12 @@
     }
     if(e.key==='Escape'){
       e.preventDefault();
-      if(menuItems.length || liveItems.length){ closeMenu(); clearLive(); if(cmd.value.charAt(0)==='/') clearInput(); updatePromptVisuals(); }
-      else if(cmd.value){ clearInput(); updatePromptVisuals(); }
+      if(browseSel>=0){ clearBrowseSelection(); return; }
+      if(menuItems.length || liveItems.length){ closeMenu(); clearLive(); if(cmd.value.charAt(0)==='/') clearInput(); updatePromptVisuals(); return; }
+      if(cmd.value){ clearInput(); updatePromptVisuals(); }
       return;
     }
-    if(e.ctrlKey && (e.key==='l'||e.key==='L')){ e.preventDefault(); out.textContent=''; clearLive(); scrollBottom(); return; }
+    if(e.ctrlKey && (e.key==='l'||e.key==='L')){ e.preventDefault(); out.textContent=''; clearLive(); closeMenu(); clearBrowseSelection(); scrollBottom(); return; }
     if(e.ctrlKey && (e.key==='u'||e.key==='U')){ e.preventDefault(); clearInput(); updatePromptVisuals(); return; }
     if(e.ctrlKey && (e.key==='w'||e.key==='W')){
       e.preventDefault();
