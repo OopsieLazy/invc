@@ -38,9 +38,6 @@
   #barl b{color:var(--bright); font-weight:600; letter-spacing:.14em}
   #ver{color:var(--dim)}
   #barr{display:flex; align-items:center; gap:10px; flex-shrink:0}
-  #stats{color:var(--dim)}
-  #stats .n{color:var(--fg)}
-  #stats .low{color:var(--yellow)}
   .barbtn{
     background:transparent; border:1px solid var(--line); color:var(--dim);
     font:inherit; font-size:11px; padding:1px 7px; border-radius:0; cursor:pointer;
@@ -108,7 +105,6 @@
     #term{overflow-x:hidden; padding:10px 10px 8px; font-size:clamp(12px, 3vw, 14px)}
     #cmd{font-size:16px}
     #bar{padding:5px 10px}
-    #stats{display:none}
     #promptrow{padding-top:8px; padding-bottom:env(safe-area-inset-bottom,0)}
   }
 </style>
@@ -116,7 +112,7 @@
 <body>
 <div id="bar">
   <span id="barl"><b>INVC</b><span id="ver"></span></span>
-  <span id="barr"><span id="stats">connecting…</span><button class="barbtn" id="keybtn" type="button" title="Set access token (only when the station requires one)">key</button></span>
+  <span id="barr"><button class="barbtn" id="keybtn" type="button" title="Set access token (only when the station requires one)">key</button></span>
 </div>
 <div id="term">
   <div id="out" role="log" aria-live="polite" aria-label="terminal output"></div>
@@ -145,7 +141,7 @@
   var term=document.getElementById('term'), out=document.getElementById('out'),
       live=document.getElementById('live'), cmd=document.getElementById('cmd'),
       idle=document.getElementById('idle'), ghost=document.getElementById('ghost'),
-      statsEl=document.getElementById('stats'), verEl=document.getElementById('ver'),
+      verEl=document.getElementById('ver'),
       tokenbar=document.getElementById('tokenbar'), tokenInput=document.getElementById('token'),
       keyBtn=document.getElementById('keybtn'), promptrow=document.getElementById('promptrow');
   var history=[], histIdx=0, busy=false, liveItems=[], liveSel=-1, liveTimer=null,
@@ -158,8 +154,6 @@
     else if(!/\/$/.test(p)) p+='/';
     return p+'api/v1/';
   })();
-  var scanPath=apiBase.replace(/api\/v1\/$/,'scan');
-
   var COMMANDS=[
     {k:'help',      d:'list every command'},
     {k:'add',       d:'add an item — add "10k resistor" x50 @1101', fill:'add '},
@@ -173,9 +167,9 @@
     {k:'edit',      d:'edit fields — edit C-001 value=10k', fill:'edit '},
     {k:'del',       d:'delete an item — del C-001', fill:'del '},
     {k:'undo',      d:'reverse the last change'},
-    {k:'recent',    d:'activity log — recent [n] · recent by <name>', fill:'recent '},
-    {k:'who',       d:'who is at this station — who <name> | who -', fill:'who '},
-    {k:'project',   d:'projects/BOM — project new <name> · project <name>', fill:'project '},
+    {k:'recent',    d:'activity log — recent [n] or recent by <name>', fill:'recent '},
+    {k:'who',       d:'who is at this station — who <name> or who -', fill:'who '},
+    {k:'project',   d:'projects and BOM — project new <name> or project <name>', fill:'project '},
     {k:'build',     d:'consume a project BOM — build <name> [--partial]', fill:'build '},
     {k:'active',    d:'show the active project'},
     {k:'count',     d:'cycle count — count C-001 <actual>', fill:'count '},
@@ -240,7 +234,7 @@
   document.getElementById('tokensave').addEventListener('click',function(){
     token=tokenInput.value.trim();
     try{ if(token) localStorage.setItem('invc.token',token); else localStorage.removeItem('invc.token'); }catch(e){}
-    showTokenBar(false); cmd.focus(); loadHome(); refreshHeader();
+    showTokenBar(false); cmd.focus(); loadHome();
     el('div','access token saved for this window only','d');
   });
   tokenInput.addEventListener('keydown',function(e){
@@ -292,44 +286,18 @@
     var p=el('span','\u203a','c'); var s=el('span',' '+line,cls||'w');
     d.appendChild(p); d.appendChild(s); out.appendChild(d);
   }
-  function setStats(st){
-    statsEl.textContent='';
-    if(!st){ statsEl.textContent='stats unavailable'; return; }
-    function bit(v,label,cls){
-      var b=el('span',String(v),'n'+(cls?(' '+cls):''));
-      statsEl.appendChild(b); statsEl.appendChild(document.createTextNode(' '+label+' · '));
-    }
-    bit(st.items,'items',''); bit(st.pieces,'pcs','');
-    bit(st.low,'low',st.low>0?'low':''); bit(st.projects,'projects','');
-    statsEl.appendChild(document.createTextNode(' '+st.bins+' bins'));
-  }
   function checkAuth(res){
     if(res.status===401){ showTokenBar(true); throw new Error('this station needs an access token (use key)'); }
-  }
-  async function refreshHeader(){
-    try{
-      var hr=await fetch(apiBase+'health',{headers:headers()});
-      checkAuth(hr);
-      if(hr.ok){ var h=await hr.json(); verEl.textContent=h.version?('v'+h.version):''; }
-      var sr=await fetch(apiBase+'stats',{headers:headers()});
-      checkAuth(sr);
-      if(sr.ok) setStats(await sr.json());
-    }catch(e){}
   }
 
   /* Home screen: minimal department index like the original INVOS homepage. */
   async function loadHome(){
     out.textContent='';
     homeLoaded=false;
-    var ver='';
     try{
       var hr=await fetch(apiBase+'health',{headers:headers()});
-      checkAuth(hr); if(hr.ok){ var h=await hr.json(); ver=h.version||''; verEl.textContent=ver?('v'+ver):''; }
+      checkAuth(hr); if(hr.ok){ var h=await hr.json(); verEl.textContent=h.version?('v'+h.version):''; }
     }catch(e){}
-    appendLine('INVC'+(ver?(' '+ver):'')+' — inventory command terminal','w');
-    appendLine('type to search · / or help for commands · \u2191\u2193 history · Tab complete','d');
-    appendLine('phone scanner: '+scanPath,'d');
-    appendLine('','g');
     try{
       var dr=await fetch(apiBase+'depts',{headers:headers()});
       checkAuth(dr);
@@ -344,13 +312,8 @@
       }
     }catch(e){}
     appendLine('','g');
-    appendLine('  COMMANDS  —  press / or type help','c',{idx:true,click:function(){ cmd.value='/'; onInput(); cmd.focus(); }});
-    appendLine('','g');
+    appendLine('  COMMANDS','c',{idx:true,click:function(){ cmd.value='/'; onInput(); cmd.focus(); }});
     homeLoaded=true;
-    try{
-      var sr=await fetch(apiBase+'stats',{headers:headers()});
-      checkAuth(sr); if(sr.ok) setStats(await sr.json());
-    }catch(e){}
     scrollBottom();
   }
 
@@ -375,7 +338,6 @@
       if(!res.ok) throw new Error((body&&body.error)||('HTTP '+res.status));
       if(body && body.output) appendOutput(body.output,false);
       if(body && body.error) appendOutput('error: '+body.error,true);
-      if(body && body.stats) setStats(body.stats); else await refreshHeader();
     }catch(err){
       appendOutput('error: '+(err&&err.message?err.message:String(err)),true);
     }
@@ -414,7 +376,7 @@
       d.addEventListener('click',function(){ run('info '+fmtCID(it.cid)); });
       live.appendChild(d);
     });
-    var hint=el('div','click / \u2193 then \u21b5 opens info','livehint'); live.appendChild(hint);
+    var hint=el('div','click or \u2193 then \u21b5 opens info','livehint'); live.appendChild(hint);
   }
   function fmtCID(n){ var s=String(n); while(s.length<3) s='0'+s; return 'C-'+s; }
   function pad4(n){ var s=String(n); while(s.length<4) s='0'+s; return s; }
@@ -467,7 +429,7 @@
       d.addEventListener('click',function(){ pickMenu(i); });
       live.appendChild(d);
     });
-    var hint=el('div','\u2191\u2193 select · \u21b5 '+(menuItems[menuSel]&&menuItems[menuSel].fill?'fill':'run')+' · esc close','livehint');
+    var hint=el('div','\u2191\u2193 select   \u21b5 '+(menuItems[menuSel]&&menuItems[menuSel].fill?'fill':'run')+'   esc close','livehint');
     live.appendChild(hint);
   }
   function closeMenu(){ live.textContent=''; menuItems=[]; menuSel=-1; }
@@ -539,7 +501,7 @@
   });
 
   clearInput(); updatePromptVisuals();
-  refreshHeader().then(loadHome);
+  loadHome();
   cmd.focus();
 })();
 </script>
