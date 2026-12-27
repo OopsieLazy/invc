@@ -49,8 +49,9 @@ one-shot mode. `exit`/`quit` leaves; Ctrl+C stops `serve`.
 store and the embedded HTTP server in-process, then opens the embedded command UI
 (`<base>/app`) in its own Chromium/Edge app window titled `INVC` — the same
 dedicated-window model as original INV.OS, with the original terminal shell
-interactions and a minimal flat **foot**-like dark style (solarized-dark palette,
-no glow/gradients/shadows). The window has a compact titlebar (version, live
+interactions in a pure-black cmd-style terminal look (no blue, square corners,
+crisp monospace with ligatures disabled, restrained grey text with yellow warnings
+and red errors). The window has a compact titlebar (version, live
 item/piece/low counts, key button), a department-index home screen with a COMMANDS
 row, scrolling output with colored line classes and clickable C-ID rows, live item
 search as you type (↓ select, Enter opens info), `/` command palette (filter, fill

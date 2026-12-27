@@ -9,7 +9,7 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-26 · v0.1.5)
+## Where we are now (updated 2026-12-26 · v0.1.6)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -18,9 +18,10 @@ future ADR.
 | 2 — Polish/hardening | **Done** (v0.1.2) | CSV formula guard, remote client caps/errors, exit-on-update coverage, backups, item labels, API docs |
 | 2.5 — Station app | **Done** (v0.1.3) | `invc station` owns DB + in-process server; terminal TUI, Linux launcher, updater restart |
 | 2.6 — Command window | **Done** (v0.1.4) | Embedded UI (`/` + `/app`) in Chromium/Edge app-mode `INVC` window; CLI bridge |
-| 2.7 — Foot-minimal UI refresh | **Done** (v0.1.5) | Original INV.OS terminal-shell behaviours (home index, live search, `/` palette, ghost, block cursor, clickable rows, prompt-in-flow) in flat foot-like solarized palette |
+| 2.7 — Original shell UI | **Done** (v0.1.5) | Original INV.OS terminal-shell behaviours (home index, live search, `/` palette, ghost, block cursor, clickable rows, prompt-in-flow) |
+| 2.8 — Black cmd palette | **Done** (v0.1.6) | No blue; pure `#000000` cmd background, square corners, crisp monospace, hidden cursor while typing; screenshot/ADR 0009 |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
-| 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, env template. Remaining: native Windows service wrapper, signing (blocked), GitHub release publish |
+| 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, Windows Task Scheduler service wrapper. Remaining: native Windows service binary, signing (blocked), GitHub release publish |
 
 Full narrative roadmap: `docs/roadmap.md`.
 
@@ -184,8 +185,13 @@ with an ADR and metrics before the next starts.
       already prints unsigned). Effort external; blocked on owner.
 - [ ] **P4.5 Register/update `INVC_SOURCE_URL`** and publish repository release per
       AGPL §13 when the owner chooses a hosting target.
-- [ ] **P4.6 Native Windows service wrapper** (Task Scheduler/NSSM or service
-      binary mode) follow-up; headless Linux systemd unit exists.
+- [x] **P4.6 Windows background service wrapper**
+      (`scripts/install-windows-service.ps1`): Task Scheduler at-logon hidden
+      restart loop around `invc serve --exit-on-update` (`-Start`, `-Uninstall`).
+      Task Scheduler wrapper rather than a native service executable; syntax
+      checked, not executed against the user task scheduler in this environment.
+- [ ] Native Windows service executable (optional future alternative to Task
+      Scheduler wrapper).
 
 ## Release gates (every version)
 

@@ -40,8 +40,12 @@ week" unless listed in `roadmap.md`.
   the default browser URL. `--tui` remains terminal-only with canonical line input
   (no in-app arrow history/tab completion/resize live redraw until next command).
 - **Window UI scope:** the embedded terminal copies the original INV.OS shell
-  behaviours but deliberately omits the graph, photos, theme picker/settings
+  behaviours in a pure-black cmd palette (no blue, square corners, crisp
+  monospace) but deliberately omits the graph, photos, theme picker/settings
   screens, PWA/service worker, and legacy import wizard.
+- **Windows background wrapper:** `install-windows-service.ps1` is a Task Scheduler
+  at-logon wrapper, not a native Windows service executable; it was syntax-checked
+  but not executed on a real Task Scheduler here.
 - **Platform scripts/CI:** Linux shell helpers (`install-linux.sh`,
   `invc-station.sh`) could not be executed on this Windows-only test host (no WSL
   distro); PowerShell installer syntax was parsed, not run against a user profile.

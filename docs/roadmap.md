@@ -1,17 +1,15 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-26 · v0.1.5):**
-> **Done:** v0.1.0 command-first baseline, v0.1.1 senior-audit hardening,
-> v0.1.2 Phase-2 polish, v0.1.3 station app, v0.1.4 embedded command window
-> (`invc station` opens its own Chromium/Edge `INVC` app window), **v0.1.5
-> foot-minimal terminal UI refresh (original INV.OS shell behaviours copied:
-> department home, live search, `/` palette, ghost examples, block cursor,
-> clickable rows, prompt-in-flow; flat foot-like solarized palette) + Phase 4
-> progress (CI workflow, Linux/Windows install helpers).** **Gated:** Phase 3 ML
-> Scan Identifier (plan only; owner approval needed). **Next up:** Phase 4
-> remaining (native Windows service wrapper, signed builds blocked on owner
-> certificate, GitHub release publish). Detailed ordered phases, acceptance gates
-> and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
+> **WHERE WE ARE (updated 2026-12-26 · v0.1.6):**
+> **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
+> v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI
+> refresh + build helpers, **v0.1.6 pure-black cmd palette (no blue, square
+> corners, crisp monospace) + Windows Task Scheduler background wrapper.**
+> **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval needed).
+> **Next up:** Phase 4 remaining (native Windows service executable optional,
+> signed builds blocked on owner certificate, GitHub release publish).
+> Detailed ordered phases, acceptance gates and non-goals:
+> [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
@@ -114,6 +112,14 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
     HTML caching; mobile wrapping; doc screenshot `docs/assets/app-window.png`
   - CI workflow, Linux/Windows install helpers, env template absolute paths
   - ADR 0008 + review; Playwright full UI test pass
+
+- [x] **M13 — Pure black cmd palette + Windows service wrapper (v0.1.6)**
+  - removed foot/solarized blue palette; pure `#000000` cmd background, neutral
+    grey/white text, yellow/red warnings/errors, square corners, crisp monospace
+    (ligatures/synthesis off), hidden cursor while typing
+  - refreshed screenshot `docs/assets/app-window.png`, ADR 0009 + review
+  - `scripts/install-windows-service.ps1`: Task Scheduler at-logon hidden restart
+    loop around `serve --exit-on-update` (`-Start`, `-Uninstall`)
 
 ## Deferred / proposed next (owner decides)
 

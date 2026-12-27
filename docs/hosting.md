@@ -136,10 +136,13 @@ invc station --no-window                       # headless serve mode
   and desktop entry under `~/.local` (optional `--service` installs/enables the
   systemd user unit and creates `~/.config/invc/invc.env` for the token);
   `scripts/install-windows.ps1` installs to `%LOCALAPPDATA%\Programs\invc` and
-  creates Desktop/Start Menu shortcuts for `invc station`. `.github/workflows/ci.yml`
-  runs gofmt/vet/tests and cross-build artifacts on Linux, plus Windows tests/build.
-  Shell scripts were reviewed on Windows (no WSL distro available here); CI runs
-  once the repo is pushed to GitHub.
+  creates Desktop/Start Menu shortcuts for `invc station`;
+  `scripts/install-windows-service.ps1` registers a Task Scheduler at-logon hidden
+  restart loop for headless `serve --exit-on-update` (`-Start`, `-Uninstall`).
+  `.github/workflows/ci.yml` runs gofmt/vet/tests and cross-build artifacts on
+  Linux, plus Windows tests/build. Shell scripts were syntax-checked on Windows
+  (no WSL distro available here); PowerShell wrappers parsed clean; CI runs once
+  the repo is pushed to GitHub.
 - **Closing the command window** does not stop the station server; stop with
   Ctrl+C / `Stop-Process` / service manager.
 

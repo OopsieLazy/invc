@@ -240,6 +240,25 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - ADR 0008 + review `docs/reviews/2026-12-26-foot-ui-refresh-review.md`; annotated
   tag `v0.1.5`.
 
+## v0.1.6 verification — pure black cmd palette + Windows background wrapper (2026-12-26)
+
+- `gofmt -l .` empty; `go vet ./...` exit 0; `go test ./...` all packages pass.
+- Cross-build `scripts/build.ps1 -Version v0.1.6` produced 6 targets + SHA256SUMS.
+- **Live station app** PID **28740**, Edge window title `INVC` (PID **34072**),
+  health `{"basePath":"/invc","ok":true,"service":"invc","version":"v0.1.6"}`;
+  UI `http://127.0.0.1:8139/invc/app`, scan `/invc/scan`.
+- Playwright full UI test rerun against v0.1.6: body background
+  `rgb(0, 0, 0)` (no blue), all original-shell interactions still PASS (home,
+  click dept, clear, live search/selection/info, ghost, `/` palette, add/take/undo
+  stats, red error, clickable row, key bar, history, Ctrl+L, 1280/390 overflow 0,
+  no external requests, no console/page errors); refreshed screenshot
+  `docs/assets/app-window.png` and `%TEMP%\invc-app-foot.png`; dev.db restored to
+  C-001 qty 50, C-002 qty 2.
+- `scripts/install-windows-service.ps1` added (Task Scheduler wrapper; PowerShell
+  parser check 0 errors; not run against user Task Scheduler here).
+- ADR 0009 + review `docs/reviews/2026-12-26-black-cmd-palette-review.md`;
+  annotated tag `v0.1.6`.
+
 ## Next step
 
 Owner review of v0.1 INVC, then decide whether to:

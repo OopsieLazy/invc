@@ -35,8 +35,8 @@ network does not.
   runs the embedded HTTP/scan/update server in-process, and opens its own
   Chromium/Edge app window (`INVC`) with an embedded single-file terminal UI
   modelled on the original INV.OS shell (department home, live search, `/` command
-  palette, ghost examples, clickable rows, prompt in flow) restyled flat and
-  minimal like **foot** (solarized-dark defaults, no glow/gradients/shadows).
+  palette, ghost examples, clickable rows, prompt in flow), in a **sharp pure-black
+  cmd palette (no blue, square corners, crisp monospace)**.
   `--fullscreen` starts the window fullscreen (Linux launcher script included);
   `--tui` keeps a pure terminal full-screen UI for SSH/kiosk TTYs; `serve` remains
   headless service mode.
@@ -119,12 +119,14 @@ scripts/invc-station.sh                        # Linux fullscreen launcher
 
 `station` starts the embedded HTTP/scan server in-process, then opens the embedded
 command UI (`<base>/app`) in Chromium/Edge app mode — its own `INVC` window with a
-foot-like flat terminal look, department home + COMMANDS row, live item search,
+pure-black cmd terminal look (no blue, square corners, crisp monospace),
+department home + COMMANDS row, live item search,
 `/` command palette, ghost examples, block cursor, clickable rows, history/Tab
 completion and token key bar. All commands execute through the same Go CLI
 dispatcher. Piped/non-TTY with `--tui` gives a plain command loop for scripts/tests;
 `--no-window` is headless serve mode. See [`docs/hosting.md`](docs/hosting.md),
-ADR 0006 (TUI), ADR 0007 (window frontend) and ADR 0008 (foot-minimal UI refresh).
+ADR 0006 (TUI), ADR 0007 (window frontend), ADR 0008 (original terminal shell
+layout) and ADR 0009 (pure-black cmd palette, sharp corners, no blue).
 
 Install helpers: `scripts/install-linux.sh [--service]` and
 `scripts/install-windows.ps1`; CI workflow in `.github/workflows/ci.yml`.

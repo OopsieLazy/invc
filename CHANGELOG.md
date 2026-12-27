@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.1.6 — 2026-12-26
+
+Black cmd look (no blue) + sharp command-line feel; Windows background service
+wrapper. No backend command changes.
+
+### Changed
+
+- App window palette changed from solarized-dark/blue to pure black cmd:
+  `#000000` background, `#0a0a0a` panel, `#333333` rules, `#cccccc` text,
+  `#ffffff`/`#f2f2f2` accents, `#f9f1a5` yellow warnings, `#f14c4c` red errors;
+  removed all cyan/blue variables and references.
+- Sharp corners everywhere (border-radius 0 on buttons/inputs/lines), no
+  shadows/gradients/glow; crisp monospace stack (Cascadia Mono/Consolas/Lucida
+  Console) with ligatures/font synthesis disabled and optimizeSpeed rendering.
+- Empty-prompt block cursor now hidden while typing (shown inverse only when
+  empty); selected rows remain inverse.
+- Refreshed `docs/assets/app-window.png` to the black UI; ADR 0009 + review.
+
+### Added
+
+- `scripts/install-windows-service.ps1`: registers a Task Scheduler at-logon
+  hidden restart loop for headless `invc serve --exit-on-update`
+  (`-Start`, `-Uninstall`), complementing the Linux `--service` installer.
+  Not a native Windows service executable (documented).
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all pass; cross-build
+  v0.1.6 produced 6 targets + SHA256SUMS; PowerShell wrapper script parses clean.
+- Playwright full UI test rerun against live station v0.1.6: body background
+  `rgb(0,0,0)`, all original-shell interactions PASS; `/scan` unchanged.
+
 ## v0.1.5 — 2026-12-26
 
 Foot-minimal terminal UI refresh (copying the original INV.OS terminal shell) and

@@ -1,6 +1,8 @@
 # ADR 0008 — Foot-minimal terminal UI refresh copying the original INV.OS terminal shell
 
-- **Status:** Accepted / Implemented (2026-12-26, v0.1.5)
+- **Status:** Accepted / Implemented (2026-12-26, v0.1.5); palette refined in
+  ADR 0009 (v0.1.6: pure black cmd, no blue, square corners, crisp monospace);
+  layout and original-shell interactions below remain unchanged
 - **Deciders:** Owner (asked to copy much of the original UI, make it look similar
   to foot — minimalistic and quick — and continue building), Agent
 - **Related:** `internal/server/app.html`, `internal/server/app.go`,

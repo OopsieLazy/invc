@@ -75,9 +75,10 @@ wanted the cmd information to be clean rather than a messy terminal dump.
 - **Amendment (2026-12-26, v0.1.5):** the UI layout/styling decisions in this ADR
   were refreshed in ADR 0008: `app.html` now copies the original INV.OS terminal
   shell (department home, live search, `/` palette, ghost examples, block cursor,
-  prompt-in-flow, clickable rows) in a flat foot-like solarized-dark palette. The
-  app-window launcher, `/api/v1/command` bridge and default station modes remain as
-  decided here.
+  prompt-in-flow, clickable rows). The app-window launcher, `/api/v1/command`
+  bridge and default station modes remain as decided here.
+- **Amendment (2026-12-26, v0.1.6):** palette refined in ADR 0009 to pure black cmd
+  with no blue, square corners and crisp monospace; idle cursor hidden while typing.
 
 ## Consequences
 

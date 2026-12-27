@@ -15,6 +15,9 @@ automatically.
   `~/.local/share/applications/` after installing `invc-station.sh` in PATH
   (launches `invc station --fullscreen`, the embedded INVC command window; install
   Chromium/Chrome/Edge for the dedicated fullscreen window).
+- `scripts/install-windows-service.ps1` — optional Windows Task Scheduler service
+  wrapper for hidden headless `invc serve --exit-on-update` at user logon
+  (`-Start`, `-Uninstall`); run after `install-windows.ps1`.
 - Quick checklist:
 
 1. `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=v0.1.0" -o invc ./cmd/invc`
