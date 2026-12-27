@@ -30,6 +30,11 @@ type Store struct {
 	Client  *http.Client
 }
 
+// maxResponseBytes caps how much one API response may pull into memory.
+// Individual list pages are limited to 1000 rows by the server; a healthy
+// response is far below this ceiling. Tests may lower it temporarily.
+var maxResponseBytes int64 = 64 << 20
+
 // New builds a remote store for baseURL (which may include a path prefix).
 func New(baseURL, token string) *Store {
 	return &Store{
@@ -85,13 +90,7 @@ func (s *Store) do(ctx context.Context, method, path string, q url.Values, in, o
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-		var apiErr struct {
-			Error string `json:"error"`
-		}
-		msg := strings.TrimSpace(string(data))
-		if json.Unmarshal(data, &apiErr) == nil && apiErr.Error != "" {
-			msg = apiErr.Error
-		}
+		msg := apiErrorMessage(data)
 		if resp.StatusCode == http.StatusNotFound && strings.Contains(strings.ToLower(msg), "not found") {
 			return fmt.Errorf("%w: %s", store.ErrNotFound, msg)
 		}
@@ -100,7 +99,30 @@ func (s *Store) do(ctx context.Context, method, path string, q url.Values, in, o
 	if out == nil {
 		return nil
 	}
-	return json.NewDecoder(resp.Body).Decode(out)
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
+	if err != nil {
+		return fmt.Errorf("read server response: %w", err)
+	}
+	if int64(len(data)) > maxResponseBytes {
+		return fmt.Errorf("server response too large (over %d bytes)", maxResponseBytes)
+	}
+	if err := json.Unmarshal(data, out); err != nil {
+		return fmt.Errorf("server returned invalid JSON: %w", err)
+	}
+	return nil
+}
+
+func apiErrorMessage(data []byte) string {
+	var apiErr struct {
+		Error string `json:"error"`
+	}
+	if json.Unmarshal(data, &apiErr) == nil && apiErr.Error != "" {
+		return apiErr.Error
+	}
+	if msg := strings.TrimSpace(string(data)); msg != "" {
+		return msg
+	}
+	return "unexpected server response"
 }
 
 func qFromItemQuery(q store.ItemQuery) url.Values {
@@ -324,24 +346,33 @@ func (s *Store) BuildProject(ctx context.Context, pid int64, partial bool) (int,
 		return 0, nil, fmt.Errorf("reach server %s: %w", s.BaseURL, err)
 	}
 	defer resp.Body.Close()
+	data, readErr := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
+	if readErr != nil {
+		return 0, nil, fmt.Errorf("read server response: %w", readErr)
+	}
+	if int64(len(data)) > maxResponseBytes {
+		return 0, nil, fmt.Errorf("server response too large (over %d bytes)", maxResponseBytes)
+	}
 	if resp.StatusCode == http.StatusConflict {
 		var body struct {
 			Short []store.BomLine `json:"short"`
 		}
-		if err := json.NewDecoder(resp.Body).Decode(&body); err == nil {
+		if err := json.Unmarshal(data, &body); err == nil {
 			return 0, body.Short, &ShortageError{Short: body.Short}
 		}
 		return 0, nil, store.ErrShortStock
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return 0, nil, fmt.Errorf("server: build failed (HTTP %d)", resp.StatusCode)
+		return 0, nil, fmt.Errorf("server: %s (HTTP %d)", apiErrorMessage(data), resp.StatusCode)
 	}
 	var out struct {
 		Taken int             `json:"taken"`
 		Short []store.BomLine `json:"short"`
 	}
-	err = json.NewDecoder(resp.Body).Decode(&out)
-	return out.Taken, out.Short, err
+	if err := json.Unmarshal(data, &out); err != nil {
+		return 0, nil, fmt.Errorf("server returned invalid JSON: %w", err)
+	}
+	return out.Taken, out.Short, nil
 }
 
 func (s *Store) RecordCount(ctx context.Context, cid int64, actual int, scope string) (store.Item, error) {
