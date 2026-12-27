@@ -1,5 +1,45 @@
 # Changelog
 
+## v0.1.5 — 2026-12-26
+
+Foot-minimal terminal UI refresh (copying the original INV.OS terminal shell) and
+Phase 4 installation/CI build progress. No backend command changes.
+
+### Added / changed
+
+- Embedded command window UI (`internal/server/app.html`) now follows the original
+  INV.OS terminal shell layout and interactions:
+  - one scrolling `#term` with `#out`, `#live`, and the prompt row **in flow**
+    (prompt is the last line of output, not a pinned bar)
+  - department-index home screen from live depts/stats plus clickable `COMMANDS`
+    row
+  - live item search for non-command fragments (debounced REST preview,
+    clickable/selectable rows, Enter opens `info C-###`)
+  - `/` command palette with filter, arrows/Tab, clickable rows, fill vs run
+  - ghost example remainder behind the cursor, empty-prompt block cursor
+  - clickable C-ID output rows, coloured line classes (error red, LOW/SHORT
+    yellow, meta dim, C-IDs cyan), history ↑/↓, Tab completion, Ctrl+L/U/W/A/E
+  - flat foot-like solarized-dark palette (`#002b36` background, restrained
+    accents, no glow/gradients/shadows), compact 28 px bar, thin scrollbar,
+    mobile wrapping at ≤760 px
+- `Cache-Control: no-store` on `/`, `/app`, `/scan` HTML so long-lived window
+  profiles cannot keep an old embedded UI.
+- **Build/deploy progress:** `.github/workflows/ci.yml` (Linux gofmt/vet/test +
+  cross-build artifact; Windows vet/test/build), `scripts/install-linux.sh`
+  (user-local binary/launcher/desktop entry, optional `--service` systemd unit),
+  `scripts/install-windows.ps1` (user-local install + Desktop/Start Menu
+  shortcuts), absolute-path `deploy/INVC.env.example`.
+- Docs screenshot `docs/assets/app-window.png`; ADR 0008 and review note.
+
+### Verification
+
+- Playwright foot-UI test passed all checks (home/departments, prompt-in-flow,
+  live search, selection, info, ghost, `/` palette fill, add/take/undo, red error,
+  clickable row, token bar, history, Ctrl+L, 1280/390 no overflow, no external
+  requests, no console/page errors); `/scan` test remains green.
+- `gofmt -l .` empty, `go vet ./...` clean, `go test ./...` all pass; cross-build
+  v0.1.5 produced 6 targets + SHA256SUMS.
+
 ## v0.1.4 — 2026-12-26
 
 Dedicated command window frontend for the station app, modelled on the original

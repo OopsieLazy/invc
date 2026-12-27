@@ -9,17 +9,18 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-26 · v0.1.4)
+## Where we are now (updated 2026-12-26 · v0.1.5)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
 | 0 — Baseline | **Done** (v0.1.0) | CLI/store/server/updates/scanning/docs/skills |
 | 1 — Audit hardening | **Done** (v0.1.1) | CID reuse, validation, undo fidelity, git updater safety, URL validation |
 | 2 — Polish/hardening | **Done** (v0.1.2) | CSV formula guard, remote client caps/errors, exit-on-update coverage, backups, item labels, API docs |
-| 2.5 — Station app | **Done** (v0.1.3) | `invc station` owns DB + in-process server; full-screen terminal TUI, Linux launcher, updater restart |
-| 2.6 — Command window frontend | **Done** (v0.1.4) | Embedded single-file cmd UI (`/` + `/app`), Chromium/Edge app-mode `INVC` window like original INV.OS, `/api/v1/command` runs CLI dispatcher, history/tab/token key bar, TUI kept as `--tui` |
+| 2.5 — Station app | **Done** (v0.1.3) | `invc station` owns DB + in-process server; terminal TUI, Linux launcher, updater restart |
+| 2.6 — Command window | **Done** (v0.1.4) | Embedded UI (`/` + `/app`) in Chromium/Edge app-mode `INVC` window; CLI bridge |
+| 2.7 — Foot-minimal UI refresh | **Done** (v0.1.5) | Original INV.OS terminal-shell behaviours (home index, live search, `/` palette, ghost, block cursor, clickable rows, prompt-in-flow) in flat foot-like solarized palette |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
-| 4 — Packaging/deploy | **Next up** | Windows service wrapper, Linux install helper, CI cross-build workflow; signing blocked on owner certificate |
+| 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, env template. Remaining: native Windows service wrapper, signing (blocked), GitHub release publish |
 
 Full narrative roadmap: `docs/roadmap.md`.
 
@@ -130,6 +131,26 @@ with a clean cmd-style UI, full command language, and no Qt/CGO/runtime dependen
       via live station; Playwright app UI test (all PASS) + `/scan` test against
       same station; dev.db restored.
 
+## Phase 2.7 — Foot-minimal terminal UI refresh (done, v0.1.5)
+
+Acceptance: station app window looks/acts like original INV.OS terminal shell in a
+minimal foot-like flat style; live search/menu/ghost/home all work; no external
+assets; responsive; cache-safe HTML.
+
+- [x] **P2.7.1 Original shell layout**: `#bar`, `#term` (`#out`, `#live`,
+      `#promptrow` with `#ps1 ›`, `#idle` block cursor, `#ghost`, `#cmd`) — prompt
+      in flow with `margin-top:auto`.
+- [x] **P2.7.2 Home department index + COMMANDS row** loaded from depts/stats.
+- [x] **P2.7.3 Live item search** (debounced `/api/v1/items`, selectable/clickable
+      rows, ArrowDown/Enter info), **`/` command palette** (filter/fill/run).
+- [x] **P2.7.4 Original interactions**: ghost examples, block cursor, clickable
+      C-ID rows, line classes, history, Tab completion, Ctrl+L/U/W/A/E, Esc.
+- [x] **P2.7.5 Foot-minimal styling**: flat solarized-dark palette, no
+      glow/gradient/shadow/cards, compact bar, thin scrollbar, mobile wrap, 16 px
+      mobile input. `Cache-Control: no-store` on app/scan HTML.
+- [x] **P2.7.6 Tests + screenshot**: Playwright full UI pass; doc screenshot
+      `docs/assets/app-window.png`.
+
 ## Phase 3 — ML Scan Identifier (gated; owner approval required)
 
 Follow `docs/scanning.md`; no model/runtime in the core binary. Each phase exits
@@ -147,16 +168,24 @@ with an ADR and metrics before the next starts.
 
 ## Phase 4 — Packaging, deployment, release (owner ops + wrap-up)
 
-- [ ] **P4.1 Windows service wrapper/installer script** (NSSM/Task Scheduler or
-      native service) using `deploy/invc.service` as behavior reference. Effort M.
-- [ ] **P4.2 Linux package/install helper** (binary + systemd user unit + env file;
-      optional `.deb`/tarball). Effort M.
-- [ ] **P4.3 CI workflow** (GitHub Actions or local script): gofmt/vet/test, cross
-      build, checksum artifact, annotated tag release on verified main. Effort M.
+- [x] **P4.1 Windows installer script** (`scripts/install-windows.ps1`): copies
+      `invc.exe` to `%LOCALAPPDATA%\Programs\invc`, creates Desktop/Start Menu
+      shortcuts launching `invc station`, prints PATH guidance. (Native Windows
+      service wrapper via NSSM/Task Scheduler still a follow-up.)
+- [x] **P4.2 Linux install helper** (`scripts/install-linux.sh`): installs binary
+      + `invc-station` launcher + desktop entry into `~/.local`, optional
+      `--service` installs systemd user unit and creates `~/.config/invc/invc.env`
+      (absolute paths; user edits token). Shell scripts reviewed but not executed
+      here (no WSL distro installed on this Windows host).
+- [x] **P4.3 CI workflow** (`.github/workflows/ci.yml`): Ubuntu gofmt/vet/test +
+      cross-build artifact upload; Windows vet/test/build. Needs push to GitHub to
+      execute.
 - [ ] **P4.4 Signed Windows binaries** (owner certificate purchase; build script
       already prints unsigned). Effort external; blocked on owner.
 - [ ] **P4.5 Register/update `INVC_SOURCE_URL`** and publish repository release per
       AGPL §13 when the owner chooses a hosting target.
+- [ ] **P4.6 Native Windows service wrapper** (Task Scheduler/NSSM or service
+      binary mode) follow-up; headless Linux systemd unit exists.
 
 ## Release gates (every version)
 

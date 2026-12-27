@@ -39,6 +39,14 @@ week" unless listed in `roadmap.md`.
   launcher). A dedicated window requires Chromium/Chrome/Edge installed; fallback is
   the default browser URL. `--tui` remains terminal-only with canonical line input
   (no in-app arrow history/tab completion/resize live redraw until next command).
+- **Window UI scope:** the embedded terminal copies the original INV.OS shell
+  behaviours but deliberately omits the graph, photos, theme picker/settings
+  screens, PWA/service worker, and legacy import wizard.
+- **Platform scripts/CI:** Linux shell helpers (`install-linux.sh`,
+  `invc-station.sh`) could not be executed on this Windows-only test host (no WSL
+  distro); PowerShell installer syntax was parsed, not run against a user profile.
+  `.github/workflows/ci.yml` has not run on GitHub yet because the local repo has no
+  remote/push.
 - **ML Scan Identifier is not implemented.** Plan only in `docs/scanning.md`.
 - **No Windows installer/service registration** in this v0.1; build with
   `scripts/build.sh` / `go build` and use `deploy/` templates.

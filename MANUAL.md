@@ -48,13 +48,18 @@ one-shot mode. `exit`/`quit` leaves; Ctrl+C stops `serve`.
 **Station application:** `invc station [serve options]` starts the local SQLite
 store and the embedded HTTP server in-process, then opens the embedded command UI
 (`<base>/app`) in its own Chromium/Edge app window titled `INVC` — the same
-dedicated-window model as original INV.OS, but a clean command-line UI without
-the graph. The window has a fixed header (version, live item/piece/low counts,
-server URL/db), structured command blocks with colored warnings/errors, a welcome
-panel with the phone scan link, a bottom `invc> ` prompt with ↑/↓ history and
-Tab command completion, `clear`, and a `key` button for access tokens (stored in
-the window profile's localStorage). Every command goes to
-`POST <base>/api/v1/command` and runs through the same Go CLI dispatcher.
+dedicated-window model as original INV.OS, with the original terminal shell
+interactions and a minimal flat **foot**-like dark style (solarized-dark palette,
+no glow/gradients/shadows). The window has a compact titlebar (version, live
+item/piece/low counts, key button), a department-index home screen with a COMMANDS
+row, scrolling output with colored line classes and clickable C-ID rows, live item
+search as you type (↓ select, Enter opens info), `/` command palette (filter, fill
+or run), ghost example text and a block cursor on the empty prompt, and the prompt
+as the last line of output (not a pinned bar). Type `help` for all commands; `clear`
+clears output; ↑/↓ history; Tab completes commands; Ctrl+L/U/W/A/E line keys; Esc
+closes palette/live results or clears the line. Every command goes to
+`POST <base>/api/v1/command` and runs through the same Go CLI dispatcher. An access
+token can be set with the `key` button (stored only in that window profile).
 
 Station flags (in addition to the `serve` options below): `--fullscreen` (alias
 `kiosk`/`fullscreen` command) starts the app window fullscreen; `--tui` (alias

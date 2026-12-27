@@ -1,16 +1,17 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-26 · v0.1.4):**
+> **WHERE WE ARE (updated 2026-12-26 · v0.1.5):**
 > **Done:** v0.1.0 command-first baseline, v0.1.1 senior-audit hardening,
-> v0.1.2 Phase-2 polish, v0.1.3 full-screen terminal station app, **v0.1.4
-> embedded command window frontend (`invc station` default opens its own
-> Chromium/Edge `INVC` app window with a clean embedded cmd UI; `/api/v1/command`
-> runs the Go CLI dispatcher; TUI kept as `--tui`; splits headless `serve` and
-> Linux fullscreen launcher).** **Gated:** Phase 3 ML Scan Identifier (plan only;
-> owner approval needed). **Next up:** Phase 4 packaging/deployment (Windows
-> service wrapper, Linux install helper, CI cross-build workflow; code signing
-> blocked on owner certificate). Detailed ordered phases, acceptance gates and
-> non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
+> v0.1.2 Phase-2 polish, v0.1.3 station app, v0.1.4 embedded command window
+> (`invc station` opens its own Chromium/Edge `INVC` app window), **v0.1.5
+> foot-minimal terminal UI refresh (original INV.OS shell behaviours copied:
+> department home, live search, `/` palette, ghost examples, block cursor,
+> clickable rows, prompt-in-flow; flat foot-like solarized palette) + Phase 4
+> progress (CI workflow, Linux/Windows install helpers).** **Gated:** Phase 3 ML
+> Scan Identifier (plan only; owner approval needed). **Next up:** Phase 4
+> remaining (native Windows service wrapper, signed builds blocked on owner
+> certificate, GitHub release publish). Detailed ordered phases, acceptance gates
+> and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
@@ -104,6 +105,15 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
     `--fullscreen`, default-browser fallback; station default opens window;
     `--tui` keeps v0.1.3 terminal UI; `--no-window` headless
   - live Edge `INVC` window verification + Playwright app UI and `/scan` tests
+
+- [x] **M12 — Foot-minimal terminal UI refresh + build helpers (v0.1.5)**
+  - copied original INV.OS terminal shell behaviours into app window (in-flow
+    prompt, department home, live search, `/` palette, ghost examples, block
+    cursor, clickable C-ID rows, history/Tab/Ctrl keys, line classes)
+  - flat foot-like solarized-dark palette, no glow/gradients/shadows; no-store
+    HTML caching; mobile wrapping; doc screenshot `docs/assets/app-window.png`
+  - CI workflow, Linux/Windows install helpers, env template absolute paths
+  - ADR 0008 + review; Playwright full UI test pass
 
 ## Deferred / proposed next (owner decides)
 

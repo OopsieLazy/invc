@@ -33,11 +33,15 @@ network does not.
   Any unknown word is treated as search, never as an error.
 - **Dedicated command window app** — `invc station` owns the SQLite database,
   runs the embedded HTTP/scan/update server in-process, and opens its own
-  Chromium/Edge app window (`INVC`) with an embedded single-file terminal-style
-  command UI — the same dedicated-window approach as INV.OS, without the graph.
+  Chromium/Edge app window (`INVC`) with an embedded single-file terminal UI
+  modelled on the original INV.OS shell (department home, live search, `/` command
+  palette, ghost examples, clickable rows, prompt in flow) restyled flat and
+  minimal like **foot** (solarized-dark defaults, no glow/gradients/shadows).
   `--fullscreen` starts the window fullscreen (Linux launcher script included);
   `--tui` keeps a pure terminal full-screen UI for SSH/kiosk TTYs; `serve` remains
   headless service mode.
+
+![INVC station app window](docs/assets/app-window.png)
 - **Self-describing bins** — `1101` = department 1, section 1, drawer 01. Category is
   derived from the number, so it cannot drift from where the part physically is.
   Rename departments/sections with `set dept` / `set section`.
@@ -114,12 +118,16 @@ scripts/invc-station.sh                        # Linux fullscreen launcher
 ```
 
 `station` starts the embedded HTTP/scan server in-process, then opens the embedded
-command UI (`<base>/app`) in Chromium/Edge app mode — its own `INVC` window with
-header stats, structured scrollback, `invc> ` prompt, history/tab completion and
-token key bar. All commands execute through the same Go CLI dispatcher. Piped/non-
-TTY with `--tui` gives a plain command loop for scripts/tests; `--no-window` is
-headless serve mode. See [`docs/hosting.md`](docs/hosting.md), ADR 0006 (TUI) and
-ADR 0007 (window frontend).
+command UI (`<base>/app`) in Chromium/Edge app mode — its own `INVC` window with a
+foot-like flat terminal look, department home + COMMANDS row, live item search,
+`/` command palette, ghost examples, block cursor, clickable rows, history/Tab
+completion and token key bar. All commands execute through the same Go CLI
+dispatcher. Piped/non-TTY with `--tui` gives a plain command loop for scripts/tests;
+`--no-window` is headless serve mode. See [`docs/hosting.md`](docs/hosting.md),
+ADR 0006 (TUI), ADR 0007 (window frontend) and ADR 0008 (foot-minimal UI refresh).
+
+Install helpers: `scripts/install-linux.sh [--service]` and
+`scripts/install-windows.ps1`; CI workflow in `.github/workflows/ci.yml`.
 
 ## Hosting beside other apps
 

@@ -132,6 +132,17 @@ invc station --no-window                       # headless serve mode
 - While station runs, the same DB/API is reachable from phones/laptops:
   `<base>/scan`, `<base>/app`, and `<base>/api/v1/...` (see `docs/api.md`).
 
+- **Install helpers:** `scripts/install-linux.sh` installs the binary, launcher
+  and desktop entry under `~/.local` (optional `--service` installs/enables the
+  systemd user unit and creates `~/.config/invc/invc.env` for the token);
+  `scripts/install-windows.ps1` installs to `%LOCALAPPDATA%\Programs\invc` and
+  creates Desktop/Start Menu shortcuts for `invc station`. `.github/workflows/ci.yml`
+  runs gofmt/vet/tests and cross-build artifacts on Linux, plus Windows tests/build.
+  Shell scripts were reviewed on Windows (no WSL distro available here); CI runs
+  once the repo is pushed to GitHub.
+- **Closing the command window** does not stop the station server; stop with
+  Ctrl+C / `Stop-Process` / service manager.
+
 ## systemd user unit
 
 A ready template is in `deploy/invc.service` and `deploy/INVC.env.example`. Copy to

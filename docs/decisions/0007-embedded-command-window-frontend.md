@@ -72,6 +72,13 @@ wanted the cmd information to be clean rather than a messy terminal dump.
 | Terminal look | Dark Campbell cmd palette, structured blocks | Full web dashboard / graph | No glitter/graph request; command-line identity preserved |
 | Window close detection | Station runs until Ctrl+C/stop (like INV.OS launcher) | Kill server when browser process exits | Chromium launchers hand off/spawn and exit early; tying lifecycle to launcher caused premature shutdown in testing |
 
+- **Amendment (2026-12-26, v0.1.5):** the UI layout/styling decisions in this ADR
+  were refreshed in ADR 0008: `app.html` now copies the original INV.OS terminal
+  shell (department home, live search, `/` palette, ghost examples, block cursor,
+  prompt-in-flow, clickable rows) in a flat foot-like solarized-dark palette. The
+  app-window launcher, `/api/v1/command` bridge and default station modes remain as
+  decided here.
+
 ## Consequences
 
 **Positive:** station now opens its own "INVC" command window like the original

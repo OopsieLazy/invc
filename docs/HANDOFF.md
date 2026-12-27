@@ -213,6 +213,33 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - ADR 0007 + review `docs/reviews/2026-12-26-app-window-frontend-review.md`;
   annotated tag `v0.1.4`.
 
+## v0.1.5 verification — foot-minimal original-shell UI + build helpers (2026-12-26)
+
+- `gofmt -l .` empty; `go vet ./...` exit 0; `go test ./...` all packages pass.
+- Cross-build `scripts/build.ps1 -Version v0.1.5` produced 6 targets + SHA256SUMS.
+- **Live station app** rebuilt/launched: PID **13924**, Edge window title `INVC`
+  (PID 36124 at last check), health
+  `{"basePath":"/invc","ok":true,"service":"invc","version":"v0.1.5"}`;
+  app UI `http://127.0.0.1:8139/invc/app`, scan `http://127.0.0.1:8139/invc/scan`.
+- Playwright foot-UI test against live station (Chromium 1280×800 + 390×844):
+  - original-like home departments + COMMANDS, prompt inside `#term`, foot
+    background `rgb(0, 43, 54)`, idle block cursor
+  - click department row → `list 1`; clear; live search `10k` + ArrowDown +
+    Enter → `info C-001`; ghost remainder for `ta`; `/` palette filter + fill
+  - `/` fill add, add → stats 3 items, take + two undo → stats 2 items; red error
+    line; clickable output row → info; token bar toggle; ArrowUp history;
+    Ctrl+L clear; 0 overflow at 1280/390; no external requests; no console/page
+    errors — all PASS; screenshot `%TEMP%\invc-app-foot.png` and
+    `docs/assets/app-window.png`.
+- `/scan` frontend remains working against the same station server (previous test;
+  cache headers now no-store on app/scan HTML).
+- Build helpers added: `.github/workflows/ci.yml` (not yet run on GitHub — no
+  remote push), `scripts/install-linux.sh` (shell reviewed; no WSL distro),
+  `scripts/install-windows.ps1` (PowerShell syntax checked), env template fixed to
+  absolute paths for systemd `EnvironmentFile`.
+- ADR 0008 + review `docs/reviews/2026-12-26-foot-ui-refresh-review.md`; annotated
+  tag `v0.1.5`.
+
 ## Next step
 
 Owner review of v0.1 INVC, then decide whether to:
