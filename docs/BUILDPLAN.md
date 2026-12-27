@@ -9,6 +9,18 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
+## Where we are now (updated 2026-12-26 · v0.1.2)
+
+| Phase | Status | Notes |
+| --- | --- | --- |
+| 0 — Baseline | **Done** (v0.1.0) | CLI/store/server/updates/scanning/docs/skills |
+| 1 — Audit hardening | **Done** (v0.1.1) | CID reuse, validation, undo fidelity, git updater safety, URL validation |
+| 2 — Polish/hardening | **Done** (v0.1.2) | CSV formula guard, remote client caps/errors, exit-on-update coverage, backup integrity+default path, C-ID item labels, API docs |
+| 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
+| 4 — Packaging/deploy | **Next up** | Windows service wrapper, Linux install helper, CI cross-build workflow; signing blocked on owner certificate |
+
+Full narrative roadmap: `docs/roadmap.md`.
+
 ## Phase 0 — Baseline (done, v0.1.0)
 
 - [x] Command-first Go CLI + REPL; git-style commands; plain text output.
@@ -49,21 +61,25 @@ green; no API/CLI breakage.
 
 Ordered by risk-reduction per hour; no new runtime dependencies.
 
-- [ ] **P2.1 CSV export formula-injection guard**: prefix risky text cells
-      (`= + - @` at start) and document/import-strip behavior; test round-trip.
-      (Effort S, Security)
-- [ ] **P2.2 Remote client hardening**: cap response body size, surface server JSON
-      error bodies consistently (including non-2xx build paths), test with httptest
-      malicious/large response. (Effort S)
-- [ ] **P2.3 Service-manager update test**: test `serve --exit-on-update` exits 0
-      after activation without spawning a child (subprocess test). (Effort M)
-- [ ] **P2.4 Backup ergonomics**: `backup` with timestamped default path option and
-      integrity open-check after write; docs for cron/systemd timer. (Effort S)
-- [ ] **P2.5 Optional C-ID label sheet** (`labels items` printing C-ID QR/Code-128
-      payloads) and scan payload support `C-0042` already works for typed scans;
-      decide QR payload format in ADR if changed. (Effort M)
-- [ ] **P2.6 API reference doc**: generated/curated table of `/api/v1` routes with
-      curl examples and auth/CSRF notes (`docs/api.md`). (Effort S)
+- [x] **P2.1 CSV export formula-injection guard**: text cells beginning with
+      `= + - @` (or tab/CR) are prefixed with `'`; a literal leading apostrophe is
+      doubled; import reverses the guard losslessly. Round-trip/security test.
+      (Security)
+- [x] **P2.2 Remote client hardening**: response body cap (64 MiB), consistent JSON
+      error surfacing including build paths, redirects still refused, tests with
+      httptest. (Remote)
+- [x] **P2.3 Service-manager update behaviour**: `parseServeOptions` option tests
+      (exit-on-update, token/loopback/lan rules) plus real two-version smoke:
+      `serve --exit-on-update` activated v2, exited, closed the listener, left no
+      pending folder, and on-disk binary reported v2 (service manager owns restart).
+- [x] **P2.4 Backup ergonomics**: `backup` with no argument writes a timestamped
+      copy beside the database; `SQLite.Backup` runs `PRAGMA integrity_check` on
+      the copy and removes a failed copy; tests cover default path + open/rows.
+- [x] **P2.5 C-ID item label sheet**: `labels --items [scope] [-o file]` prints
+      per-item labels with `C-###` QR payloads (scan action already resolves C-IDs);
+      QR test includes C-001/C-1234.
+- [x] **P2.6 API reference doc**: `docs/api.md` with route tables, headers, auth,
+      curl examples, update push contract, scan-page endpoints.
 
 ## Phase 3 — ML Scan Identifier (gated; owner approval required)
 

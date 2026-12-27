@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.1.2 — 2026-12-26
+
+Phase 2 polish / hardening from `docs/BUILDPLAN.md`.
+
+### Added
+
+- `backup` with no argument writes a timestamped copy beside the database; backups
+  are verified with SQLite `PRAGMA integrity_check` after writing and a failed
+  copy is removed.
+- `labels --items [scope] [-o file.html]` prints one label per item with a C-ID QR
+  payload (`C-001`), alongside the existing bin `INV:<bin>` label sheet.
+- `docs/api.md` HTTP API reference (routes, auth headers, curl examples, update
+  push contract, scan endpoints).
+- `internal/remote/remote_test.go` and `internal/cli/serve_test.go`.
+
+### Fixed / hardened
+
+- CSV export prefixes formula-trigger text cells (`= + - @`, tab/CR) with `'` and
+  doubles a literal leading apostrophe; import reverses the guard exactly.
+- Remote client caps response bodies (64 MiB) and consistently surfaces server
+  JSON error messages on regular and build endpoints.
+- `serve --exit-on-update` activation log now states service-manager exit instead
+  of printing both restart messages; option parsing covered by tests.
+- Scan page includes an inline empty favicon (`<link rel="icon" href="data:,">`)
+  so a browser no longer logs a 404 console error on load.
+
 ## v0.1.1 — 2026-12-26
 
 Senior-developer audit hardening; no CLI/API feature removals.

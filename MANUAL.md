@@ -138,8 +138,8 @@ Quote multi-word project names as a single argument to `project add/rm/rename/no
 | --- | --- |
 | `template` | print the canonical CSV header and an example row |
 | `import <file.csv\|.tsv>` | read a spreadsheet export; header names are matched against common synonyms (`name/item/description`, `bin/location`, `qty/quantity/count`, etc.). Rows without a bin are auto-filed; import is one transaction and one undo step. |
-| `export [file]` · `export -` | write CSV (`cid,name,bin,qty,min,value,pkg,part,supplier,source,link,notes`) to a file or stdout |
-| `backup <file.db>` | consistent SQLite `VACUUM INTO` copy; safe while in use (local station only) |
+| `export [file]` · `export -` | write CSV (`cid,name,bin,qty,min,value,pkg,part,supplier,source,link,notes`) to a file or stdout. Text cells starting `= + - @` (or tab/CR) are prefixed with `'` to prevent spreadsheet formula injection; a literal leading apostrophe is doubled; `import` reverses this losslessly. |
+| `backup [file.db]` | consistent SQLite `VACUUM INTO` copy; safe while in use. With no path, writes `<db>-backup-YYYYMMDD-HHMMSS.db` beside the database and verifies it with `PRAGMA integrity_check` (removes the copy if verification fails). Local station only. |
 | `db` | print the database path (or server URL in remote mode) |
 | `doctor` | report duplicate normalized names and messy names/bins, with a ready-made `merge` line |
 | `merge <keep C-ID> <drop C-ID>` | fold duplicate into survivor: add qty, keep max min, fill blanks, repoint BOM; one undo restores both |
@@ -149,6 +149,7 @@ Quote multi-word project names as a single argument to `project add/rm/rename/no
 | command | result |
 | --- | --- |
 | `labels [scope] [-o out.html]` | printable 62×29 mm label sheet with inline SVG QR (payload `INV:<bin>`), bin, section, contents; `-o` writes HTML |
+| `labels --items [scope] [-o out.html]` | one label per item with QR payload `C-###` (C-ID), bin/qty/name; scan resolves C-IDs with action flags |
 | `scan <code>` | resolve a code and print the matching item/bin |
 | `scan --action take\|stock --qty N <code>` | apply stock change to a single-item bin or C-ID |
 | `scan --action count --actual N <code>` | record a cycle count |
@@ -162,7 +163,7 @@ The hosted `/scan` page is a deliberately plain HTML page served at
 `<base>/scan`. It stores the access token in that browser's localStorage, looks up
 codes through `<base>/api/v1/scan`, offers take/stock/count per item, and uses
 `BarcodeDetector` for camera QR where available (Chrome/Edge/Android; camera requires
-HTTPS or localhost).
+HTTPS or localhost). The HTTP API is documented in [`docs/api.md`](docs/api.md).
 
 ---
 

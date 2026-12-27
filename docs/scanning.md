@@ -2,11 +2,12 @@
 
 ## What works today (v0.1)
 
-- **Printable QR labels:** `invc labels [scope] [-o labels.html]` writes a
-  self-contained HTML sheet of 62 × 29 mm labels. Each label contains an inline SVG
-  QR encoding `INV:<4-digit bin>`, the bin number, section label, and contents line.
+- **Printable labels:** `invc labels [scope] [-o labels.html]` writes a
+  self-contained HTML sheet of 62 × 29 mm bin labels with inline SVG QR encoding
+  `INV:<4-digit bin>`, bin number, section label, and contents. `invc labels --items
+  [scope] [-o file.html]` writes per-item labels with QR payload `C-###` (C-ID).
   The encoder is a minimal Version 1-M mask-0 implementation supporting payloads up
-  to 14 bytes (enough for `INV:1101`).
+  to 14 bytes.
 - **Code scanning:**
   - `invc scan INV:1101` / `invc scan 1101` / `invc scan C-001` resolves a code and
     prints the item(s).

@@ -1,5 +1,15 @@
 # Roadmap
 
+> **WHERE WE ARE (updated 2026-12-26 · v0.1.2):**
+> **Done:** v0.1.0 command-first baseline, v0.1.1 senior-audit hardening,
+> v0.1.2 Phase-2 polish (CSV formula guard, remote client caps/errors,
+> exit-on-update smoke, default integrity-checked backups, C-ID item labels, API
+> reference doc). **Gated:** Phase 3 ML Scan Identifier (plan only; owner
+> approval needed). **Next up:** Phase 4 packaging/deployment (Windows service
+> wrapper, Linux install helper, CI cross-build workflow; code signing blocked on
+> owner certificate). Detailed ordered phases, acceptance gates and non-goals:
+> [`BUILDPLAN.md`](BUILDPLAN.md).
+
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
 > add milestones; the agent may propose changes.
@@ -63,6 +73,14 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
     counted_at/exact BOM restore, git updater clean-tree retry + arg validation,
     server URL validation, case-insensitive startup apply
   - `docs/BUILDPLAN.md` created with ordered phases and release gates
+
+- [x] **M9 — Phase 2 polish (v0.1.2)**
+  - CSV export formula-injection guard with lossless import round-trip
+  - remote client response cap + consistent API error surfacing + tests
+  - `serve --exit-on-update` option tests and real two-version service-mode smoke
+  - `backup` default timestamped path + post-write `PRAGMA integrity_check`
+  - `labels --items` per-item C-ID QR label sheet
+  - `docs/api.md` HTTP route reference
 
 ## Deferred / proposed next (owner decides)
 

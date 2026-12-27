@@ -139,6 +139,28 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   `Stop-Process -Id 17996` (or find the listener on port 8139).
 - Tags: annotated `v0.1.0` (baseline) and `v0.1.1` (audit hardening).
 
+## v0.1.2 verification and station frontend test (2026-12-26)
+
+- `gofmt -l .` empty; `go vet ./...` exit 0; `go test ./...` all packages pass
+  (new remote client tests, serve option tests, CSV guard/item-labels/default
+  backup test, scan page favicon assertion).
+- `scripts/build.ps1 -Version v0.1.2` cross-built 6 targets + `SHA256SUMS`.
+- Real `serve --exit-on-update` two-version smoke: v1 health before; pushed v2
+  staged; v1 exited cleanly, port released with no spawned child, on-disk binary
+  reported `invc v2`, pending folder gone (service manager owns restart).
+- **Station frontend tested live** with headless Chromium (Playwright) at 390×844
+  against `http://127.0.0.1:8139/invc/scan`:
+  - page load/title/controls present; `INV:1101` lookup showed `C-001 10k resistor
+    qty 50`; take 1 → qty 49; stock 1 → qty 50 restored; `C-002` via Enter showed
+    `ESP32 DevKit`; `INV:9999` showed empty-bin add hint; overflow 0 px;
+  - zero external requests; zero console/page errors after adding inline empty
+    favicon; screenshot saved to `%TEMP%\invc-scan-page.png`.
+- **Station app left running for testing:** PID 10824 (verify with port lookup),
+  `invc.exe -db dev.db serve --addr 127.0.0.1:8139 --base-path /invc`, version
+  v0.1.2, loopback/no token. `dev.db` still has `C-001` qty 50 and `C-002` qty 2.
+  URL: `http://127.0.0.1:8139/invc/scan`.
+- Tag: annotated `v0.1.2`.
+
 ## Next step
 
 Owner review of v0.1 INVC, then decide whether to:

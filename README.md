@@ -132,6 +132,7 @@ See [`docs/updates.md`](docs/updates.md).
 - [`docs/scanning.md`](docs/scanning.md) — scanning today and ML Scan Identifier plan
 - [`docs/sync.md`](docs/sync.md) — shared-store model and the Tailscale phone fix
 - [`docs/known-issues.md`](docs/known-issues.md) — honest limits
+- [`docs/api.md`](docs/api.md) — HTTP API reference for hosted mode/scan page
 - [`docs/decisions/`](docs/decisions/) — ADRs
 - [`docs/skills.md`](docs/skills.md) — repo-scoped skills
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — verification gate, commit standard, release timeline

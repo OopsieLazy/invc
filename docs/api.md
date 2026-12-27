@@ -1,0 +1,136 @@
+# INVC HTTP API reference
+
+`invc serve` exposes the same `store.Store` contract used by the CLI. The HTTP
+surface exists for the phone `/scan` page, remote CLI clients (`invc -server`),
+and verified update pushes.
+
+## Base URL and co-hosting
+
+- Default listen: `http://127.0.0.1:8139`
+- With `--base-path /invc`, routes are under `http://127.0.0.1:8139/invc/api/v1/...`
+  and `/invc/scan`.
+- The handler also accepts already-stripped `/api/v1/...` paths for proxies that
+  remove the prefix. Unrelated paths return `404`.
+- JSON request/response; UTF-8; errors are `{"error":"message"}` with an HTTP status.
+
+## Authentication and headers
+
+| header | purpose |
+| --- | --- |
+| `X-INVC-Token: <token>` (or `Authorization: Bearer <token>`) | required for API calls when `--token` is set; loopback is exempt unless `--require-key`; `/api/v1/update` always requires it |
+| `X-INVC-Operator: <name>` | optional attribution recorded on mutations (`who` claim, not auth) |
+| `Origin` | browser writes must match the Host header or are refused (non-browser clients omit it) |
+| `Content-Type: application/json` | JSON bodies |
+
+Requests from non-private addresses are refused with `403` unless
+`--open-to-internet`; Tailscale (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`), RFC1918 and
+loopback are treated as local. Responses set a strict CSP, nosniff, no-referrer,
+frame-deny and `Cache-Control: no-store` on API routes. A per-IP fixed-window rate
+limit returns `429` above 200 requests/second.
+
+```bash
+BASE=http://127.0.0.1:8139/invc
+TOKEN=0123456789abcdef0123456789abcdef
+curl -s -H "X-INVC-Token: $TOKEN" "$BASE/api/v1/health"
+# {"basePath":"/invc","ok":true,"service":"invc","version":"v0.1.2"}
+```
+
+## Routes
+
+### Health, stats, scan
+
+| method | path | notes |
+| --- | --- | --- |
+| GET | `/api/v1/health` | `{ok, service, version, basePath, pendingUpdate?}` |
+| GET | `/api/v1/stats` | `{items, pieces, bins, low, projects, log, dbBytes}` |
+| GET | `/api/v1/scan?code=INV:1101` | resolves `INV:1101`, `1101`, `C-001` → `{code, kind, bin, cid, item, items, message}` |
+| GET | `/scan` | bare self-contained HTML phone page (token input stored locally, lookup, take/stock/count, optional BarcodeDetector camera) |
+| GET | `/` (or `<base>/`) | plain text server info |
+
+### Items
+
+| method | path | body / query |
+| --- | --- | --- |
+| GET | `/api/v1/items` | query `q`, `bin`, `dept`, `sec`, `low=1`, `sort=name\|bin\|qty\|updated`, `desc=1`, `limit`, `offset`, `approx=1` → `{rows,total,capped?}` |
+| POST | `/api/v1/items` | `{name, bin, qty, min, value, pkg, part, supplier, source, link, notes}` → 201 item |
+| POST | `/api/v1/items/bulk` | `{source, items:[...]}` (one transaction/undo; up to 64 MiB) → `{added}` |
+| POST | `/api/v1/items/bulk-update` | `{what, patches:[{cid, patch:{...}}]}` (one undo) → `{changed}` |
+| POST | `/api/v1/items/merge` | `{keep, drop}` (one undo; exact BOM restore) → `{ok:true}` |
+| GET | `/api/v1/items/{cid}` | item JSON |
+| PATCH | `/api/v1/items/{cid}` | partial fields: `name,bin,qty,min,value,pkg,part,supplier,source,link,notes`; invalid bins/quantities/names rejected 400 |
+| DELETE | `/api/v1/items/{cid}` | 204; undo restores same CID |
+| POST | `/api/v1/items/{cid}/qty` | `{delta}` non-zero; clamp at 0 |
+| POST | `/api/v1/items/{cid}/count` | `{actual, scope}` → item with count log entry |
+
+```bash
+curl -s -X POST "$BASE/api/v1/items" \
+  -H "X-INVC-Token: $TOKEN" -H "X-INVC-Operator: iphone" -H 'Content-Type: application/json' \
+  -d '{"name":"ESP32 DevKit","bin":1601,"qty":5,"min":2}'
+curl -s -X POST "$BASE/api/v1/items/1/qty" -H "X-INVC-Token: $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"delta":-2}'
+```
+
+### Layout, bins, counts
+
+| method | path | body / query |
+| --- | --- | --- |
+| GET | `/api/v1/depts` | departments with live item/piece counts |
+| PUT | `/api/v1/depts/{n}` | `{label}` for n 0–9 |
+| GET | `/api/v1/sections?dept=1` | shelves (omit dept for all) |
+| PUT | `/api/v1/sections/{code}` | `{label}`; empty clears only when empty |
+| GET | `/api/v1/bins/next?dept=1&sec=1` | next free bin (`1101` upward) |
+| GET | `/api/v1/countlog?limit=100` | recent counts with expected/actual |
+
+### Projects / BOM
+
+| method | path | body |
+| --- | --- | --- |
+| GET | `/api/v1/projects` | list with part counts/status/active |
+| POST | `/api/v1/projects` | `{name}` → 201 |
+| GET | `/api/v1/projects/{pid}` | project |
+| PATCH | `/api/v1/projects/{pid}` | `{name?, notes?, status?}` (status planning/building/done) |
+| DELETE | `/api/v1/projects/{pid}` | 204; undo restores project+BOM |
+| POST | `/api/v1/projects/{pid}/active` | mark active (pid 0 clears) |
+| GET | `/api/v1/projects/{pid}/bom` | lines `{pid,cid,name,bin,need,have,min}` |
+| PUT | `/api/v1/projects/{pid}/bom/{cid}` | `{need}` (≥1) |
+| DELETE | `/api/v1/projects/{pid}/bom/{cid}` | 204 |
+| POST | `/api/v1/projects/{pid}/build` | `{partial:false}`; shortage → 409 `{error, short:[...]}` and writes nothing; success `{taken, short}` |
+| GET | `/api/v1/shared-parts` | parts used by >1 project |
+
+### Log, undo, meta
+
+| method | path | body / query |
+| --- | --- | --- |
+| GET | `/api/v1/log?limit=20&offset=0&by=dave&cid=1` | `{rows,total}` newest first |
+| POST | `/api/v1/undo` | reverses newest reversible log entry → `{undone:true, entry}` or `{undone:false, reason}` |
+| GET | `/api/v1/meta/{key}` | `{key, value}` |
+| PUT | `/api/v1/meta/{key}` | `{value}` |
+
+### Updates
+
+| method | path | notes |
+| --- | --- | --- |
+| GET | `/api/v1/update/status` | `{version, pending, pendingVersion?, pendingSHA256?, pendingSource?, pendingStagedAt?}` |
+| POST | `/api/v1/update` | raw binary body (≤128 MiB) with headers `X-Invc-Version`, `X-Invc-Sha256`; token mandatory even from loopback; server verifies hash + candidate `invc <version>` first line, stages, wakes activation |
+
+```bash
+curl -s -X POST "$BASE/api/v1/update" \
+  -H "X-INVC-Token: $TOKEN" -H 'Content-Type: application/octet-stream' \
+  -H "X-Invc-Version: v0.1.3" -H "X-Invc-Sha256: $(sha256sum invc-new | cut -d' ' -f1)" \
+  --data-binary @invc-new
+# 201 {"status":"staged","version":"v0.1.3","sha256":"...","stagedAt":...}
+```
+
+Or use the CLI helper: `invc push-update <file> --to <base> --version <v> --token ...`.
+
+## Local scan-page API usage
+
+The `/scan` page computes its API base relative to its own path, stores the token in
+localStorage (`invc.token`) on that browser only, and calls:
+
+- `GET api/v1/scan?code=...`
+- `POST api/v1/items/{cid}/qty` `{delta}`
+- `POST api/v1/items/{cid}/count` `{actual, scope:"scan"}`
+
+It never loads external scripts/styles/fonts; CSP allows only inline style/script
+and `connect-src 'self'`.
