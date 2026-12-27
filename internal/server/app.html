@@ -4,25 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#002b36">
+<meta name="theme-color" content="#000000">
 <meta name="format-detection" content="telephone=no, date=no, address=no">
 <link rel="icon" href="data:,">
 <title>INVC</title>
 <style>
   :root{
-    /* Minimal foot-terminal feel: flat solarized-dark defaults, no glow/gradient/shadow. */
-    --bg:#002b36; --fg:#839496; --dim:#586e75; --bright:#fdf6e3; --white:#eee8d5;
-    --cyan:#2aa198; --green:#859900; --yellow:#b58900; --red:#dc322f; --blue:#268bd2;
-    --panel:#073642; --line:#0d3a4a;
-    --sel-bg:#93a1a1; --sel-fg:#002b36;
-    --mono:"Fira Code","JetBrains Mono","DejaVu Sans Mono","Liberation Mono",Consolas,ui-monospace,monospace;
+    /* Classic cmd terminal: pure black, neutral/grey text, no blue, no glow/gradient/
+       shadow/rounded corners. Flat, sharp monospace only. */
+    --bg:#000000; --fg:#cccccc; --dim:#808080; --bright:#ffffff; --white:#f2f2f2;
+    --accent:#f2f2f2; --green:#9ccc65; --yellow:#f9f1a5; --red:#f14c4c;
+    --panel:#0a0a0a; --line:#333333;
+    --sel-bg:#d0d0d0; --sel-fg:#000000;
+    --mono:"Cascadia Mono",Consolas,"Lucida Console","DejaVu Sans Mono",monospace;
   }
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%}
   body{
-    background:var(--bg); color:var(--fg); font:14px/1.45 var(--mono);
+    background:var(--bg); color:var(--fg); font:14px/1.4 var(--mono);
     overflow:hidden; display:flex; flex-direction:column;
-    -webkit-font-smoothing:antialiased;
+    font-variant-ligatures:none; font-synthesis:none;
+    -webkit-font-smoothing:none; text-rendering:optimizeSpeed;
   }
   @media (prefers-reduced-motion:reduce){ .blink{animation:none !important; opacity:1 !important} }
 
@@ -41,25 +43,25 @@
   #stats .low{color:var(--yellow)}
   .barbtn{
     background:transparent; border:1px solid var(--line); color:var(--dim);
-    font:inherit; font-size:11px; padding:1px 7px; border-radius:2px; cursor:pointer;
+    font:inherit; font-size:11px; padding:1px 7px; border-radius:0; cursor:pointer;
   }
   .barbtn:hover,.barbtn:focus-visible{color:var(--bright); border-color:var(--dim); outline:none}
 
   /* the terminal itself: scrollback + live results + prompt as the last line in flow */
   #term{
     flex:1 1 auto; min-height:0; min-width:0; overflow-y:auto; overflow-x:auto;
-    padding:12px 16px 10px; scrollbar-width:thin;
-    scrollbar-color:var(--dim) var(--bg);
+    padding:10px 14px 10px; scrollbar-width:thin;
+    scrollbar-color:#555 var(--bg);
     display:flex; flex-direction:column;
   }
   #term::-webkit-scrollbar{width:6px;height:6px}
-  #term::-webkit-scrollbar-thumb{background:var(--dim)}
+  #term::-webkit-scrollbar-thumb{background:#555}
   #out{flex:0 0 auto}
-  .line{white-space:pre; padding:0 2px; border-radius:2px; min-height:1.45em}
+  .line{white-space:pre; padding:0; min-height:1.4em}
   .line.idx{cursor:pointer}
   .line.idx:hover{background:rgba(131,148,150,.08)}
   .g{color:var(--fg)} .d{color:var(--dim)} .a{color:var(--yellow)} .w{color:var(--bright)}
-  .c{color:var(--cyan)} .r{color:var(--red)} .gr{color:var(--green)}
+  .c{color:var(--accent)} .r{color:var(--red)} .gr{color:var(--green)}
   .sel{background:var(--sel-bg) !important; color:var(--sel-fg) !important}
   .sel span,.sel .c,.sel .d,.sel .a,.sel .w{color:var(--sel-fg) !important}
 
@@ -72,13 +74,13 @@
     display:flex; align-items:baseline; white-space:pre; margin-top:auto;
     padding-top:6px; cursor:text; flex:0 0 auto;
   }
-  #ps1{color:var(--cyan); flex-shrink:0; font-weight:600}
-  #inwrap{position:relative; flex:1; display:flex; min-height:1.45em; min-width:0}
+  #ps1{color:var(--accent); flex-shrink:0; font-weight:600}
+  #inwrap{position:relative; flex:1; display:flex; min-height:1.4em; min-width:0}
   #idle{
-    position:absolute; left:0; top:0; pointer-events:none;
-    color:var(--fg); background:transparent;
+    position:absolute; left:0; top:0; pointer-events:none; visibility:hidden;
+    color:var(--bg); background:var(--fg);
   }
-  #idle.on{background:var(--fg); color:var(--bg)}
+  #idle.on{visibility:visible; background:var(--fg); color:var(--bg)}
   .blink{animation:blink 1.05s steps(1) infinite}
   @keyframes blink{50%{opacity:0}}
   #ghost{
@@ -97,9 +99,9 @@
   #tokenbar.open{display:flex}
   #tokenbar input{
     flex:1; min-width:120px; max-width:380px; background:var(--bg); color:var(--bright);
-    border:1px solid var(--line); border-radius:2px; padding:3px 6px; font:inherit;
+    border:1px solid var(--line); border-radius:0; padding:3px 6px; font:inherit;
   }
-  #tokenbar input:focus{outline:1px solid var(--cyan); outline-offset:-1px}
+  #tokenbar input:focus{outline:1px solid var(--accent); outline-offset:-1px}
 
   @media (max-width:760px){
     .line{white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word}
