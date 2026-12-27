@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.1.7 — 2026-12-26
+
+Streamlined window chrome on the black cmd UI.
+
+### Changed
+
+- Removed the title-bar stats banner (`N items · N pcs · N low · N projects ·
+  N bins`); title bar now shows only `INVC`, version and the `key` button.
+- Removed home intro lines (`type to search …` and `phone scanner: /invc/scan`) and
+  the duplicate title line; home starts directly with `DEPARTMENTS` then
+  `COMMANDS`.
+- Removed all middle-dot (`·`) separators from visible UI text/hints; menu/live
+  hints and command descriptions use plain spacing or words instead.
+- Kept the pure-black cmd palette, sharp corners, crisp monospace and all original
+  terminal-shell interactions; refreshed `docs/assets/app-window.png`; ADR 0010 +
+  review.
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all pass; cross-build
+  v0.1.7 produced 6 targets + SHA256SUMS.
+- Playwright UI test: no `#stats`, no stats words in bar, no `·` in HTML, home
+  starts with `DEPARTMENTS`, removed intro strings absent, all interactions pass;
+  dev.db restored.
+
 ## v0.1.6 — 2026-12-26
 
 Black cmd look (no blue) + sharp command-line feel; Windows background service

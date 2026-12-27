@@ -1,15 +1,15 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-26 · v0.1.6):**
+> **WHERE WE ARE (updated 2026-12-26 · v0.1.7):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
-> v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI
-> refresh + build helpers, **v0.1.6 pure-black cmd palette (no blue, square
-> corners, crisp monospace) + Windows Task Scheduler background wrapper.**
-> **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval needed).
-> **Next up:** Phase 4 remaining (native Windows service executable optional,
-> signed builds blocked on owner certificate, GitHub release publish).
-> Detailed ordered phases, acceptance gates and non-goals:
-> [`BUILDPLAN.md`](BUILDPLAN.md).
+> v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
+> v0.1.6 pure-black cmd palette + Windows Task Scheduler wrapper, **v0.1.7
+> streamlined chrome (no top stats banner, no home intro/scan lines, no
+> middle-dot separators; home starts at DEPARTMENTS).** **Gated:** Phase 3 ML
+> Scan Identifier (plan only; owner approval needed). **Next up:** Phase 4
+> remaining (native Windows service executable optional, signed builds blocked on
+> owner certificate, GitHub release publish). Detailed ordered phases, acceptance
+> gates and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
@@ -120,6 +120,11 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
   - refreshed screenshot `docs/assets/app-window.png`, ADR 0009 + review
   - `scripts/install-windows-service.ps1`: Task Scheduler at-logon hidden restart
     loop around `serve --exit-on-update` (`-Start`, `-Uninstall`)
+
+- [x] **M14 — Streamlined window chrome (v0.1.7)**
+  - removed title-bar stats banner and home intro/scan lines; home starts at
+    DEPARTMENTS; removed middle-dot separators from visible text/hints
+  - ADR 0010 + review; refreshed screenshot; Playwright full UI test pass
 
 ## Deferred / proposed next (owner decides)
 

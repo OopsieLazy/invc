@@ -51,9 +51,8 @@ store and the embedded HTTP server in-process, then opens the embedded command U
 dedicated-window model as original INV.OS, with the original terminal shell
 interactions in a pure-black cmd-style terminal look (no blue, square corners,
 crisp monospace with ligatures disabled, restrained grey text with yellow warnings
-and red errors). The window has a compact titlebar (version, live
-item/piece/low counts, key button), a department-index home screen with a COMMANDS
-row, scrolling output with colored line classes and clickable C-ID rows, live item
+and red errors). The window has a compact titlebar (version and key button), then
+the department index
 search as you type (↓ select, Enter opens info), `/` command palette (filter, fill
 or run), ghost example text and a block cursor on the empty prompt, and the prompt
 as the last line of output (not a pinned bar). Type `help` for all commands; `clear`

@@ -259,6 +259,23 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - ADR 0009 + review `docs/reviews/2026-12-26-black-cmd-palette-review.md`;
   annotated tag `v0.1.6`.
 
+## v0.1.7 verification — streamlined chrome (2026-12-26)
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all pass; cross-build
+  `scripts/build.ps1 -Version v0.1.7` 6 targets + SHA256SUMS.
+- **Live station app** PID **16176**, Edge window title `INVC` (PID **32716**),
+  health v0.1.7; UI `/invc/app`, scan `/invc/scan`; dev.db C-001 qty 50, C-002 qty 2.
+- Playwright v0.1.7 UI test all PASS: no `#stats`; bar has no items/pcs/low/
+  projects/bins words; HTML contains no `·`; home starts with `DEPARTMENTS`;
+  removed intro/scan strings absent; black background `rgb(0,0,0)`; dept click,
+  clear, live search/select/info, ghost, `/` palette, add/take/two undo, red error,
+  clickable row, key bar, history, Ctrl+L, 1280/390 overflow 0, no external
+  requests, no console/page errors; screenshots refreshed
+  (`%TEMP%\invc-app-black.png`, `docs/assets/app-window.png`).
+- ADR 0010 + review
+  `docs/reviews/2026-12-26-streamlined-window-chrome-review.md`; annotated tag
+  `v0.1.7`.
+
 ## Next step
 
 Owner review of v0.1 INVC, then decide whether to:

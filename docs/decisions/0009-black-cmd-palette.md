@@ -1,6 +1,7 @@
 # ADR 0009 — Pure black cmd palette, sharp corners (no blue)
 
-- **Status:** Accepted / Implemented (2026-12-26, v0.1.6); refines ADR 0008
+- **Status:** Accepted / Implemented (2026-12-26, v0.1.6); chrome streamlined in
+  ADR 0010 (v0.1.7: stats banner and home intro removed, no middle-dot separators)
 - **Deciders:** Owner ("no blue, black like cmd. sharp script, and commandline
   feel"), Agent
 - **Related:** `internal/server/app.html`, ADR 0008, `docs/assets/app-window.png`
