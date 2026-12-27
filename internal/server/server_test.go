@@ -72,7 +72,17 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 	if resp.StatusCode != 404 {
 		t.Fatalf("unrelated path status = %d, want 404", resp.StatusCode)
 	}
-	resp, body = get("/invc/")
+	for _, appPath := range []string{"/invc/", "/invc/app"} {
+		resp, body = get(appPath)
+		if resp.StatusCode != 200 || !strings.Contains(body, "<title>INVC</title>") ||
+			!strings.Contains(body, `id="inp"`) || !strings.Contains(body, "invc&gt;") {
+			t.Fatalf("app page %s status=%d", appPath, resp.StatusCode)
+		}
+		if strings.Contains(body, "http://") || strings.Contains(body, "https://") {
+			t.Fatalf("app page %s must not reference external resources", appPath)
+		}
+	}
+	resp, body = get("/invc/info")
 	if resp.StatusCode != 200 || !strings.Contains(body, "inventory command server") {
 		t.Fatalf("info page %d %s", resp.StatusCode, body)
 	}

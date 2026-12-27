@@ -35,6 +35,7 @@ type Server struct {
 	Version        string
 	UpdateMgr      *update.Manager
 	OnUpdateReady  chan struct{} // wakes the updater loop when a push is staged
+	Commander      CommandExecutor
 }
 
 // New builds a Server with the given store.

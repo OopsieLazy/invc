@@ -50,11 +50,14 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/meta/{key}", s.putMeta)
 
 	mux.HandleFunc("GET /api/v1/scan", s.scanLookup)
+	mux.HandleFunc("POST /api/v1/command", s.runCommand)
 	mux.HandleFunc("GET /api/v1/update/status", s.updateStatus)
 	mux.HandleFunc("POST /api/v1/update", s.pushUpdate)
 
 	mux.HandleFunc("GET /scan", s.scanPage)
-	mux.HandleFunc("GET /{$}", s.infoPage)
+	mux.HandleFunc("GET /app", s.appPage)
+	mux.HandleFunc("GET /info", s.infoPage)
+	mux.HandleFunc("GET /{$}", s.appPage)
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
