@@ -132,6 +132,11 @@ invc station --no-window                       # headless serve mode
 - While station runs, the same DB/API is reachable from phones/laptops:
   `<base>/scan`, `<base>/app`, and `<base>/api/v1/...` (see `docs/api.md`).
 
+- **Scheduled backups (v0.1.8):** pass `--backup-dir /srv/invc/backups` to
+  `serve`/`station` (optional `--backup-interval`, default `24h`, min `1s`;
+  `--backup-keep`, default 7) for startup + interval verified backups named
+  `invc-backup-YYYYMMDD-HHMMSS.db` (pruning touches only those files). Keep the
+  directory private; copies are unencrypted SQLite.
 - **Install helpers:** `scripts/install-linux.sh` installs the binary, launcher
   and desktop entry under `~/.local` (optional `--service` installs/enables the
   systemd user unit and creates `~/.config/invc/invc.env` for the token);

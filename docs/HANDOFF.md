@@ -276,6 +276,25 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   `docs/reviews/2026-12-26-streamlined-window-chrome-review.md`; annotated tag
   `v0.1.7`.
 
+## v0.1.8 verification — keyboard list navigation + scheduled backups (2026-12-26)
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all pass (new
+  `backup_test.go` loop/verified backup/manual-file survival/prune/collision and
+  serve backup flag parsing tests).
+- `scripts/build.ps1 -Version v0.1.8` 6 targets + SHA256SUMS.
+- **Live station app** PID **31876**, Edge window title `INVC` (PID **13464**),
+  health v0.1.8; UI `/invc/app`, scan `/invc/scan`; dev.db restored
+  to C-001 qty 50, C-002 qty 2.
+- Playwright keyboard test all PASS: home ArrowDown selects dept 0 then
+  ELECTRICAL, Space runs list 1; list ArrowUp/Down selects C-001/C-002, Enter
+  opens info; live ArrowDown + Space opens info; Space types normally when nothing
+  selected; Space picks `/add` palette fill; PageUp/PageDown scrolls terminal
+  (419→75→419); selected row scrolls into view; no console/page errors.
+- Scheduled backup flags live in `serve`/`station` and shared `localServer` loop;
+  docs/manual/hosting updated. ADR 0011/0012 + review
+  `docs/reviews/2026-12-26-keyboard-nav-scheduled-backups-review.md`; annotated
+  tag `v0.1.8`.
+
 ## Next step
 
 Owner review of v0.1 INVC, then decide whether to:

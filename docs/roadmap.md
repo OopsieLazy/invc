@@ -1,15 +1,15 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-26 · v0.1.7):**
+> **WHERE WE ARE (updated 2026-12-26 · v0.1.8):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
-> v0.1.6 pure-black cmd palette + Windows Task Scheduler wrapper, **v0.1.7
-> streamlined chrome (no top stats banner, no home intro/scan lines, no
-> middle-dot separators; home starts at DEPARTMENTS).** **Gated:** Phase 3 ML
-> Scan Identifier (plan only; owner approval needed). **Next up:** Phase 4
-> remaining (native Windows service executable optional, signed builds blocked on
-> owner certificate, GitHub release publish). Detailed ordered phases, acceptance
-> gates and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
+> v0.1.6 pure-black cmd palette + Windows Task Scheduler wrapper, v0.1.7
+> streamlined chrome, **v0.1.8 keyboard list navigation (arrows + Enter/Space +
+> PageUp/PageDown) and scheduled verified backups (`--backup-dir/--interval/--keep`).**
+> **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval needed).
+> **Next up:** Phase 4 remaining (native Windows service executable optional,
+> signed builds blocked on owner certificate, GitHub release publish). Detailed
+> ordered phases, acceptance gates and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
@@ -126,6 +126,13 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
     DEPARTMENTS; removed middle-dot separators from visible text/hints
   - ADR 0010 + review; refreshed screenshot; Playwright full UI test pass
 
+- [x] **M15 — Keyboard list navigation + scheduled backups (v0.1.8)**
+  - arrows select/scroll department/list/live/menu rows, Enter/Space activates,
+    PageUp/PageDown scrolls, selection batch-scoped, Space types when unselected
+  - `serve`/`station` `--backup-dir`, `--backup-interval`, `--backup-keep` verified
+    scheduled backups with scoped pruning
+  - ADR 0011/0012 + review; unit tests + Playwright keyboard test pass
+
 ## Deferred / proposed next (owner decides)
 
 - [ ] **ML Scan Identifier** — phased plan in `docs/scanning.md`; needs owner
@@ -140,8 +147,9 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
   would add a blob table and CLI commands).
 - [ ] **Per-device keys / read-only keys** — the current single token is a door
   lock, not an account system.
-- [ ] **Scheduled backups** — user currently runs `backup` (could wrap OS cron /
-  systemd timer externally).
+- [x] **Scheduled backups (done v0.1.8):** `serve`/`station --backup-dir`
+  startup + interval verified backups with `--backup-interval`/`--backup-keep`,
+  scoped pruning, tests/docs.
 - [ ] **Packaged releases/signing** — `scripts/build.sh` produces checksummed
   cross-builds; Windows code signing remains owner ops.
 - [ ] **Native/offline remote mode** — remote CLI requires connectivity by design;

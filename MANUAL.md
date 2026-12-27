@@ -1,4 +1,4 @@
-# INVC — the manual
+﻿# INVC â€” the manual
 
 One Go binary, one SQLite file, typed commands. INVC is the command-first branch of
 INV.OS: it keeps the Dewey bins, permanent C-IDs, transactional undo, search,
@@ -39,7 +39,7 @@ applying a staged update at startup.
 
 Where things live: `invc config` prints the paths. Default data directory is the
 OS user config directory plus `/invc` (Windows `%AppData%\invc`, Linux
-`~/.config/invc`). The database is an ordinary SQLite file — copy it, back it up, put
+`~/.config/invc`). The database is an ordinary SQLite file â€” copy it, back it up, put
 it on a USB stick. In remote mode `invc db` prints the server URL instead.
 
 Interactive mode reads one command per line with the same parser and quotes as
@@ -47,19 +47,23 @@ one-shot mode. `exit`/`quit` leaves; Ctrl+C stops `serve`.
 
 **Station application:** `invc station [serve options]` starts the local SQLite
 store and the embedded HTTP server in-process, then opens the embedded command UI
-(`<base>/app`) in its own Chromium/Edge app window titled `INVC` — the same
+(`<base>/app`) in its own Chromium/Edge app window titled `INVC` â€” the same
 dedicated-window model as original INV.OS, with the original terminal shell
 interactions in a pure-black cmd-style terminal look (no blue, square corners,
 crisp monospace with ligatures disabled, restrained grey text with yellow warnings
-and red errors). The window has a compact titlebar (version and key button), then
-the department index
-search as you type (↓ select, Enter opens info), `/` command palette (filter, fill
-or run), ghost example text and a block cursor on the empty prompt, and the prompt
-as the last line of output (not a pinned bar). Type `help` for all commands; `clear`
-clears output; ↑/↓ history; Tab completes commands; Ctrl+L/U/W/A/E line keys; Esc
-closes palette/live results or clears the line. Every command goes to
-`POST <base>/api/v1/command` and runs through the same Go CLI dispatcher. An access
-token can be set with the `key` button (stored only in that window profile).
+and red errors). The window has a compact titlebar (version and key button), a
+department-index home screen with a COMMANDS row, scrolling output with colored line
+classes and clickable C-ID rows, live item search as you type, a `/` command
+palette (filter, fill or run), ghost example text and a block cursor on the empty
+prompt, and the prompt as the last line of output (not a pinned bar). Keyboard
+list navigation: Up/Down select department, list, live and menu rows (selected row
+scrolls into view), Enter or Space activates the selected row, PageUp/PageDown
+scroll the terminal, Esc clears selection first, and Space types normally when
+nothing is selected. Type `help` for all commands; `clear` clears output; Up/Down
+history; Tab completes commands; Ctrl+L/U/W/A/E line keys; Esc closes palette/live
+results or clears the line. Every command goes to `POST <base>/api/v1/command` and
+runs through the same Go CLI dispatcher. An access token can be set with the `key`
+button (stored only in that window profile).
 
 Station flags (in addition to the `serve` options below): `--fullscreen` (alias
 `kiosk`/`fullscreen` command) starts the app window fullscreen; `--tui` (alias
@@ -76,14 +80,14 @@ without ANSI redraws (scripts/tests).
 
 ## 2. The idea in one minute
 
-- **Just type to search** — any fragment matches name, value, package, part number,
+- **Just type to search** â€” any fragment matches name, value, package, part number,
   notes, bin, department/section labels, and C-ID. `find <text>` is the explicit form.
-- **Typing is never punished** — an unknown first word is treated as a search.
-- **Bins are self-describing** — `1403` is department 1, section 4, drawer 03.
+- **Typing is never punished** â€” an unknown first word is treated as a search.
+- **Bins are self-describing** â€” `1403` is department 1, section 4, drawer 03.
   Category is derived from the number, never stored separately.
-- **C-IDs are permanent** — `C-001`, `C-002`, ... auto-increment and are never
+- **C-IDs are permanent** â€” `C-001`, `C-002`, ... auto-increment and are never
   reused, even after delete and undo. Printed labels stay true forever.
-- **Every mutation is undoable** — one transaction and one log entry. Import, build,
+- **Every mutation is undoable** â€” one transaction and one log entry. Import, build,
   merge, bulk maintenance and undo back out as one step.
 
 ### Command grammar
@@ -105,18 +109,18 @@ one item; otherwise INVC asks you to name the C-ID. A 1-digit scope is a departm
 
 | command | result |
 | --- | --- |
-| *(any unknown word)* · `find <text>` · `search <text>` | fragment search, sorted by bin |
-| `list` · `ls` · `l` `[scope]` | items sorted by bin (200 default; `--all` for the full result) |
+| *(any unknown word)* Â· `find <text>` Â· `search <text>` | fragment search, sorted by bin |
+| `list` Â· `ls` Â· `l` `[scope]` | items sorted by bin (200 default; `--all` for the full result) |
 | `list <dept>` / `list <section>` / `list <bin>` | focused shelf/bin listing |
 | `low [scope]` | items with `qty <= min` |
 | `bins` | distinct bins with item and piece counts |
-| `map` · `sections` · `shelves` | department/section tree with live counts |
+| `map` Â· `sections` Â· `shelves` | department/section tree with live counts |
 | `info <C-ID\|bin>` | full detail card plus last five log entries; bin shows contents |
 | `stats` | items, pieces, bins, low, projects, log size, database bytes |
 | `health` | store check and path |
 
-Search normalization folds typing shortcuts: `µ` → `u`, `Ω`/`ω` → `ohm` (so
-`100uf` finds `100µF` and `10kohm` finds `10kΩ`). 3+ character fragments use the
+Search normalization folds typing shortcuts: `Âµ` â†’ `u`, `Î©`/`Ï‰` â†’ `ohm` (so
+`100uf` finds `100ÂµF` and `10kohm` finds `10kÎ©`). 3+ character fragments use the
 SQLite FTS5 trigram index; shorter fragments use LIKE, so one- and two-character
 searches still work.
 
@@ -126,34 +130,34 @@ searches still work.
 | --- | --- |
 | `add <name> [xN] [@BIN] [--qty N] [--min N] [--value V] [--pkg P] [--part P] [--supplier S] [--source S] [--link L] [--notes T]` | add an item; without `@BIN`, keyword-classifies into a Dewey department/section and takes the next free drawer (`xx01` upward) |
 | `take <C-ID\|bin> <n>` | subtract stock (clamped at 0) |
-| `stock <C-ID\|bin> <n>` · `add-stock` | add stock |
+| `stock <C-ID\|bin> <n>` Â· `add-stock` | add stock |
 | `move <C-ID> <bin>` | re-bin an item |
 | `edit <C-ID> field=value ...` | edit `name, bin, qty, min, value, pkg, part, supplier, source, link, notes` (`field value` pairs also accepted) |
-| `del <C-ID>` · `rm` · `delete` | delete; `undo` restores the same C-ID and fields |
-| `undo` · `u` | reverse the most recent reversible mutation |
-| `who [name]` · `who -` | show/set/clear the attribution name (saved in client config, not a password) |
-| `recent [n]` · `recent by <name>` · `recent <C-ID>` | activity log, newest first (max 1000 per call) |
-| `set dept <0-9> <label>` · `set section <code> <label\|->` | rename departments/sections; clearing a non-empty section is refused |
+| `del <C-ID>` Â· `rm` Â· `delete` | delete; `undo` restores the same C-ID and fields |
+| `undo` Â· `u` | reverse the most recent reversible mutation |
+| `who [name]` Â· `who -` | show/set/clear the attribution name (saved in client config, not a password) |
+| `recent [n]` Â· `recent by <name>` Â· `recent <C-ID>` | activity log, newest first (max 1000 per call) |
+| `set dept <0-9> <label>` Â· `set section <code> <label\|->` | rename departments/sections; clearing a non-empty section is refused |
 | `count <C-ID\|bin> <actual>` | record a cycle count; logs discrepancy and can be undone |
 | `countlog [n]` | recent count discrepancies |
 
 `add` quoting: quote names with spaces (`add "10k resistor" x50`). Qty can be
 `x50`, `x 50`, or `--qty 50`. `--bin` is not a flag; use `@1101`.
-Departments are 0–9 and sections are the tens digit inside a department (the section
+Departments are 0â€“9 and sections are the tens digit inside a department (the section
 code is two digits like `15`).
 
 ### Projects / bills of materials
 
 | command | result |
 | --- | --- |
-| `project new <name>` · `create` · `start` | create and make active |
+| `project new <name>` Â· `create` Â· `start` | create and make active |
 | `project list` | all projects with status, part count, active marker |
 | `project <name>` | readiness report (`need`, `have`, `SHORT`, bin, C-ID) and ready % |
 | `project add "<name>" <C-ID\|bin> [need]` | add/update a BOM line; `need` can be `2`, `x2`, or `2x` |
 | `project rm "<name>" <C-ID\|bin>` | remove a BOM line |
-| `project use <name>` · `active` | mark/show active project (`build` with no name uses it) |
+| `project use <name>` Â· `active` | mark/show active project (`build` with no name uses it) |
 | `project done <name>` | set status `done` |
-| `project rename "<old>" "<new>"` · `project note "<name>" <text>` | metadata |
+| `project rename "<old>" "<new>"` Â· `project note "<name>" <text>` | metadata |
 | `project del <name>` | delete project and BOM; undo restores both |
 | `build [<name>] [--partial]` | consume the whole BOM in one transaction. Non-partial refuses on shortage and leaves stock untouched. `--partial` takes what exists. One `undo` restores every piece and the project status. |
 
@@ -166,7 +170,7 @@ Quote multi-word project names as a single argument to `project add/rm/rename/no
 | --- | --- |
 | `template` | print the canonical CSV header and an example row |
 | `import <file.csv\|.tsv>` | read a spreadsheet export; header names are matched against common synonyms (`name/item/description`, `bin/location`, `qty/quantity/count`, etc.). Rows without a bin are auto-filed; import is one transaction and one undo step. |
-| `export [file]` · `export -` | write CSV (`cid,name,bin,qty,min,value,pkg,part,supplier,source,link,notes`) to a file or stdout. Text cells starting `= + - @` (or tab/CR) are prefixed with `'` to prevent spreadsheet formula injection; a literal leading apostrophe is doubled; `import` reverses this losslessly. |
+| `export [file]` Â· `export -` | write CSV (`cid,name,bin,qty,min,value,pkg,part,supplier,source,link,notes`) to a file or stdout. Text cells starting `= + - @` (or tab/CR) are prefixed with `'` to prevent spreadsheet formula injection; a literal leading apostrophe is doubled; `import` reverses this losslessly. |
 | `backup [file.db]` | consistent SQLite `VACUUM INTO` copy; safe while in use. With no path, writes `<db>-backup-YYYYMMDD-HHMMSS.db` beside the database and verifies it with `PRAGMA integrity_check` (removes the copy if verification fails). Local station only. |
 | `db` | print the database path (or server URL in remote mode) |
 | `doctor` | report duplicate normalized names and messy names/bins, with a ready-made `merge` line |
@@ -176,15 +180,15 @@ Quote multi-word project names as a single argument to `project add/rm/rename/no
 
 | command | result |
 | --- | --- |
-| `labels [scope] [-o out.html]` | printable 62×29 mm label sheet with inline SVG QR (payload `INV:<bin>`), bin, section, contents; `-o` writes HTML |
+| `labels [scope] [-o out.html]` | printable 62Ã—29 mm label sheet with inline SVG QR (payload `INV:<bin>`), bin, section, contents; `-o` writes HTML |
 | `labels --items [scope] [-o out.html]` | one label per item with QR payload `C-###` (C-ID), bin/qty/name; scan resolves C-IDs with action flags |
 | `scan <code>` | resolve a code and print the matching item/bin |
 | `scan --action take\|stock --qty N <code>` | apply stock change to a single-item bin or C-ID |
 | `scan --action count --actual N <code>` | record a cycle count |
-| `invc scan` (no args, non-TTY) | read codes line by line from stdin — USB keyboard-wedge friendly; errors print and scanning continues |
+| `invc scan` (no args, non-TTY) | read codes line by line from stdin â€” USB keyboard-wedge friendly; errors print and scanning continues |
 
 Accepted codes: `INV:1101`, plain 4-digit bin `1101`, and C-IDs `C-001`/`C-001`-style.
-The QR encoder is a minimal Version 1-M payload ≤14 bytes implementation, enough for
+The QR encoder is a minimal Version 1-M payload â‰¤14 bytes implementation, enough for
 `INV:1101`.
 
 The hosted `/scan` page is a deliberately plain HTML page served at
@@ -236,7 +240,7 @@ invc -db /srv/invc/invc.db serve \
 | `--lan` | bind `0.0.0.0:<port>`; refuses without a token |
 | `--base-path /invc` | mount routes under this prefix; unrelated paths return 404 |
 | `--token <secret>` | required on API calls from non-loopback clients (and all update pushes) |
-| `--require-key` | require the token even from loopback — use behind a reverse proxy/tunnel |
+| `--require-key` | require the token even from loopback â€” use behind a reverse proxy/tunnel |
 | `--open-to-internet` | allow non-private client addresses (off by default; avoid) |
 | `--cert <file>` / `--key <file>` | serve HTTPS (e.g. `tailscale cert` output) |
 | `--git-dir <dir>` `--git-remote <r>` `--git-branch <b>` | auto-update from a git checkout |
@@ -244,11 +248,19 @@ invc -db /srv/invc/invc.db serve \
 | `--update-interval <duration>` | poll interval (default `5m`, min `100ms`) |
 | `--no-update` | disable the updater and update-push endpoint |
 | `--exit-on-update` | after activation, exit 0 instead of spawning a replacement; use with a service manager `Restart=always` (also honored by `station`) |
+| `--backup-dir <dir>` | schedule verified backups in this folder (off when unset; also honored by `station`) |
+| `--backup-interval <duration>` | time between scheduled backups (default `24h`, minimum `1s`) |
+| `--backup-keep <n>` | number of newest `invc-backup-*.db` files to keep (default `7`, 1â€“365) |
 
 `invc station` accepts the same table (without needing a separate `serve`
 process); it is the station application and also exposes the HTTP API, command
 endpoint for the app window, and `/scan` page while running. The embedded app
 window is served at `/` and `/app`; plain server info remains at `/info`.
+
+Scheduled backups: `invc serve --backup-dir /srv/invc/backups` (and `station`)
+writes a verified `invc-backup-YYYYMMDD-HHMMSS.db` at startup and every interval,
+keeping the newest `--backup-keep` (default 7) and never touching other files in
+that folder.
 
 The server exposes JSON CRUD for every Store operation under
 `/api/v1/...`, health at `/api/v1/health`, scan resolution at
@@ -266,7 +278,7 @@ only for the scan page, `connect-src 'self'`), nosniff, no-referrer, frame-deny,
 Co-hosting details, Caddy/nginx samples, systemd unit, and Tailscale HTTPS notes are
 in [`hosting.md`](hosting.md). Service templates are in `deploy/`.
 
-### Security limits — be honest
+### Security limits â€” be honest
 
 - **`who`/operator is attribution, not authentication.** Anyone can claim any name.
 - **One shared token** gates the network; it is not a user system. Everyone who can
@@ -307,13 +319,13 @@ and stage directory.
 
 - `items`: `cid` permanent integer primary key; `name, norm, bin, qty, min, value,
   pkg, part, supplier, source, link, notes, created_at, updated_at, counted_at`.
-- `depts(n 0-9, label)` · `sections(code "11", dept, digit, label)`.
-- `projects(pid, name, notes, status, created_at, active)` · `bom(pid, cid, qty)`.
-- `log(id, ts, op, text, cid, operator, undo JSON, undone)` — the activity trail and
+- `depts(n 0-9, label)` Â· `sections(code "11", dept, digit, label)`.
+- `projects(pid, name, notes, status, created_at, active)` Â· `bom(pid, cid, qty)`.
+- `log(id, ts, op, text, cid, operator, undo JSON, undone)` â€” the activity trail and
   undo stack.
 - `countlog(id, ts, cid, expected, actual, scope)`.
 - Derived: `items_fts` trigram index, `shelf_counts` trigger counters.
-- `meta(key, value)` — schema version, shop name, optional update source keys.
+- `meta(key, value)` â€” schema version, shop name, optional update source keys.
 
 All writes go through `store.Store`; `internal/store` is the only package that touches
 SQL.

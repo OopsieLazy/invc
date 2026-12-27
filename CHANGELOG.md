@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.1.8 — 2026-12-26
+
+Keyboard navigation for lists/departments and built-in scheduled verified backups.
+
+### Added / changed
+
+- **Keyboard list navigation** in the station window:
+  - home department rows, COMMANDS row and command output list rows are selected
+    with ArrowUp/ArrowDown, highlighted inverse, and scrolled into view
+  - Enter or Space activates the selected row (Space still types normally when
+    nothing is selected)
+  - live search rows and `/` palette rows also accept Space as select; selected
+    rows scroll into view
+  - PageUp/PageDown scroll the terminal scrollback; Escape clears selection first;
+    typing clears selection; selection is scoped to the latest command's rows
+- **Scheduled verified backups** for `serve` and `station`:
+  - `--backup-dir <dir>` enables startup + interval backups using `Store.Backup`
+    (`VACUUM INTO` + `PRAGMA integrity_check`; failed copy removed)
+  - `--backup-interval` default `24h` (min `1s`), `--backup-keep` default `7`
+    (1–365); files named `invc-backup-YYYYMMDD-HHMMSS.db` (UTC, collision suffix)
+  - pruning only touches `invc-backup-*.db`, oldest-first by modtime/name; manual
+    or unrelated files untouched; loop stops with server shutdown
+- ADR 0011 (keyboard nav), ADR 0012 (scheduled backups), review, docs updated.
+
+### Verification
+
+- New `internal/cli/backup_test.go` (loop/verified copy/manual file survival/
+  prune/newest kept/collision suffix) and serve option flag tests; full
+  `go test ./...` passes; `gofmt`/`go vet` clean; cross-build v0.1.8 6 targets.
+- Playwright keyboard test against live station v0.1.8 all PASS (home arrows +
+  Space list, list arrows + Enter info, live Space info, normal-space typing,
+  palette Space, PageUp/PageDown scroll, selected-row scroll into view, no console
+  errors); dev.db restored.
+
 ## v0.1.7 — 2026-12-26
 
 Streamlined window chrome on the black cmd UI.
