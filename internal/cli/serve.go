@@ -317,7 +317,11 @@ func (a *App) cmdServe(args []string) error {
 				a.printf("update activation failed: %v (still serving current version)\n", err)
 				continue
 			}
-			a.println("update activated — restarting invc serve")
+			if o.exitOnUpdate {
+				a.println("update activated - closing listener for the service manager to restart")
+			} else {
+				a.println("update activated - restarting invc serve")
+			}
 			stopUpdater()
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			_ = httpSrv.Shutdown(ctx)
@@ -325,7 +329,6 @@ func (a *App) cmdServe(args []string) error {
 			if o.exitOnUpdate {
 				// Service-manager mode: exit cleanly and let systemd/Task
 				// Scheduler (Restart=always) start the new binary.
-				a.println("update activated — exiting for the service manager to restart")
 				return nil
 			}
 			return spawnSelf()

@@ -105,6 +105,7 @@ func (s *Server) scanPage(w http.ResponseWriter, r *http.Request) {
 const scanPageHTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <title>INVC scan</title>
 <style>
 body{font:15px/1.4 ui-monospace,Consolas,monospace;background:#fff;color:#111;margin:0 auto;padding:12px;max-width:640px}

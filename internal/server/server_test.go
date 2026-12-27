@@ -84,6 +84,9 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 		strings.Contains(body, "http://") || strings.Contains(body, "https://") {
 		t.Fatal("scan page must be self-contained and same-origin only")
 	}
+	if !strings.Contains(body, `rel="icon"`) {
+		t.Fatal("scan page should declare an inline/empty favicon to avoid a browser 404 console error")
+	}
 }
 
 func min(a, b int) int {
