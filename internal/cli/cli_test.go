@@ -242,6 +242,79 @@ func readCSVFile(path string) ([][]string, error) {
 	return csv.NewReader(f).ReadAll()
 }
 
+func TestCSVGuardRoundTripItemLabelsAndBackup(t *testing.T) {
+	a, db := testApp(t)
+	tricky := []store.Item{
+		{Name: "=SUM(A1)", Bin: 1101, Qty: 1, Value: "-5V", Notes: "@cmd"},
+		{Name: "'=literal", Bin: 1102, Qty: 2, Notes: "'hello"},
+	}
+	for _, it := range tricky {
+		if _, err := db.AddItem(a.ctx(), it); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exportFile := filepath.Join(t.TempDir(), "guarded.csv")
+	if _, err := a.runLine(t, "export "+exportFile); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := readCSVFile(exportFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 3 {
+		t.Fatalf("csv rows = %d", len(rows))
+	}
+	// formula triggers are prefixed; a literal leading apostrophe is doubled
+	if rows[1][1] != "'=SUM(A1)" || rows[1][5] != "'-5V" || rows[1][11] != "'@cmd" {
+		t.Fatalf("guarded row = %#v", rows[1])
+	}
+	if rows[2][1] != "''=literal" {
+		t.Fatalf("apostrophe row = %#v", rows[2])
+	}
+	// import round-trips the exact original text
+	a2, _ := testApp(t)
+	if _, err := a2.runLine(t, "import "+exportFile); err != nil {
+		t.Fatal(err)
+	}
+	page, _ := a2.St.Items(a2.ctx(), store.ItemQuery{Sort: "bin"})
+	if len(page.Rows) != 2 || page.Rows[0].Name != "=SUM(A1)" || page.Rows[0].Value != "-5V" ||
+		page.Rows[0].Notes != "@cmd" || page.Rows[1].Name != "'=literal" || page.Rows[1].Notes != "'hello" {
+		t.Fatalf("round-tripped rows = %+v", page.Rows)
+	}
+
+	// optional item labels use C-### QR payloads
+	labelFile := filepath.Join(t.TempDir(), "item-labels.html")
+	if out, err := a.runLine(t, "labels --items -o "+labelFile); err != nil || !strings.Contains(out, "wrote 2 item labels") {
+		t.Fatalf("item labels out=%q err=%v", out, err)
+	}
+	html, err := os.ReadFile(labelFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(html), `class="lbl"`) != 2 || !strings.Contains(string(html), "C-001") || !strings.Contains(string(html), "C-002") || !strings.Contains(string(html), "<svg") {
+		t.Fatalf("unexpected item labels HTML")
+	}
+
+	// default backup writes timestamped, integrity-checked copy beside the db
+	out, err := a.runLine(t, "backup")
+	if err != nil || !strings.Contains(out, "backup written to") || !strings.Contains(out, "-backup-") {
+		t.Fatalf("backup out=%q err=%v", out, err)
+	}
+	matches, err := filepath.Glob(filepath.Join(filepath.Dir(db.Path()), "cli-backup-*.db"))
+	if err != nil || len(matches) != 1 {
+		t.Fatalf("backup files = %v err=%v", matches, err)
+	}
+	backupDB, err := store.OpenSQLite(matches[0])
+	if err != nil {
+		t.Fatalf("open backup: %v", err)
+	}
+	defer backupDB.Close()
+	bpage, _ := backupDB.Items(a2.ctx(), store.ItemQuery{})
+	if len(bpage.Rows) != 2 {
+		t.Fatalf("backup rows = %d", len(bpage.Rows))
+	}
+}
+
 func TestCLIRepositoryAndRenderingEdgeCases(t *testing.T) {
 	a, _ := testApp(t)
 	// unknown command is a search, never an error
@@ -282,7 +355,7 @@ func TestQRMatrix(t *testing.T) {
 	if qrMatrix("this payload is much too long") != nil {
 		t.Fatal("payload >14 bytes should be rejected")
 	}
-	for _, payload := range []string{"INV:1101", "INV:9999", "INV:0000", "INV:1"} {
+	for _, payload := range []string{"INV:1101", "INV:9999", "INV:0000", "INV:1", "C-001", "C-1234"} {
 		m := qrMatrix(payload)
 		if m == nil || len(m) != 21 || len(m[0]) != 21 {
 			t.Fatalf("%q matrix shape wrong", payload)

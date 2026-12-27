@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"invc/internal/store"
 )
@@ -63,7 +64,34 @@ func cell(row []string, idx map[string]int, key string) string {
 	if !ok || i < 0 || i >= len(row) {
 		return ""
 	}
-	return strings.TrimSpace(row[i])
+	return csvUnguard(strings.TrimSpace(row[i]))
+}
+
+// csvGuard prevents spreadsheet formula injection when an exported text cell
+// begins with a formula trigger. A literal leading apostrophe is doubled so the
+// export/import round-trip remains lossless (csvUnguard reverses both forms).
+func csvGuard(s string) string {
+	if s == "" {
+		return s
+	}
+	switch s[0] {
+	case '=', '+', '-', '@', '\t', '\r', '\'':
+		return "'" + s
+	}
+	return s
+}
+
+func csvUnguard(s string) string {
+	if strings.HasPrefix(s, "''") {
+		return s[1:]
+	}
+	if strings.HasPrefix(s, "'") && len(s) > 1 {
+		switch s[1] {
+		case '=', '+', '-', '@', '\t', '\r':
+			return s[1:]
+		}
+	}
+	return s
 }
 
 func (a *App) cmdImport(args []string) error {
@@ -196,8 +224,9 @@ func (a *App) cmdExport(args []string) error {
 	}
 	for _, it := range items {
 		rec := []string{
-			cidStr(it.CID), it.Name, strconv.Itoa(it.Bin), strconv.Itoa(it.Qty),
-			strconv.Itoa(it.Min), it.Value, it.Pkg, it.Part, it.Supplier, it.Source, it.Link, it.Notes,
+			cidStr(it.CID), csvGuard(it.Name), strconv.Itoa(it.Bin), strconv.Itoa(it.Qty),
+			strconv.Itoa(it.Min), csvGuard(it.Value), csvGuard(it.Pkg), csvGuard(it.Part),
+			csvGuard(it.Supplier), csvGuard(it.Source), csvGuard(it.Link), csvGuard(it.Notes),
 		}
 		if err := cw.Write(rec); err != nil {
 			return err
@@ -214,13 +243,32 @@ func (a *App) cmdExport(args []string) error {
 }
 
 func (a *App) cmdBackup(args []string) error {
-	if len(args) != 1 {
-		return errors.New("usage: backup <file.db>")
+	if len(args) > 1 {
+		return errors.New("usage: backup [file.db]")
 	}
-	if err := a.St.Backup(a.ctx(), args[0]); err != nil {
+	dest := ""
+	if len(args) == 1 {
+		dest = args[0]
+	} else {
+		live := a.St.Path()
+		if strings.HasPrefix(live, "http://") || strings.HasPrefix(live, "https://") {
+			return errors.New("backup must be run on the station holding the database (or pass an explicit path there)")
+		}
+		dir := filepath.Dir(live)
+		base := strings.TrimSuffix(filepath.Base(live), filepath.Ext(live))
+		stamp := time.Now().Format("20060102-150405")
+		dest = filepath.Join(dir, base+"-backup-"+stamp+".db")
+		for i := 1; ; i++ {
+			if _, err := os.Stat(dest); errors.Is(err, os.ErrNotExist) {
+				break
+			}
+			dest = filepath.Join(dir, fmt.Sprintf("%s-backup-%s-%d.db", base, stamp, i))
+		}
+	}
+	if err := a.St.Backup(a.ctx(), dest); err != nil {
 		return err
 	}
-	a.printf("backup written to %s (consistent copy; safe while the inventory is in use)\n", args[0])
+	a.printf("backup written to %s (integrity-checked consistent copy; safe while the inventory is in use)\n", dest)
 	return nil
 }
 
@@ -268,25 +316,28 @@ func (a *App) cmdSet(args []string) error {
 
 func (a *App) cmdLabels(args []string) error {
 	outPath := ""
-	rest := args
+	byID := false
+	var rest []string
 	for i := 0; i < len(args); i++ {
-		if args[i] == "-o" || args[i] == "--out" {
+		arg := args[i]
+		switch {
+		case arg == "-o" || arg == "--out":
 			if i+1 >= len(args) {
 				return errors.New("-o needs a file path")
 			}
 			outPath = args[i+1]
-			rest = append(append([]string{}, args[:i]...), args[i+2:]...)
-			break
-		}
-		if strings.HasPrefix(args[i], "--out=") {
-			outPath = strings.TrimPrefix(args[i], "--out=")
-			rest = append(append([]string{}, args[:i]...), args[i+1:]...)
-			break
+			i++
+		case strings.HasPrefix(arg, "--out="):
+			outPath = strings.TrimPrefix(arg, "--out=")
+		case arg == "--items" || arg == "--by-id":
+			byID = true
+		default:
+			rest = append(rest, arg)
 		}
 	}
 	scope := ""
 	if len(rest) > 1 {
-		return errors.New("usage: labels [scope] [-o file.html]")
+		return errors.New("usage: labels [scope] [--items] [-o file.html]")
 	}
 	if len(rest) == 1 {
 		scope = rest[0]
@@ -324,16 +375,6 @@ func (a *App) cmdLabels(args []string) error {
 		byBin[it.Bin] = append(byBin[it.Bin], it)
 		binSet[it.Bin] = true
 	}
-	if len(binSet) == 0 {
-		a.println("no bins to label")
-		return nil
-	}
-	bins := make([]int, 0, len(binSet))
-	for b := range binSet {
-		bins = append(bins, b)
-	}
-	sort.Ints(bins)
-
 	depts, _ := a.St.Depts(a.ctx())
 	dlabel := map[int]string{}
 	for _, d := range depts {
@@ -347,13 +388,45 @@ func (a *App) cmdLabels(args []string) error {
 
 	var b strings.Builder
 	b.WriteString("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">")
-	b.WriteString("<title>INVC bin labels</title><style>")
+	b.WriteString("<title>INVC labels</title><style>")
 	b.WriteString("@page{margin:8mm}body{font:11px/1.25 ui-monospace,Consolas,monospace;color:#111;background:#fff;margin:0}")
 	b.WriteString("h1{font-size:15px;margin:0 0 8px}.grid{display:flex;flex-wrap:wrap;gap:3mm}")
 	b.WriteString(".lbl{display:flex;gap:2mm;align-items:center;width:62mm;height:29mm;box-sizing:border-box;border:1px solid #111;padding:2mm;page-break-inside:avoid}")
 	b.WriteString(".lbl svg{width:24mm;height:24mm;flex:none}.bno{font-size:18px;font-weight:bold}.sec{font-size:9px;text-transform:uppercase}")
 	b.WriteString(".contents{font-size:8px;color:#333;overflow:hidden;max-height:3.6em}</style></head><body>")
-	fmt.Fprintf(&b, "<h1>BIN LABELS · %d label%s</h1><div class=\"grid\">", len(bins), plural(len(bins)))
+
+	if byID {
+		if len(items) == 0 {
+			a.println("no items to label")
+			return nil
+		}
+		sort.Slice(items, func(i, j int) bool { return items[i].CID < items[j].CID })
+		fmt.Fprintf(&b, "<h1>ITEM LABELS - %d label%s</h1><div class=\"grid\">", len(items), plural(len(items)))
+		for _, it := range items {
+			sec := slabel[fmt.Sprintf("%d%d", it.Dept(), it.Section())]
+			if sec == "" {
+				sec = dlabel[it.Dept()]
+			}
+			contents := fmt.Sprintf("bin %04d / qty %d / %s", it.Bin, it.Qty, it.Name)
+			fmt.Fprintf(&b, "<div class=\"lbl\">%s<div><div class=\"bno\">%s</div><div class=\"sec\">%s</div><div class=\"contents\">%s</div></div></div>",
+				qrSVG(cidStr(it.CID)), html.EscapeString(cidStr(it.CID)),
+				html.EscapeString(sec), html.EscapeString(contents))
+		}
+		b.WriteString("</div><p style=\"font-size:8px;margin-top:8px\">scan the QR as C-### with invc scan or the /scan page - INVC</p></body></html>")
+		return a.writeLabels(b.String(), outPath, len(items), "item")
+	}
+
+	if len(binSet) == 0 {
+		a.println("no bins to label")
+		return nil
+	}
+	bins := make([]int, 0, len(binSet))
+	for bin := range binSet {
+		bins = append(bins, bin)
+	}
+	sort.Ints(bins)
+
+	fmt.Fprintf(&b, "<h1>BIN LABELS - %d label%s</h1><div class=\"grid\">", len(bins), plural(len(bins)))
 	for _, bin := range bins {
 		contains := byBin[bin]
 		sec := slabel[fmt.Sprintf("%d%d", bin/1000, (bin/100)%10)]
@@ -366,18 +439,21 @@ func (a *App) cmdLabels(args []string) error {
 		}
 		payload := fmt.Sprintf("INV:%04d", bin)
 		fmt.Fprintf(&b, "<div class=\"lbl\">%s<div><div class=\"bno\">%04d</div><div class=\"sec\">%s</div><div class=\"contents\">%s</div></div></div>",
-			qrSVG(payload), bin, html.EscapeString(sec), html.EscapeString(strings.Join(names, " · ")))
+			qrSVG(payload), bin, html.EscapeString(sec), html.EscapeString(strings.Join(names, " / ")))
 	}
-	b.WriteString("</div><p style=\"font-size:8px;margin-top:8px\">scan with invc scan, the /scan page, or type the bin · INVC</p></body></html>")
-	htmlOut := b.String()
+	b.WriteString("</div><p style=\"font-size:8px;margin-top:8px\">scan with invc scan, the /scan page, or type the bin - INVC</p></body></html>")
+	return a.writeLabels(b.String(), outPath, len(bins), "bin")
+}
+
+func (a *App) writeLabels(htmlOut, outPath string, count int, kind string) error {
 	if outPath == "" {
-		_, err = io.WriteString(a.Out, htmlOut)
+		_, err := io.WriteString(a.Out, htmlOut)
 		return err
 	}
 	if err := os.WriteFile(outPath, []byte(htmlOut), 0o644); err != nil {
 		return err
 	}
-	a.printf("wrote %d label%s to %s\n", len(bins), plural(len(bins)), outPath)
+	a.printf("wrote %d %s label%s to %s\n", count, kind, plural(count), outPath)
 	return nil
 }
 

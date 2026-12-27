@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -294,6 +296,29 @@ func plural(n int) string {
 func (s *SQLite) Backup(ctx context.Context, destPath string) error {
 	if _, err := s.db.ExecContext(ctx, `VACUUM INTO ?`, destPath); err != nil {
 		return fmt.Errorf("backup to %s: %w", destPath, err)
+	}
+	// A backup that cannot be opened or fails SQLite integrity_check is not a
+	// backup. Remove only the file VACUUM INTO just created on verification failure.
+	if err := verifyBackup(ctx, destPath); err != nil {
+		_ = os.Remove(destPath)
+		return fmt.Errorf("backup verification failed for %s: %w", destPath, err)
+	}
+	return nil
+}
+
+func verifyBackup(ctx context.Context, path string) error {
+	dsn := "file:" + url.PathEscape(path) + "?mode=ro"
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	var result string
+	if err := db.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&result); err != nil {
+		return err
+	}
+	if result != "ok" {
+		return fmt.Errorf("integrity_check returned %q", result)
 	}
 	return nil
 }
