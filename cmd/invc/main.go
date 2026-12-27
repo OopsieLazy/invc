@@ -140,12 +140,14 @@ parsed:
 	if len(args) > 0 {
 		firstCmd = strings.ToLower(args[0])
 	}
+	localOnly := firstCmd == "serve" || firstCmd == "daemon" || firstCmd == "host" ||
+		firstCmd == "station" || firstCmd == "app" || firstCmd == "kiosk" || firstCmd == "fullscreen"
 	// Apply a previously staged update before doing work. Activation swaps the
 	// binary on disk; this process keeps running its current code for the command
-	// in progress, and the next invocation uses the new build. `serve` and its
-	// aliases leave activation to their updater loop so the new binary actually
-	// serves.
-	skipAutoApply := firstCmd == "update" || firstCmd == "serve" || firstCmd == "daemon" || firstCmd == "host"
+	// in progress, and the next invocation uses the new build. `serve`, `station`
+	// and their aliases leave activation to their in-process updater loop so the
+	// new binary actually serves.
+	skipAutoApply := firstCmd == "update" || localOnly
 	if os.Getenv("INVC_NO_AUTO_APPLY") != "1" && firstCmd != "" && !skipAutoApply {
 		mgr := update.New(dataDir, executablePath(), version)
 		if ok, err := mgr.Activate(); err == nil && ok {
@@ -153,12 +155,9 @@ parsed:
 		}
 	}
 
-	cmd := firstCmd
-
 	var st store.Store
-	// `serve` and its aliases always own a local SQLite file on this machine,
-	// even if the client config points at a remote server.
-	localOnly := cmd == "serve" || cmd == "daemon" || cmd == "host"
+	// `serve`, `station` and their aliases always own a local SQLite file on this
+	// machine, even if the client config points at a remote server.
 	serverURL := strings.TrimSpace(cfg.ServerURL)
 	if serverURL != "" && !localOnly {
 		normalized, err := config.ValidateServerURL(serverURL)

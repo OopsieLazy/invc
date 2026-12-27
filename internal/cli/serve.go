@@ -192,21 +192,27 @@ func hostOnly(addr string) string {
 	return host
 }
 
-func (a *App) cmdServe(args []string) error {
-	o, err := parseServeOptions(args, a.Cfg.Token)
-	if err != nil {
-		return err
-	}
-	// The local HTTP server always owns a SQLite file on this machine. Main
-	// forces a local store for `serve`; guard against a mis-wired remote store.
+// localServer is the shared HTTP + updater runtime behind `serve` and the
+// full-screen `station` application. After the listener is bound and the serve
+// goroutine is running, command output is no longer used for its own lifecycle
+// except through Close; station owns the terminal.
+type localServer struct {
+	srv     *server.Server
+	httpSrv *http.Server
+	ln      net.Listener
+	mgr     *update.Manager
+	wakeCh  chan struct{}
+	scheme  string
+	errCh   chan error
+	o       serveOptions
+}
+
+func (a *App) startLocalServer(o serveOptions) (*localServer, error) {
 	if strings.HasPrefix(a.St.Path(), "http://") || strings.HasPrefix(a.St.Path(), "https://") {
-		return errors.New("serve needs a local database (unset config server first)")
+		return nil, errors.New("server needs a local database (unset config server first)")
 	}
-
 	mgr := update.New(a.DataDir, executablePath(), a.Version)
-	activateCh := make(chan struct{}, 1)
 	wakeCh := make(chan struct{}, 1)
-
 	srv := server.New(a.St)
 	srv.Token = o.token
 	srv.RequireKey = o.requireKey
@@ -217,30 +223,65 @@ func (a *App) cmdServe(args []string) error {
 		srv.UpdateMgr = mgr
 		srv.OnUpdateReady = wakeCh
 	}
-
-	muxHandler := srv.Handler()
 	httpSrv := &http.Server{
-		Handler:           muxHandler,
+		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
-
-	ln, err := net.Listen("tcp", o.addr)
-	if err != nil {
-		return fmt.Errorf("listen on %s: %w (is another copy already running?)", o.addr, err)
+	ln, netErr := net.Listen("tcp", o.addr)
+	if netErr != nil {
+		return nil, fmt.Errorf("listen on %s: %w (is another copy already running?)", o.addr, netErr)
 	}
-
 	scheme := "http"
 	if o.certFile != "" {
 		scheme = "https"
 	}
-	baseForURL := o.basePath
-	if baseForURL == "" {
-		baseForURL = "/"
+	ls := &localServer{
+		srv: srv, httpSrv: httpSrv, ln: ln, mgr: mgr, wakeCh: wakeCh,
+		scheme: scheme, errCh: make(chan error, 1), o: o,
 	}
+	go func() {
+		var serveErr error
+		if o.certFile != "" {
+			serveErr = httpSrv.ServeTLS(ln, o.certFile, o.keyFile)
+		} else {
+			serveErr = httpSrv.Serve(ln)
+		}
+		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			ls.errCh <- serveErr
+		}
+	}()
+	return ls, nil
+}
+
+func (ls *localServer) baseURL() string {
+	base := ls.o.basePath
+	if base == "" {
+		base = "/"
+	}
+	return ls.scheme + "://" + ls.o.addr + base
+}
+
+func (ls *localServer) shutdown() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return ls.httpSrv.Shutdown(ctx)
+}
+
+func (a *App) cmdServe(args []string) error {
+	o, err := parseServeOptions(args, a.Cfg.Token)
+	if err != nil {
+		return err
+	}
+	ls, err := a.startLocalServer(o)
+	if err != nil {
+		return err
+	}
+	activateCh := make(chan struct{}, 1)
+
 	a.printf("invc serve %s\n", a.Version)
 	a.printf("  database  %s\n", a.St.Path())
-	a.printf("  listening %s://%s%s\n", scheme, o.addr, baseForURL)
+	a.printf("  listening %s\n", ls.baseURL())
 	if o.basePath != "" {
 		a.printf("  base path %s (routes are under %s/api/v1/... and %s/scan)\n", o.basePath, o.basePath, o.basePath)
 	} else {
@@ -275,23 +316,10 @@ func (a *App) cmdServe(args []string) error {
 	}
 	a.println("  ctrl+c to stop")
 
-	errCh := make(chan error, 1)
-	go func() {
-		var serveErr error
-		if o.certFile != "" {
-			serveErr = httpSrv.ServeTLS(ln, o.certFile, o.keyFile)
-		} else {
-			serveErr = httpSrv.Serve(ln)
-		}
-		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-			errCh <- serveErr
-		}
-	}()
-
 	runCtx, stopUpdater := context.WithCancel(context.Background())
 	defer stopUpdater()
 	if !o.noUpdate {
-		go a.updaterLoop(runCtx, mgr, o, wakeCh, activateCh)
+		go a.updaterLoop(runCtx, ls.mgr, o, ls.wakeCh, activateCh, a.printf)
 	}
 
 	sigCh := make(chan os.Signal, 1)
@@ -300,19 +328,17 @@ func (a *App) cmdServe(args []string) error {
 
 	for {
 		select {
-		case err := <-errCh:
+		case err := <-ls.errCh:
 			return err
 		case <-sigCh:
 			a.println("\nshutting down…")
 			stopUpdater()
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			return httpSrv.Shutdown(ctx)
+			return ls.shutdown()
 		case <-activateCh:
 			// A verified update is staged. Swap it in, stop this listener, and
 			// start the new binary with the same arguments so the station keeps
 			// serving without a manual restart.
-			ok, err := mgr.Activate()
+			ok, err := ls.mgr.Activate()
 			if err != nil || !ok {
 				a.printf("update activation failed: %v (still serving current version)\n", err)
 				continue
@@ -323,9 +349,7 @@ func (a *App) cmdServe(args []string) error {
 				a.println("update activated - restarting invc serve")
 			}
 			stopUpdater()
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			_ = httpSrv.Shutdown(ctx)
-			cancel()
+			_ = ls.shutdown()
 			if o.exitOnUpdate {
 				// Service-manager mode: exit cleanly and let systemd/Task
 				// Scheduler (Restart=always) start the new binary.
@@ -351,21 +375,24 @@ func spawnSelf() error {
 	return nil
 }
 
-func (a *App) updaterLoop(ctx context.Context, mgr *update.Manager, o serveOptions, wake, activate chan struct{}) {
+func (a *App) updaterLoop(ctx context.Context, mgr *update.Manager, o serveOptions, wake, activate chan struct{}, logf func(string, ...any)) {
+	if logf == nil {
+		logf = a.printf
+	}
 	mgr.CleanupOld()
 	check := func() {
 		if o.gitDir != "" {
 			if staged, msg, err := mgr.CheckGit(ctx, o.gitDir, o.gitRemote, o.gitBranch); err != nil {
-				a.printf("update git: %v\n", err)
+				logf("update git: %v\n", err)
 			} else if staged {
-				a.printf("update git: %s\n", msg)
+				logf("update git: %s\n", msg)
 			}
 		}
 		if o.inboxDir != "" {
 			if staged, msg, err := mgr.CheckInbox(ctx, o.inboxDir); err != nil {
-				a.printf("update inbox: %v\n", err)
+				logf("update inbox: %v\n", err)
 			} else if staged {
-				a.printf("update inbox: %s\n", msg)
+				logf("update inbox: %s\n", msg)
 			}
 		}
 		if man, _, err := mgr.Pending(); err == nil && man != nil {

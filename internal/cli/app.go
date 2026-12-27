@@ -143,6 +143,8 @@ func (a *App) Exec(args []string) error {
 		return a.cmdPushUpdate(rest)
 	case "serve", "daemon", "host":
 		return a.cmdServe(rest)
+	case "station", "app", "kiosk", "fullscreen":
+		return a.cmdStation(rest)
 	case "shell", "repl":
 		return a.RunREPL()
 	default:
@@ -476,6 +478,7 @@ func (a *App) help() {
 	a.println("  db · who <name|-> · config server <url>")
 	a.println("")
 	a.println("Updates and hosting:")
+	a.println("  station [serve flags]    full-screen station app: server + database + cmd terminal")
 	a.println("  update status|check|stage <file> --version V|apply")
 	a.println("  push-update <file> --to <url> --version V [--token T]")
 	a.println("  serve [--addr host:port] [--base-path /invc] [--token T]")
