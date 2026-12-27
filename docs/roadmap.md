@@ -1,14 +1,16 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-26 · v0.1.3):**
+> **WHERE WE ARE (updated 2026-12-26 · v0.1.4):**
 > **Done:** v0.1.0 command-first baseline, v0.1.1 senior-audit hardening,
-> v0.1.2 Phase-2 polish, **v0.1.3 full-screen station app (`invc station`: DB +
-> in-process server + full-screen command-line terminal UI; Linux fullscreen
-> launcher; updater restart; phone `/scan` still served).** **Gated:** Phase 3 ML
-> Scan Identifier (plan only; owner approval needed). **Next up:** Phase 4
-> packaging/deployment (Windows service wrapper, Linux install helper, CI
-> cross-build workflow; code signing blocked on owner certificate). Detailed
-> ordered phases, acceptance gates and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
+> v0.1.2 Phase-2 polish, v0.1.3 full-screen terminal station app, **v0.1.4
+> embedded command window frontend (`invc station` default opens its own
+> Chromium/Edge `INVC` app window with a clean embedded cmd UI; `/api/v1/command`
+> runs the Go CLI dispatcher; TUI kept as `--tui`; splits headless `serve` and
+> Linux fullscreen launcher).** **Gated:** Phase 3 ML Scan Identifier (plan only;
+> owner approval needed). **Next up:** Phase 4 packaging/deployment (Windows
+> service wrapper, Linux install helper, CI cross-build workflow; code signing
+> blocked on owner certificate). Detailed ordered phases, acceptance gates and
+> non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
@@ -91,6 +93,17 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
     `deploy/invc-station.desktop`; ADR 0006
   - terminal sizing via existing `golang.org/x/sys` dependency; cross-compiled
     Linux/Windows/Darwin; unit tests + live station process + `/scan` frontend test
+
+- [x] **M11 — Embedded command window frontend (v0.1.4)**
+  - embedded single-file cmd UI at `/` and `/app` with header stats, structured
+    output blocks, welcome/scan link, prompt, history, Tab completion, clear,
+    token key bar
+  - `POST /api/v1/command` runs the existing Go CLI dispatcher (no duplicate JS
+    logic), refuses nested server commands, returns stats for live header
+  - Chromium/Edge app-mode window launcher (ported from original INV.OS) with
+    `--fullscreen`, default-browser fallback; station default opens window;
+    `--tui` keeps v0.1.3 terminal UI; `--no-window` headless
+  - live Edge `INVC` window verification + Playwright app UI and `/scan` tests
 
 ## Deferred / proposed next (owner decides)
 

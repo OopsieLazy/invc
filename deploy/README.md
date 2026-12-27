@@ -11,9 +11,10 @@ automatically.
 - `nginx-invc.conf` — nginx snippet (preserving or stripped prefix; server accepts
   both).
 
-- `invc-station.desktop` — desktop entry for `scripts/invc-station.sh`; copy to
+- `invc-station.desktop` — desktop entry for `invc-station.sh`; copy to
   `~/.local/share/applications/` after installing `invc-station.sh` in PATH
-  (launches the full-screen station app).
+  (launches `invc station --fullscreen`, the embedded INVC command window; install
+  Chromium/Chrome/Edge for the dedicated fullscreen window).
 - Quick checklist:
 
 1. `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=v0.1.0" -o invc ./cmd/invc`

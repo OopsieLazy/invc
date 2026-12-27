@@ -9,14 +9,15 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-26 · v0.1.3)
+## Where we are now (updated 2026-12-26 · v0.1.4)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
 | 0 — Baseline | **Done** (v0.1.0) | CLI/store/server/updates/scanning/docs/skills |
 | 1 — Audit hardening | **Done** (v0.1.1) | CID reuse, validation, undo fidelity, git updater safety, URL validation |
 | 2 — Polish/hardening | **Done** (v0.1.2) | CSV formula guard, remote client caps/errors, exit-on-update coverage, backups, item labels, API docs |
-| 2.5 — Station application | **Done** (v0.1.3) | `invc station`: full-screen terminal app owning DB + in-process HTTP/scan/update server, shared runtime with `serve`, Linux fullscreen launcher, updater restart |
+| 2.5 — Station app | **Done** (v0.1.3) | `invc station` owns DB + in-process server; full-screen terminal TUI, Linux launcher, updater restart |
+| 2.6 — Command window frontend | **Done** (v0.1.4) | Embedded single-file cmd UI (`/` + `/app`), Chromium/Edge app-mode `INVC` window like original INV.OS, `/api/v1/command` runs CLI dispatcher, history/tab/token key bar, TUI kept as `--tui` |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
 | 4 — Packaging/deploy | **Next up** | Windows service wrapper, Linux install helper, CI cross-build workflow; signing blocked on owner certificate |
 
@@ -106,6 +107,28 @@ phone `/scan`/API reachable, supports auto-update restart, and passes tests/app 
 - [x] **P2.5.6 Tests + live run**: unit tests for local server health/scan page,
       non-interactive station command persistence, frame rendering/wrapping;
       live station process verified with health endpoint and `/scan` frontend test.
+
+## Phase 2.6 — Embedded command window frontend (done, v0.1.4)
+
+Acceptance: station opens its own dedicated command window like original INV.OS,
+with a clean cmd-style UI, full command language, and no Qt/CGO/runtime dependency.
+
+- [x] **P2.6.1 Embedded single-file UI** `internal/server/app.html`: dark cmd
+      palette, header stats, structured command blocks, welcome/scan link, fixed
+      prompt, ↑/↓ history, Tab completion, clear, key/token bar, accessible log.
+- [x] **P2.6.2 Command bridge**: `POST /api/v1/command` -> `App.ExecuteCommand`
+      (mutex-serialized, captured output, request ctx attribution, nested server
+      commands refused) returning `{ok,output,error,stats}` so JS has no duplicate
+      CLI logic. `/` and `/app` serve UI; `/info` keeps plain text.
+- [x] **P2.6.3 Window launcher** `window.go` ported from original INV.OS
+      `cmd/invos/window.go`: Chromium/Edge/Chrome `--app=` with profile dir,
+      fullscreen arg, default-browser fallback; station default opens window,
+      `--fullscreen` alias kiosk/fullscreen, `--tui` keeps terminal UI,
+      `--no-window` headless serve.
+- [x] **P2.6.4 Linux launcher** simplified to `invc station --fullscreen`.
+- [x] **P2.6.5 Tests + live app** server/CLI tests; real Edge window title `INVC`
+      via live station; Playwright app UI test (all PASS) + `/scan` test against
+      same station; dev.db restored.
 
 ## Phase 3 — ML Scan Identifier (gated; owner approval required)
 

@@ -31,11 +31,13 @@ network does not.
 
 - **Git-style commands** — one binary, one-shot commands or an interactive prompt.
   Any unknown word is treated as search, never as an error.
-- **Full-screen station application** — `invc station` owns the SQLite database,
-  runs the embedded HTTP/scan/update server in-process, and fills the terminal with
-  the command-line UI (status header, scrollback, prompt; alternate screen, no
-  browser UI). `scripts/invc-station.sh` launches it fullscreen in a Linux terminal
-  or kiosk terminal emulator; `invc serve` remains the headless service mode.
+- **Dedicated command window app** — `invc station` owns the SQLite database,
+  runs the embedded HTTP/scan/update server in-process, and opens its own
+  Chromium/Edge app window (`INVC`) with an embedded single-file terminal-style
+  command UI — the same dedicated-window approach as INV.OS, without the graph.
+  `--fullscreen` starts the window fullscreen (Linux launcher script included);
+  `--tui` keeps a pure terminal full-screen UI for SSH/kiosk TTYs; `serve` remains
+  headless service mode.
 - **Self-describing bins** — `1101` = department 1, section 1, drawer 01. Category is
   derived from the number, so it cannot drift from where the part physically is.
   Rename departments/sections with `set dept` / `set section`.
@@ -97,24 +99,27 @@ No arguments opens the interactive prompt. Piping lines runs them as a script.
 | `backup <file>` · `db` · `health` · `doctor` · `merge` | safety and maintenance |
 | `labels [scope] [-o file.html]` · `scan <code>` | printable QR bin labels and code lookup/actions |
 | `serve --base-path /invc --token ...` | headless shared API + bare `/scan` page |
-| `station [serve flags]` | full-screen station app: DB + server + command-line terminal UI |
+| `station [serve flags]` | station app: DB + server + dedicated command window (`--tui`, `--no-window`, `--fullscreen`) |
 | `update` · `push-update` | auto-update status, git check, stage, apply, external push |
 
 Full reference: [`MANUAL.md`](MANUAL.md).
 
-## Full-screen station app
+## Station app (command window)
 
 ```bash
-invc station --base-path /invc --token ...     # DB + server + full-screen cmd terminal
-scripts/invc-station.sh                        # Linux: TTY or fullscreen terminal emulator
+invc station --base-path /invc --token ...     # DB + server + dedicated INVC app window
+invc station --fullscreen                      # window starts fullscreen (Linux script uses this)
+invc tui                                      # pure terminal full-screen UI (SSH/kiosk tty)
+scripts/invc-station.sh                        # Linux fullscreen launcher
 ```
 
-`station` starts the embedded HTTP/scan server in-process, then takes over the
-terminal with a status header, scrollback, and `invc> ` prompt. It accepts the same
-options as `serve` (bind address, base path, token, LAN/TLS, update sources) and
-auto-updates with the same verified restart path. Piped/non-TTY input runs the
-same station server and command loop in plain output mode. See
-[`docs/hosting.md`](docs/hosting.md) and ADR 0006.
+`station` starts the embedded HTTP/scan server in-process, then opens the embedded
+command UI (`<base>/app`) in Chromium/Edge app mode — its own `INVC` window with
+header stats, structured scrollback, `invc> ` prompt, history/tab completion and
+token key bar. All commands execute through the same Go CLI dispatcher. Piped/non-
+TTY with `--tui` gives a plain command loop for scripts/tests; `--no-window` is
+headless serve mode. See [`docs/hosting.md`](docs/hosting.md), ADR 0006 (TUI) and
+ADR 0007 (window frontend).
 
 ## Hosting beside other apps
 

@@ -45,16 +45,27 @@ it on a USB stick. In remote mode `invc db` prints the server URL instead.
 Interactive mode reads one command per line with the same parser and quotes as
 one-shot mode. `exit`/`quit` leaves; Ctrl+C stops `serve`.
 
-**Full-screen station application:** `invc station [serve options]` starts the
-local SQLite store and embedded HTTP server in-process, then takes over the
-terminal (alternate screen) with a status header, scrollback, and `invc> ` prompt.
-It accepts every option in the `serve` table below (`--addr`, `--port`,
-`--base-path`, `--token`, `--lan`, `--require-key`, `--open-to-internet`,
-`--cert/--key`, update sources, `--no-update`, `--exit-on-update`). Type normal
-commands; `clear` clears scrollback; `exit`/`quit`/Ctrl+C restores the terminal and
-stops the server. On Linux use `scripts/invc-station.sh` to open a fullscreen
-terminal emulator when not already on a TTY. Non-TTY stdin/stdout runs the same
-station server and command loop without ANSI redraws (scripts/tests).
+**Station application:** `invc station [serve options]` starts the local SQLite
+store and the embedded HTTP server in-process, then opens the embedded command UI
+(`<base>/app`) in its own Chromium/Edge app window titled `INVC` — the same
+dedicated-window model as original INV.OS, but a clean command-line UI without
+the graph. The window has a fixed header (version, live item/piece/low counts,
+server URL/db), structured command blocks with colored warnings/errors, a welcome
+panel with the phone scan link, a bottom `invc> ` prompt with ↑/↓ history and
+Tab command completion, `clear`, and a `key` button for access tokens (stored in
+the window profile's localStorage). Every command goes to
+`POST <base>/api/v1/command` and runs through the same Go CLI dispatcher.
+
+Station flags (in addition to the `serve` options below): `--fullscreen` (alias
+`kiosk`/`fullscreen` command) starts the app window fullscreen; `--tui` (alias
+`tui`) runs the native full-screen terminal UI instead (alternate screen, header,
+scrollback, prompt) for SSH/kiosk TTYs or when no browser window is available;
+`--no-window` runs headless serve mode. On Linux `scripts/invc-station.sh` runs
+`invc station --fullscreen`. If no Chromium-family browser is found, station
+falls back to the default browser URL; closing the window does not stop the
+station server (use Ctrl+C/stop the process, as with the original launcher).
+Non-TTY stdin/stdout with `--tui` runs the same station server and command loop
+without ANSI redraws (scripts/tests).
 
 ---
 
@@ -230,8 +241,9 @@ invc -db /srv/invc/invc.db serve \
 | `--exit-on-update` | after activation, exit 0 instead of spawning a replacement; use with a service manager `Restart=always` (also honored by `station`) |
 
 `invc station` accepts the same table (without needing a separate `serve`
-process); it is the full-screen station application and also exposes the HTTP API
-and `/scan` page while running.
+process); it is the station application and also exposes the HTTP API, command
+endpoint for the app window, and `/scan` page while running. The embedded app
+window is served at `/` and `/app`; plain server info remains at `/info`.
 
 The server exposes JSON CRUD for every Store operation under
 `/api/v1/...`, health at `/api/v1/health`, scan resolution at

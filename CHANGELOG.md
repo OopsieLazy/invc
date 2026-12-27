@@ -1,5 +1,41 @@
 # Changelog
 
+## v0.1.4 — 2026-12-26
+
+Dedicated command window frontend for the station app, modelled on the original
+INV.OS window approach: one embedded single-file cmd-style UI opened in Chromium/Edge
+app mode, with no Qt/WebView/CGO dependency and no graph.
+
+### Added
+
+- Embedded single-file app UI (`internal/server/app.html`) served at `<base>/` and
+  `<base>/app`: dark terminal palette, fixed header (brand, version, live stats),
+  structured command blocks with warning/error styling, welcome panel + phone scan
+  link, fixed `invc> ` prompt, command history (↑/↓), first-word Tab completion,
+  `clear`, and a `key` token bar stored only in that window profile's localStorage.
+- `POST <base>/api/v1/command` calls the existing Go CLI dispatcher
+  (`App.ExecuteCommand`, mutex-serialized, captured output, request attribution,
+  stats included); refuses nested server commands. One source of truth for both
+  window and terminal.
+- `window.go` Chromium/Edge/Chrome app-mode launcher (ported from original INV.OS
+  `cmd/invos/window.go`) with dedicated profile directory, `--start-fullscreen`
+  for fullscreen, and default-browser fallback. `invc station` now opens this
+  window by default; `--fullscreen`/`kiosk`/`fullscreen` starts fullscreen;
+  `--tui`/`tui` keeps the v0.1.3 terminal UI; `--no-window` is headless serve.
+- Plain server info moved to `<base>/info`; root serves the app UI.
+- `scripts/invc-station.sh` simplified to `invc station --fullscreen`.
+
+### Tests / verification
+
+- Server tests assert `/`, `/app` serve embedded UI with no external URLs;
+  `/info` serves plain info.
+- Station tests assert `/api/v1/command` executes `add`/`list`, persists to
+  SQLite, refuses nested `serve`, and parse station flags/window args.
+- Live station process (PID 32368) + Edge window title `INVC` (PID 14728), health
+  v0.1.4; Playwright app UI checks (header/stats, list, add/take/undo, error red
+  line, search fallback, ArrowUp history, token bar, clear, 1280/390 no overflow,
+  no external requests/console errors) and `/scan` checks all passed.
+
 ## v0.1.3 — 2026-12-26
 
 Full-screen station application: the station PC now has a real command-line app

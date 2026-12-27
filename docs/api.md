@@ -44,8 +44,18 @@ curl -s -H "X-INVC-Token: $TOKEN" "$BASE/api/v1/health"
 | GET | `/api/v1/health` | `{ok, service, version, basePath, pendingUpdate?}` |
 | GET | `/api/v1/stats` | `{items, pieces, bins, low, projects, log, dbBytes}` |
 | GET | `/api/v1/scan?code=INV:1101` | resolves `INV:1101`, `1101`, `C-001` → `{code, kind, bin, cid, item, items, message}` |
-| GET | `/scan` | bare self-contained HTML phone page (token input stored locally, lookup, take/stock/count, optional BarcodeDetector camera) |
-| GET | `/` (or `<base>/`) | plain text server info |
+| GET | `/` or `<base>/` | embedded command window UI (`app.html`, single file; also at `/app`) |
+| GET | `/info` | plain text server info |
+
+### Command window endpoint
+
+| method | path | body | response |
+| --- | --- | --- | --- |
+| POST | `/api/v1/command` | `{"input":"list"}` (max 16 KiB) | `{ok, output, error?, stats?}` — runs the same Go CLI dispatcher as the terminal; nested server commands (`serve`, `station`, `tui`, ...) are refused. |
+
+The embedded window uses `GET api/v1/health`, `GET api/v1/stats`, and
+`POST api/v1/command`; it is self-contained (no external assets) and keeps the
+optional access token in that window profile's localStorage (`invc.token`).
 
 ### Items
 

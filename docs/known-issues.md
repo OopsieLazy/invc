@@ -33,11 +33,12 @@ week" unless listed in `roadmap.md`.
   pages in 1000-row chunks); very large shops should pass a scope.
 - **`doctor` only finds exact normalized duplicate names and messy names/bins** —
   no fuzzy merge suggestions beyond duplicates (unlike INV.OS's fuzzy pair report).
-- **`station` full-screen app is terminal-only** (`invc station`): canonical line
-  input (no in-app arrow history/tab completion), no mouse/graph/themes/browser UI,
-  terminal resize picked up on next redraw rather than live SIGWINCH. Linux
-  fullscreen launch relies on `scripts/invc-station.sh` + a terminal emulator/tty;
-  Windows uses the host terminal window. Headless service mode remains `serve`.
+- **`station` window lifecycle:** `invc station` opens a dedicated Chromium/Edge app
+  window, but closing that window does not stop the station server process (stop
+  with Ctrl+C / Stop-Process / service manager, matching the original INV.OS
+  launcher). A dedicated window requires Chromium/Chrome/Edge installed; fallback is
+  the default browser URL. `--tui` remains terminal-only with canonical line input
+  (no in-app arrow history/tab completion/resize live redraw until next command).
 - **ML Scan Identifier is not implemented.** Plan only in `docs/scanning.md`.
 - **No Windows installer/service registration** in this v0.1; build with
   `scripts/build.sh` / `go build` and use `deploy/` templates.

@@ -189,6 +189,30 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   tab completion / live resize redraw until next command); fullscreen on Linux is
   the terminal emulator or TTY alternate screen, not a browser window.
 
+## v0.1.4 verification — embedded command window app (2026-12-26)
+
+- `gofmt -l .` empty; `go vet ./...` exit 0; `go test ./...` all packages pass
+  (server app page routes, app.html no-external check, `/api/v1/command` real CLI
+  add/list/refusal and `--tui` station tests, window args/station option parsing).
+- Cross-build `scripts/build.ps1 -Version v0.1.4` produced 6 targets + SHA256SUMS.
+- **Station app with embedded command window launched:** PID **32368**,
+  `invc.exe -db dev.db station --addr 127.0.0.1:8139 --base-path /invc --no-update`;
+  Edge app window PID **14728** title `INVC`; health
+  `{"basePath":"/invc","ok":true,"service":"invc","version":"v0.1.4"}`.
+  Window UI: `http://127.0.0.1:8139/invc/app`; phone scan:
+  `http://127.0.0.1:8139/invc/scan`. `dev.db` restored to C-001 qty 50,
+  C-002 qty 2.
+- Playwright app window UI test (Chromium 1280×800 + 390×844): title/header/stats/
+  welcome, `list`, `add`→stats 3 items, `take` + two `undo`→stats 2 items, error
+  red line, unknown-word search, ArrowUp history, token key bar toggle, `clear`,
+  overflow 0, no external requests, no console/page errors — all PASS; screenshot
+  `%TEMP%\invc-app-window.png`.
+- `/scan` frontend Playwright test against the same station server — all PASS.
+- Closing the app window does not stop the station server (Ctrl+C/Stop-Process PID
+  32368); TUI remains available via `--tui`.
+- ADR 0007 + review `docs/reviews/2026-12-26-app-window-frontend-review.md`;
+  annotated tag `v0.1.4`.
+
 ## Next step
 
 Owner review of v0.1 INVC, then decide whether to:
