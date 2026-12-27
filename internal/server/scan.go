@@ -99,6 +99,7 @@ func (s *Server) scanLookup(w http.ResponseWriter, r *http.Request) {
 // browser supports BarcodeDetector. No framework, no external assets, no glitz.
 func (s *Server) scanPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	fmt.Fprint(w, scanPageHTML)
 }
 

@@ -56,7 +56,7 @@ func TestStartLocalServerHealthAndScanPage(t *testing.T) {
 		}
 		body, _ = io.ReadAll(resp.Body)
 		resp.Body.Close()
-		if resp.StatusCode != 200 || !strings.Contains(string(body), "<title>INVC</title>") || !strings.Contains(string(body), `id="inp"`) {
+		if resp.StatusCode != 200 || !strings.Contains(string(body), "<title>INVC</title>") || !strings.Contains(string(body), `id="cmd"`) {
 			t.Fatalf("app page %s = %d", p, resp.StatusCode)
 		}
 	}

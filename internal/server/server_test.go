@@ -75,7 +75,7 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 	for _, appPath := range []string{"/invc/", "/invc/app"} {
 		resp, body = get(appPath)
 		if resp.StatusCode != 200 || !strings.Contains(body, "<title>INVC</title>") ||
-			!strings.Contains(body, `id="inp"`) || !strings.Contains(body, "invc&gt;") {
+			!strings.Contains(body, `id="cmd"`) || !strings.Contains(body, `id="promptrow"`) {
 			t.Fatalf("app page %s status=%d", appPath, resp.StatusCode)
 		}
 		if strings.Contains(body, "http://") || strings.Contains(body, "https://") {
