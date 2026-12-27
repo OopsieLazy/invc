@@ -217,8 +217,8 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 
 - `gofmt -l .` empty; `go vet ./...` exit 0; `go test ./...` all packages pass.
 - Cross-build `scripts/build.ps1 -Version v0.1.5` produced 6 targets + SHA256SUMS.
-- **Live station app** rebuilt/launched: PID **13924**, Edge window title `INVC`
-  (PID 36124 at last check), health
+- **Live station app** rebuilt/launched: PID **35252**, Edge window title `INVC`
+  (PID 5916 at last check), health
   `{"basePath":"/invc","ok":true,"service":"invc","version":"v0.1.5"}`;
   app UI `http://127.0.0.1:8139/invc/app`, scan `http://127.0.0.1:8139/invc/scan`.
 - Playwright foot-UI test against live station (Chromium 1280×800 + 390×844):

@@ -24,7 +24,8 @@
 
 - `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all packages pass.
 - `scripts/build.ps1 -Version v0.1.5` cross-built 6 targets + `SHA256SUMS`.
-- Live station PID **13924** / Edge window title `INVC`, health v0.1.5; running
+- Live station PID **35252** / Edge window title `INVC` (PID 5916 at last check),
+  health v0.1.5; running
   `invc.exe -db dev.db station --addr 127.0.0.1:8139 --base-path /invc --no-update`.
 - Playwright foot UI test (Chromium 1280×800 + 390×844): all PASS (listed in
   ADR 0008); screenshot `%TEMP%\invc-app-foot.png` and committed doc screenshot
