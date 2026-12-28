@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.1.9 — 2026-12-28
+
+Linux terminal window chrome and sizing for the station app window.
+
+### Changed
+
+- Titlebar now looks like a Linux (GNOME/Adwaita-style) terminal window header:
+  34px flat dark `#2f3033` bar with bottom rule, square `>_` terminal app icon,
+  lowercase `invc` + version on the left, functional `key` button and three
+  circular window-control glyphs (min/max/close, decorative/`aria-hidden`) on the
+  right. No stats banner, intro text or middle dots (v0.1.7–v0.1.8 preserved).
+- Terminal typography/padding tuned for a terminal window: 13px/1.38 monospace,
+  `#term` padding 8px 12px 10px, 1.38em min line height, 1px inset outline; narrow
+  layout 32px bar, 20px controls, 16px input.
+- Default Chromium app window size adjusted from 1180×780 to **1024×640**
+  (fullscreen unchanged); window args test updated.
+- Refreshed `docs/assets/app-window.png`; ADR 0013 + review.
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all pass; cross-build
+  v0.1.9 produced 6 targets + SHA256SUMS.
+- Playwright titlebar test (bg `rgb(47,48,51)`, 34px bar, app icon, 3 controls,
+  13px font, term 1024×606, no overflow) plus existing v0.1.7 UI and v0.1.8
+  keyboard suites all PASS; no console/page errors; dev.db restored.
+
 ## v0.1.8 — 2026-12-26
 
 Keyboard navigation for lists/departments and built-in scheduled verified backups.

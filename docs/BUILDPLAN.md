@@ -9,7 +9,7 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-26 · v0.1.8)
+## Where we are now (updated 2026-12-28 · v0.1.9)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -22,6 +22,7 @@ future ADR.
 | 2.8 — Black cmd palette | **Done** (v0.1.6) | No blue; pure `#000000` cmd background, square corners, crisp monospace, hidden cursor while typing; screenshot/ADR 0009 |
 | 2.9 — Streamlined chrome | **Done** (v0.1.7) | Removed top stats banner and home intro/scan lines; no middle-dot separators; home starts at DEPARTMENTS; ADR 0010 |
 | 2.10 — Keyboard list nav + scheduled backups | **Done** (v0.1.8) | Arrow-key row selection + Enter/Space activation + PageUp/PageDown scroll in window; `--backup-dir/--backup-interval/--backup-keep` verified scheduled backups; ADR 0011/0012 |
+| 2.11 — Linux terminal window chrome | **Done** (v0.1.9) | GNOME-style dark titlebar (icon, invc, version, key, decorative min/max/close) + 13px black terminal pane; default 1024×640 window; ADR 0013 |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
 | 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, Windows Task Scheduler service wrapper. Remaining: native Windows service binary, signing (blocked), GitHub release publish |
 
@@ -175,6 +176,16 @@ assets; responsive; cache-safe HTML.
       `--backup-interval`, `--backup-keep`) using `Store.Backup`; prune only
       `invc-backup-*.db`; docs.
 - [x] ADR 0011/0012 + review + refreshed screenshot.
+
+## Phase 2.10 — Linux terminal window chrome (done, v0.1.9)
+
+- [x] GNOME/Adwaita-style 34px titlebar (app icon >_, invc, version, key button,
+      three circular decorative min/max/close glyphs), flat dark #2f3033
+- [x] Terminal pane sizing for terminal window: 13px/1.38 mono, tighter padding,
+      1.38em lines, inset outline; narrow breakpoint 32px bar/20px controls/16px input
+- [x] Default Chromium app window 1024×640 (fullscreen unchanged); test updated
+- [x] Playwright titlebar/sizing + existing UI/keyboard suites all pass; refreshed
+      screenshot; ADR 0013 + review
 
 ## Phase 3 — ML Scan Identifier (gated; owner approval required)
 

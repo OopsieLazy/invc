@@ -1,15 +1,17 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-26 · v0.1.8):**
+> **WHERE WE ARE (updated 2026-12-28 · v0.1.9):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
-> v0.1.6 pure-black cmd palette + Windows Task Scheduler wrapper, v0.1.7
-> streamlined chrome, **v0.1.8 keyboard list navigation (arrows + Enter/Space +
-> PageUp/PageDown) and scheduled verified backups (`--backup-dir/--interval/--keep`).**
-> **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval needed).
-> **Next up:** Phase 4 remaining (native Windows service executable optional,
-> signed builds blocked on owner certificate, GitHub release publish). Detailed
-> ordered phases, acceptance gates and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
+> v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
+> keyboard list nav + scheduled backups, **v0.1.9 Linux terminal window chrome
+> (GNOME-style titlebar/app icon/decorative window controls, 13px terminal pane,
+> default 1024×640 window).** **Gated:** Phase 3 ML Scan Identifier (plan only;
+> owner approval needed). **Next up:** Phase 4 remaining (native Qt/WebView shell
+> for functional custom window controls optional, native Windows service
+> executable optional, signed builds blocked on owner certificate, GitHub release
+> publish). Detailed ordered phases, acceptance gates and non-goals:
+> [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
@@ -132,6 +134,13 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
   - `serve`/`station` `--backup-dir`, `--backup-interval`, `--backup-keep` verified
     scheduled backups with scoped pruning
   - ADR 0011/0012 + review; unit tests + Playwright keyboard test pass
+
+- [x] **M16 — Linux terminal window chrome and sizing (v0.1.9)**
+  - GNOME/Adwaita-style dark titlebar: app icon, `invc` + version, key button,
+    three circular decorative window-control glyphs
+  - 13px/1.38 terminal typography, tighter padding, inset outline, 32px mobile bar
+  - default Chromium app window 1024×640; tests and screenshot refreshed
+  - ADR 0013 + review; existing UI and keyboard Playwright suites still pass
 
 ## Deferred / proposed next (owner decides)
 

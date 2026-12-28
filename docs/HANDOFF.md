@@ -295,6 +295,22 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   `docs/reviews/2026-12-26-keyboard-nav-scheduled-backups-review.md`; annotated
   tag `v0.1.8`.
 
+## v0.1.9 verification — Linux terminal window chrome + sizing (2026-12-28)
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all pass (window args
+  test expects `--window-size=1024,640`).
+- `scripts/build.ps1 -Version v0.1.9` cross-built 6 targets + SHA256SUMS.
+- **Live station app** PID **27532**, Edge window title `INVC` (PID **21796**),
+  health v0.1.9; UI `/invc/app`, scan `/invc/scan`; dev.db restored C-001 qty 50,
+  C-002 qty 2.
+- Playwright titlebar test PASS: bg `rgb(47,48,51)`, bar height 34px, app icon
+  `>_`, 3 `.wbtn` controls incl close, body font 13px, `#term` 1024×606 at
+  1024×640, outline solid, overflow 0, no console errors; screenshots refreshed
+  (`%TEMP%\invc-term-window.png`, docs/assets/app-window.png).
+- Reran v0.1.7 streamlined UI test and v0.1.8 keyboard navigation test: all PASS.
+- ADR 0013 + review `docs/reviews/2026-12-28-linux-terminal-window-review.md`;
+  annotated tag `v0.1.9`.
+
 ## Next step
 
 Owner review of v0.1 INVC, then decide whether to:

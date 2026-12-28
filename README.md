@@ -33,10 +33,12 @@ network does not.
   Any unknown word is treated as search, never as an error.
 - **Dedicated command window app** — `invc station` owns the SQLite database,
   runs the embedded HTTP/scan/update server in-process, and opens its own
-  Chromium/Edge app window (`INVC`) with an embedded single-file terminal UI
-  modelled on the original INV.OS shell (department home, live search, `/` command
-  palette, ghost examples, clickable rows, prompt in flow), in a **sharp pure-black
-  cmd palette (no blue, square corners, crisp monospace)**.
+  Chromium/Edge app window (`INVC`, default 1024×640) with an embedded single-file
+  terminal UI modelled on the original INV.OS shell (department home, live search,
+  `/` command palette, ghost examples, clickable rows, prompt in flow), dressed as
+  a **Linux terminal window**: dark GNOME-style 34px titlebar (icon, `invc`,
+  version, `key`, decorative window controls) over a sharp pure-black pane (no
+  blue, crisp 13px monospace).
   `--fullscreen` starts the window fullscreen (Linux launcher script included);
   `--tui` keeps a pure terminal full-screen UI for SSH/kiosk TTYs; `serve` remains
   headless service mode.

@@ -46,6 +46,11 @@ week" unless listed in `roadmap.md`.
 - **Windows background wrapper:** `install-windows-service.ps1` is a Task Scheduler
   at-logon wrapper, not a native Windows service executable; it was syntax-checked
   but not executed on a real Task Scheduler here.
+- **Window chrome:** the Linux-style titlebar app icon, title/version, `key`
+  button and three min/max/close glyphs are drawn inside the embedded page; the
+  window-control glyphs are decorative (real minimise/maximise/close come from the
+  Chromium/Edge app window / OS). A native shell (Qt/WebView) would be needed for
+  functional custom window buttons. Default non-fullscreen window is 1024×640.
 - **Platform scripts/CI:** Linux shell helpers (`install-linux.sh`,
   `invc-station.sh`) could not be executed on this Windows-only test host (no WSL
   distro); PowerShell installer syntax was parsed, not run against a user profile.

@@ -1,6 +1,8 @@
 # ADR 0007 — Embedded command window frontend (Chromium/Edge app mode) as default station UI
 
-- **Status:** Accepted / Implemented (2026-12-26, v0.1.4); extends ADR 0006
+- **Status:** Accepted / Implemented (2026-12-26, v0.1.4); extends ADR 0006.
+  Window chrome/sizing amended in ADR 0013 (v0.1.9: Linux terminal titlebar,
+  default 1024×640 window).
 - **Deciders:** Owner (asked for a real window / "qt frontend or something",
   referencing the original INV.OS window that looked like its own cmd/cli),
   Agent
