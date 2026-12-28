@@ -21,40 +21,57 @@
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%}
   body{
-    background:var(--bg); color:var(--fg); font:14px/1.4 var(--mono);
+    background:var(--bg); color:var(--fg); font:13px/1.38 var(--mono);
     overflow:hidden; display:flex; flex-direction:column;
     font-variant-ligatures:none; font-synthesis:none;
     -webkit-font-smoothing:none; text-rendering:optimizeSpeed;
+    outline:1px solid #1b1b1b; outline-offset:-1px;
   }
   @media (prefers-reduced-motion:reduce){ .blink{animation:none !important; opacity:1 !important} }
 
-  /* top bar: one quiet line, like a terminal titlebar */
+  /* Linux terminal window titlebar: flat dark GNOME-style header with app icon,
+     title/version, key button and window controls. */
   #bar{
-    flex:0 0 auto; display:flex; justify-content:space-between; align-items:center; gap:12px;
-    padding:5px 14px; background:var(--panel); border-bottom:1px solid var(--line);
-    font-size:11px; color:var(--dim); user-select:none; white-space:nowrap; min-height:28px;
+    flex:0 0 auto; display:flex; justify-content:space-between; align-items:center; gap:10px;
+    padding:0 8px 0 10px; height:34px; min-height:34px;
+    background:#2f3033; border-bottom:1px solid #1b1b1b;
+    font-size:12px; color:#c8c8c8; user-select:none; white-space:nowrap;
   }
-  #barl{display:flex; align-items:baseline; gap:8px; overflow:hidden; text-overflow:ellipsis}
-  #barl b{color:var(--bright); font-weight:600; letter-spacing:.14em}
-  #ver{color:var(--dim)}
-  #barr{display:flex; align-items:center; gap:10px; flex-shrink:0}
+  #barl{display:flex; align-items:center; gap:8px; overflow:hidden; text-overflow:ellipsis}
+  .appicon{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:18px; height:18px; background:#141516; border:1px solid #5b5c60;
+    color:#e8e8e8; font:700 9px/1 var(--mono); letter-spacing:0; flex-shrink:0;
+  }
+  #barl b{color:#f2f2f2; font-weight:600; font-size:12px; letter-spacing:.02em}
+  #ver{color:#9a9c9f; font-size:11px}
+  #barr{display:flex; align-items:center; gap:6px; flex-shrink:0}
   .barbtn{
-    background:transparent; border:1px solid var(--line); color:var(--dim);
-    font:inherit; font-size:11px; padding:1px 7px; border-radius:0; cursor:pointer;
+    background:#3a3b3f; border:1px solid #56575b; color:#d0d1d3;
+    font:11px/1 var(--mono); padding:3px 7px; border-radius:3px;
+    cursor:pointer; height:22px;
   }
-  .barbtn:hover,.barbtn:focus-visible{color:var(--bright); border-color:var(--dim); outline:none}
+  .barbtn:hover,.barbtn:focus-visible{color:#fff; border-color:#8a8b8f; outline:none}
+  .wctls{display:flex; align-items:center; gap:6px; margin-left:2px}
+  .wbtn{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:22px; height:22px; border-radius:50%;
+    background:#3d3e42; border:1px solid #56575b; color:#e1e2e4;
+    font:11px/1 var(--mono); pointer-events:none; flex-shrink:0;
+  }
+  .wbtn.close{background:#5a3a3a; border-color:#765050; color:#f0e1e1}
 
   /* the terminal itself: scrollback + live results + prompt as the last line in flow */
   #term{
     flex:1 1 auto; min-height:0; min-width:0; overflow-y:auto; overflow-x:auto;
-    padding:10px 14px 10px; scrollbar-width:thin;
+    padding:8px 12px 10px; scrollbar-width:thin;
     scrollbar-color:#555 var(--bg);
     display:flex; flex-direction:column;
   }
   #term::-webkit-scrollbar{width:6px;height:6px}
   #term::-webkit-scrollbar-thumb{background:#555}
   #out{flex:0 0 auto}
-  .line{white-space:pre; padding:0; min-height:1.4em}
+  .line{white-space:pre; padding:0; min-height:1.38em}
   .line.idx{cursor:pointer}
   .line.idx:hover{background:rgba(131,148,150,.08)}
   .g{color:var(--fg)} .d{color:var(--dim)} .a{color:var(--yellow)} .w{color:var(--bright)}
@@ -102,17 +119,20 @@
 
   @media (max-width:760px){
     .line{white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word}
-    #term{overflow-x:hidden; padding:10px 10px 8px; font-size:clamp(12px, 3vw, 14px)}
+    #term{overflow-x:hidden; padding:8px 10px 8px; font-size:clamp(12px, 3vw, 13px)}
     #cmd{font-size:16px}
-    #bar{padding:5px 10px}
+    #bar{height:32px; min-height:32px; padding:0 6px 0 8px; gap:6px}
+    #barr{gap:4px}
+    .wctls{gap:4px}
+    .wbtn{width:20px; height:20px}
     #promptrow{padding-top:8px; padding-bottom:env(safe-area-inset-bottom,0)}
   }
 </style>
 </head>
 <body>
 <div id="bar">
-  <span id="barl"><b>INVC</b><span id="ver"></span></span>
-  <span id="barr"><button class="barbtn" id="keybtn" type="button" title="Set access token (only when the station requires one)">key</button></span>
+  <span id="barl"><span class="appicon" aria-hidden="true">&gt;_</span><b>invc</b><span id="ver"></span></span>
+  <span id="barr"><button class="barbtn" id="keybtn" type="button" title="Set access token (only when the station requires one)">key</button><span class="wctls" aria-hidden="true"><span class="wbtn">&#8211;</span><span class="wbtn">&#9633;</span><span class="wbtn close">&#10005;</span></span></span>
 </div>
 <div id="term">
   <div id="out" role="log" aria-live="polite" aria-label="terminal output"></div>

@@ -147,7 +147,7 @@ func TestParseStationOptionsAndWindowArgs(t *testing.T) {
 		}
 	}
 	args = chromiumWindowArgs("http://x/app", "profile", false)
-	if strings.Contains(strings.Join(args, " "), "--start-fullscreen") || !strings.Contains(strings.Join(args, " "), "--window-size=1180,780") {
+	if strings.Contains(strings.Join(args, " "), "--start-fullscreen") || !strings.Contains(strings.Join(args, " "), "--window-size=1024,640") {
 		t.Errorf("normal window args = %v", args)
 	}
 	if findChromium() == "" {

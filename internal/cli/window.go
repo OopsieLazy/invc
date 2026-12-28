@@ -29,7 +29,7 @@ func chromiumWindowArgs(url, profileDir string, fullscreen bool) []string {
 	if fullscreen {
 		args = append(args, "--start-fullscreen")
 	} else {
-		args = append(args, "--window-size=1180,780")
+		args = append(args, "--window-size=1024,640")
 	}
 	return args
 }
