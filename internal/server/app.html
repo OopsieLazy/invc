@@ -348,7 +348,8 @@
     {k:'settings',  d:'settings menu: names, departments, prompt, window, colours'},
     {k:'vim',       d:'edit settings.cfg in a vim-style text editor'},
     {k:'nano',      d:'edit settings.cfg in a nano-style text editor'},
-    {k:'clear',     d:'clear the terminal output'}
+    {k:'departments', d:'return to the department selector menu (aliases: department, dept, depts, home)'},
+    {k:'clear',     d:'clear output and return to the department selector menu'}
   ];
   var COMMAND_WORDS={}; COMMANDS.forEach(function(c){ COMMAND_WORDS[c.k]=true; });
   COMMAND_WORDS['search']=true; COMMAND_WORDS['ls']=true; COMMAND_WORDS['l']=true;
@@ -358,6 +359,7 @@
   COMMAND_WORDS['countlog']=true; COMMAND_WORDS['examine']=true; COMMAND_WORDS['inspect']=true;
   COMMAND_WORDS['x']=true; COMMAND_WORDS['verify']=true;
   COMMAND_WORDS['settings']=true; COMMAND_WORDS['vim']=true; COMMAND_WORDS['nano']=true;
+  ['department','departments','dept','depts','home'].forEach(function(w){ COMMAND_WORDS[w]=true; });
 
   var GHOST_EXAMPLES=[
     'add "10k resistor" x50 @1101',
@@ -1044,11 +1046,9 @@
   async function run(line){
     line=String(line||'').trim(); if(!line || busy) return;
     var low=line.toLowerCase();
-    if(low==='clear'||low==='cls'){
-      out.textContent=''; live.textContent=''; liveItems=[]; liveSel=-1; menuItems=[]; menuSel=-1;
-      viewSeq++; deptLoading=false; moreRow=null; view={kind:'home'};
-      clearBrowseSelection(); closeInspector(); currentBatch=0;
-      clearInput(); scrollBottom(); return;
+    if(low==='clear'||low==='cls'||low==='department'||low==='departments'||low==='/department'||low==='/departments'||low==='dept'||low==='depts'||low==='home'){
+      clearBrowseSelection(); clearLiveTimer(); closeMenu(); clearLive(); clearInput();
+      await loadHome(); return;
     }
     if(low==='key'){
       clearBrowseSelection(); closeMenu(); clearLive(); clearInput();
