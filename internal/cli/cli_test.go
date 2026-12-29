@@ -384,3 +384,137 @@ func TestQRMatrix(t *testing.T) {
 		t.Fatal("non-deterministic QR")
 	}
 }
+
+func TestLookAndCheckZorkWords(t *testing.T) {
+	a, db := testApp(t)
+	ctx := a.ctx()
+	if _, err := a.runLine(t, `add "10k resistor" x50 @1101`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.runLine(t, `add "ceramic cap" x5 @1101`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.runLine(t, `add "ESP32 DevKit" x2 @1601 --min 2`); err != nil {
+		t.Fatal(err)
+	}
+
+	// look: shelves map, item info, scopes, bins, search and aliases.
+	for _, line := range []string{"look", "look around", "look about", "look map"} {
+		out, err := a.runLine(t, line)
+		if err != nil || !strings.Contains(out, "ELECTRICAL") || !strings.Contains(out, "TOOLS") {
+			t.Fatalf("%q out=%q err=%v", line, out, err)
+		}
+	}
+	for _, line := range []string{"look C-001", "look at C-001", "look at the C-001", "examine C-001", "inspect C-001", "x C-001", "look up C-001"} {
+		out, err := a.runLine(t, line)
+		if err != nil || !strings.Contains(out, "10k resistor") || !strings.Contains(out, "bin      1101") {
+			t.Fatalf("%q out=%q err=%v", line, out, err)
+		}
+	}
+	if out, err := a.runLine(t, "look 1"); err != nil || !strings.Contains(out, "10k resistor") || !strings.Contains(out, "ESP32 DevKit") {
+		t.Fatalf("look dept out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "look 16"); err != nil || !strings.Contains(out, "ESP32 DevKit") {
+		t.Fatalf("look section out=%q err=%v", out, err)
+	}
+	for _, line := range []string{"look 1601", "look in bin 1601", "look in drawer 1601", "look at bin 1601"} {
+		out, err := a.runLine(t, line)
+		if err != nil || !strings.Contains(out, "bin 1601") || !strings.Contains(out, "ESP32 DevKit") {
+			t.Fatalf("%q out=%q err=%v", line, out, err)
+		}
+	}
+	if out, err := a.runLine(t, "look 1101"); err != nil || !strings.Contains(out, "10k resistor") || !strings.Contains(out, "ceramic cap") {
+		t.Fatalf("look multi bin out=%q err=%v", out, err)
+	}
+	for _, line := range []string{"look 10k resistor", "look for 10k", "look up 10k resistor", "look at the 10k resistor"} {
+		out, err := a.runLine(t, line)
+		if err != nil || !strings.Contains(out, "C-001") || !strings.Contains(out, "10k resistor") {
+			t.Fatalf("%q out=%q err=%v", line, out, err)
+		}
+	}
+	if out, err := a.runLine(t, "look up INV:1601"); err != nil || !strings.Contains(out, "ESP32 DevKit") {
+		t.Fatalf("look scan code out=%q err=%v", out, err)
+	}
+	if _, err := a.runLine(t, "look at"); err == nil {
+		t.Fatal("look at without a target should fail")
+	}
+
+	// check: read-only audit, low/health summaries, optional count and aliases.
+	out, err := a.runLine(t, "check C-003")
+	if err != nil || !strings.Contains(out, "stock    2 pcs") || !strings.Contains(out, "min 2") || !strings.Contains(out, "LOW") || !strings.Contains(out, "counted  never") || !strings.Contains(out, "counts   none recorded") {
+		t.Fatalf("check C-003 out=%q err=%v", out, err)
+	}
+	if it, _ := db.Item(ctx, 3); it.Qty != 2 || it.CountedAt != nil {
+		t.Fatalf("check read-only changed item: %+v", it)
+	}
+	for _, line := range []string{"check", "check low", "check all"} {
+		out, err := a.runLine(t, line)
+		if err != nil || !strings.Contains(out, "ESP32 DevKit") || !strings.Contains(out, "LOW") {
+			t.Fatalf("%q out=%q err=%v", line, out, err)
+		}
+	}
+	if out, err := a.runLine(t, "check health"); err != nil || !strings.Contains(out, "health: OK") {
+		t.Fatalf("check health out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "check bin 1101"); err != nil || !strings.Contains(out, "bin 1101") || !strings.Contains(out, "10k resistor") || !strings.Contains(out, "ceramic cap") {
+		t.Fatalf("check multi bin out=%q err=%v", out, err)
+	}
+	if _, err := a.runLine(t, "check bin 1101 5"); err == nil || !strings.Contains(err.Error(), "name a C-ID") {
+		t.Fatalf("check multi bin actual err=%v", err)
+	}
+	if out, err := a.runLine(t, "check 1601 9"); err != nil || !strings.Contains(out, "counted C-003 ESP32 DevKit: 9 (was 2)") {
+		t.Fatalf("check bin actual out=%q err=%v", out, err)
+	}
+	if it, _ := db.Item(ctx, 3); it.Qty != 9 || it.CountedAt == nil {
+		t.Fatalf("check actual did not persist: %+v", it)
+	}
+	if out, err := a.runLine(t, "check C-003"); err != nil || !strings.Contains(out, "stock    9 pcs") || !strings.Contains(out, "counts:") || !strings.Contains(out, "expected 2, actual 9  (+7)") {
+		t.Fatalf("check C-003 after count out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "verify on the C-003"); err != nil || !strings.Contains(out, "ESP32 DevKit") || !strings.Contains(out, "counts:") {
+		t.Fatalf("verify alias out=%q err=%v", out, err)
+	}
+	if _, err := a.runLine(t, "check on C-003 4"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := a.runLine(t, "check C-003"); err != nil || !strings.Contains(out, "stock    4 pcs") || !strings.Contains(out, "expected 9, actual 4  (-5)") || !strings.Contains(out, "expected 2, actual 9") {
+		t.Fatalf("check history out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "check 10k resistor"); err != nil || !strings.Contains(out, "10k resistor") || !strings.Contains(out, "stock    50 pcs") {
+		t.Fatalf("check by name out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "check 10k resistor 47"); err != nil || !strings.Contains(out, "counted C-001 10k resistor: 47 (was 50)") {
+		t.Fatalf("check by name actual out=%q err=%v", out, err)
+	}
+	if it, _ := db.Item(ctx, 1); it.Qty != 47 {
+		t.Fatalf("check by name actual qty=%d", it.Qty)
+	}
+	// check's count is transactional/undoable like count.
+	if _, err := a.runLine(t, "undo"); err != nil {
+		t.Fatal(err)
+	}
+	if it, _ := db.Item(ctx, 1); it.Qty != 50 {
+		t.Fatalf("undo check count qty=%d, want 50", it.Qty)
+	}
+	if _, err := a.runLine(t, "check C-002 -1"); err == nil || !strings.Contains(err.Error(), "non-negative") {
+		t.Fatalf("negative actual err=%v", err)
+	}
+	if _, err := a.runLine(t, "check C-999"); err == nil {
+		t.Fatal("check missing item should fail")
+	}
+	if _, err := a.runLine(t, `add "widget alpha" x1 @1201`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.runLine(t, `add "widget beta" x1 @1202`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.runLine(t, "check widget"); err == nil || !strings.Contains(err.Error(), "matches 2 items") {
+		t.Fatalf("ambiguous check err=%v", err)
+	}
+	if out, err := a.runLine(t, "check 9999"); err != nil || !strings.Contains(out, "empty") {
+		t.Fatalf("check empty bin out=%q err=%v", out, err)
+	}
+	if _, err := a.runLine(t, "check 9999 1"); err == nil {
+		t.Fatal("check actual on empty bin should fail")
+	}
+}

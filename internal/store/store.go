@@ -202,6 +202,8 @@ type Store interface {
 	// cycle count
 	RecordCount(ctx context.Context, cid int64, actual int, scope string) (Item, error)
 	CountLog(ctx context.Context, limit int) ([]CountEntry, error)
+	// CountLogFor returns one item's count history, newest first.
+	CountLogFor(ctx context.Context, cid int64, limit int) ([]CountEntry, error)
 
 	// maintenance
 	MergeItems(ctx context.Context, keep, drop int64) error

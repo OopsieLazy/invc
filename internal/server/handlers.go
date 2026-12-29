@@ -23,6 +23,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/items/{cid}", s.deleteItem)
 	mux.HandleFunc("POST /api/v1/items/{cid}/qty", s.adjustQty)
 	mux.HandleFunc("POST /api/v1/items/{cid}/count", s.recordCount)
+	mux.HandleFunc("GET /api/v1/items/{cid}/countlog", s.countLogFor)
 	mux.HandleFunc("GET /api/v1/countlog", s.countLog)
 	mux.HandleFunc("GET /api/v1/bins/next", s.nextBin)
 
@@ -312,6 +313,24 @@ func (s *Server) countLog(w http.ResponseWriter, r *http.Request) {
 		limit = *v
 	}
 	rows, err := s.St.CountLog(r.Context(), limit)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rows)
+}
+
+func (s *Server) countLogFor(w http.ResponseWriter, r *http.Request) {
+	cid, err := pathInt(r, "cid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	limit := 20
+	if v, err := intParam(r, "limit"); err == nil && v != nil {
+		limit = *v
+	}
+	rows, err := s.St.CountLogFor(r.Context(), cid, limit)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return

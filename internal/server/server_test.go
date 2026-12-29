@@ -83,7 +83,8 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 		if resp.StatusCode != 200 || !strings.Contains(body, "<title>INVC</title>") ||
 			!strings.Contains(body, `id="cmd"`) || !strings.Contains(body, `id="promptrow"`) ||
 			!strings.Contains(body, `id="inspector"`) || !strings.Contains(body, `aria-label="Item details"`) ||
-			!strings.Contains(body, "enter fullscreen") || !strings.Contains(body, `low==='fullscreen'`) {
+			!strings.Contains(body, "enter fullscreen") || !strings.Contains(body, `low==='fullscreen'`) ||
+			!strings.Contains(body, "view shelves, item, bin or search") || !strings.Contains(body, "audit stock & counts") {
 			t.Fatalf("app page %s status=%d", appPath, resp.StatusCode)
 		}
 		if strings.Contains(body, "http://") || strings.Contains(body, "https://") {
@@ -352,6 +353,12 @@ func TestRemoteStoreAndPhoneAdditionsAreVisible(t *testing.T) {
 	}
 	if got := run("count C-002 9"); !strings.Contains(got, "counted") {
 		t.Fatalf("remote count = %q", got)
+	}
+	if got := run("check C-002"); !strings.Contains(got, "stock") || !strings.Contains(got, "expected") {
+		t.Fatalf("remote check = %q", got)
+	}
+	if got := run("look C-001"); !strings.Contains(got, "10k resistor") {
+		t.Fatalf("remote look = %q", got)
 	}
 	if got := run("map"); !strings.Contains(got, "ELECTRICAL") {
 		t.Fatalf("remote map = %q", got)

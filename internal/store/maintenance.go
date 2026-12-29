@@ -65,11 +65,30 @@ func (s *SQLite) CountLog(ctx context.Context, limit int) ([]CountEntry, error) 
 	if limit <= 0 || limit > MaxLimit {
 		limit = 100
 	}
-	rows, err := s.db.QueryContext(ctx, `
+	return s.countLog(ctx, `
 		SELECT c.id, c.ts, c.cid, COALESCE(i.name,'(deleted)'), c.expected, c.actual, c.scope
 		  FROM countlog c
 		  LEFT JOIN items i ON i.cid = c.cid
 		 ORDER BY c.id DESC LIMIT ?`, limit)
+}
+
+// CountLogFor returns one item's cycle-count history, newest first. The
+// (cid, ts) index keeps item checks quick even when the shop-wide countlog has
+// years of entries.
+func (s *SQLite) CountLogFor(ctx context.Context, cid int64, limit int) ([]CountEntry, error) {
+	if limit <= 0 || limit > MaxLimit {
+		limit = 20
+	}
+	return s.countLog(ctx, `
+		SELECT c.id, c.ts, c.cid, COALESCE(i.name,'(deleted)'), c.expected, c.actual, c.scope
+		  FROM countlog c
+		  LEFT JOIN items i ON i.cid = c.cid
+		 WHERE c.cid = ?
+		 ORDER BY c.ts DESC, c.id DESC LIMIT ?`, cid, limit)
+}
+
+func (s *SQLite) countLog(ctx context.Context, query string, args ...any) ([]CountEntry, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

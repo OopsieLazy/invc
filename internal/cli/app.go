@@ -103,6 +103,10 @@ func (a *App) Exec(args []string) error {
 		return a.cmdMap()
 	case "info", "show":
 		return a.cmdInfo(rest)
+	case "look", "examine", "inspect", "x":
+		return a.cmdLook(rest)
+	case "check", "verify":
+		return a.cmdCheck(rest)
 	case "move":
 		return a.cmdMove(rest)
 	case "edit":
@@ -478,6 +482,8 @@ func (a *App) help() {
 	a.println("  list [1|15|1101]         list inventory, dept, section, or bin")
 	a.println("  low [scope]              items at or below minimum")
 	a.println("  info <C-ID|bin>          full detail card")
+	a.println("  look [at|in|for] <ref>   shelves / item / bin / search (examine, inspect, x)")
+	a.println("  check [on] <ref> [actual] audit stock & count history; actual records a count")
 	a.println("  move <C-ID> <bin>        re-bin an item")
 	a.println("  edit <C-ID> field=value  change name/bin/qty/min/value/pkg/part/supplier/notes")
 	a.println("  del <C-ID>               delete (undo puts it back with the same C-ID)")

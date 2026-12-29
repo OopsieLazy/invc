@@ -386,6 +386,16 @@ func (s *Store) CountLog(ctx context.Context, limit int) ([]store.CountEntry, er
 	return out, err
 }
 
+func (s *Store) CountLogFor(ctx context.Context, cid int64, limit int) ([]store.CountEntry, error) {
+	var out []store.CountEntry
+	v := url.Values{}
+	if limit > 0 {
+		v.Set("limit", strconv.Itoa(limit))
+	}
+	err := s.do(ctx, http.MethodGet, "items/"+strconv.FormatInt(cid, 10)+"/countlog", v, nil, &out)
+	return out, err
+}
+
 func (s *Store) MergeItems(ctx context.Context, keep, drop int64) error {
 	return s.do(ctx, http.MethodPost, "items/merge", nil, map[string]int64{"keep": keep, "drop": drop}, nil)
 }

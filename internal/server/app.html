@@ -206,6 +206,8 @@
     {k:'list',      d:'list inventory / dept / section / bin — list 15', fill:'list '},
     {k:'low',       d:'items at or below minimum', fill:'low '},
     {k:'info',      d:'full detail card — info C-001', fill:'info '},
+    {k:'look',      d:'view shelves, item, bin or search — look C-001 or look in 1101', fill:'look '},
+    {k:'check',     d:'audit stock & counts, or record a count — check C-001 [actual]', fill:'check '},
     {k:'take',      d:'take stock off the shelf — take C-001 5', fill:'take '},
     {k:'stock',     d:'put stock back — stock C-001 20', fill:'stock '},
     {k:'move',      d:'move item to another bin — move C-001 1102', fill:'move '},
@@ -246,7 +248,8 @@
   COMMAND_WORDS['rm']=true; COMMAND_WORDS['delete']=true; COMMAND_WORDS['u']=true;
   COMMAND_WORDS['log']=true; COMMAND_WORDS['iam']=true; COMMAND_WORDS['proj']=true;
   COMMAND_WORDS['projects']=true; COMMAND_WORDS['add-stock']=true; COMMAND_WORDS['cls']=true;
-  COMMAND_WORDS['countlog']=true;
+  COMMAND_WORDS['countlog']=true; COMMAND_WORDS['examine']=true; COMMAND_WORDS['inspect']=true;
+  COMMAND_WORDS['x']=true; COMMAND_WORDS['verify']=true;
 
   var GHOST_EXAMPLES=[
     'add "10k resistor" x50 @1101',
@@ -256,6 +259,8 @@
     'edit C-001 value=10k',
     'del C-001',
     'info C-001',
+    'look C-001',
+    'check C-001',
     'find 10k resistor',
     'labels -o labels.html',
     'project new drone',
