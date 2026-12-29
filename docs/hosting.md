@@ -97,20 +97,23 @@ Use HTTPS on the public side. The scan page needs a secure context for the camer
 5. On a laptop CLI: `invc config server https://<name>:8139/invc`, `invc config token ...`.
    Every command then reads/writes the same store; phone additions appear immediately.
 
-## Station application window (v0.1.4)
+## Station application window
 
 `invc station` is the station-PC app. It owns the local SQLite database, starts the
 embedded HTTP/scan/update server in-process, and opens the embedded command window
-(`<base>/app`) in Chromium/Edge app mode — a dedicated `INVC` window with the same
-cmd-style UI approach as the original INV.OS (no graph/browser dashboard, no Qt or
-CGO dependency). The window has a fixed header (version, counts, server URL, DB),
-structured scrollback command blocks, a welcome/scan-link panel, `invc> ` prompt,
-↑/↓ history, Tab completion, `clear`, and a `key` token bar. Commands go to
-`POST <base>/api/v1/command` and execute through the exact same Go CLI dispatcher.
+(`<base>/app`) in Chromium/Edge app mode — a dedicated `INVC` window with the
+original INV.OS terminal-shell interactions on a pure-black pane (no graph/browser
+dashboard, no in-page titlebar or decorative window controls, no Qt or CGO
+dependency). The window has a department-index home with a COMMANDS row, scrolling
+output with clickable C-ID rows, live search, `/` command palette, ghost examples,
+block cursor, prompt in flow, Up/Down list navigation, Enter/Space activation,
+PageUp/PageDown scrolling, history/Tab/Ctrl keys, and a `key` command/token bar.
+Commands go to `POST <base>/api/v1/command` and execute through the exact same Go
+CLI dispatcher. Default window size is 1024×640.
 
 ```
 invc station                                   # loopback 127.0.0.1:8139 + app window
-invc station --fullscreen                      # window starts fullscreen
+invc station --fullscreen                      # fullscreen hides OS bar; Esc returns to 1024x640 window
 invc -db /srv/invc/invc.db station --base-path /invc --token <secret>
 invc station --addr 0.0.0.0:8139 --token <secret> --base-path /invc   # LAN/phone
 invc station --tui                             # native full-screen terminal UI (SSH/kiosk)
@@ -118,10 +121,19 @@ invc station --no-window                       # headless serve mode
 ```
 
 - `--fullscreen` (aliases `kiosk`, `fullscreen` commands) passes
-  `--start-fullscreen` to Chromium/Edge. `scripts/invc-station.sh` is the Linux
-  fullscreen launcher (`invc station --fullscreen`); `deploy/invc-station.desktop`
-  is a desktop entry. **Chromium/Chrome/Edge must be installed for the dedicated
-  app window**; if none is found the OS default browser opens the same UI URL.
+  `--start-fullscreen` (plus `--window-size=1024,640` so leaving fullscreen
+  restores that size) to Chromium/Edge. In fullscreen the window covers the whole
+  screen and hides the OS taskbar/title bar. Because Chromium ignores Esc for a
+  browser-level fullscreen window, the page catches Esc when nothing is left to
+  clear and calls `POST <base>/api/v1/window/fullscreen` `{fullscreen:false}`; the
+  station sends its window's native fullscreen key (F11 on Windows; `xdotool` on
+  Linux; System Events on macOS) and returns to the normal 1024x640 window.
+  Native F11 / Ctrl+Cmd+F remains a fallback. `scripts/invc-station.sh` is the
+  Linux fullscreen launcher (`invc station --fullscreen`);
+  `deploy/invc-station.desktop` is a desktop entry. **Chromium/Chrome/Edge must be
+  installed for the dedicated app window**; if none is found the OS default
+  browser opens the same UI URL (Esc fullscreen control then reports that it
+  needs a dedicated window).
 - The app keeps running until Ctrl+C / the process or service is stopped (closing
   the window does not kill the server; matching the original launcher model).
 - `--tui` keeps the v0.1.3 native terminal UI (alternate screen, status header,

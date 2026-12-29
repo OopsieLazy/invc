@@ -1,6 +1,8 @@
 # ADR 0013 — Linux terminal window chrome and sizing
 
-- **Status:** Accepted / Implemented (2026-12-28, v0.1.9)
+- **Status:** Accepted / Implemented (2026-12-28, v0.1.9); **superseded in part by
+  ADR 0014 (v0.2.0)** — the in-page Linux titlebar and decorative window controls
+  were removed and replaced by real fullscreen + Esc-to-windowed behaviour.
 - **Deciders:** Owner ("Want the ui to look like a linux terminal window, adjust
   sizing as needed"), Agent
 - **Related:** `internal/server/app.html`, `internal/cli/window.go`,

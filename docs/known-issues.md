@@ -1,4 +1,4 @@
-# Known issues and deliberate limits (v0.1.0)
+# Known issues and deliberate limits
 
 Honest limits are part of the contract. Nothing here is secretly "coming next
 week" unless listed in `roadmap.md`.
@@ -46,11 +46,15 @@ week" unless listed in `roadmap.md`.
 - **Windows background wrapper:** `install-windows-service.ps1` is a Task Scheduler
   at-logon wrapper, not a native Windows service executable; it was syntax-checked
   but not executed on a real Task Scheduler here.
-- **Window chrome:** the Linux-style titlebar app icon, title/version, `key`
-  button and three min/max/close glyphs are drawn inside the embedded page; the
-  window-control glyphs are decorative (real minimise/maximise/close come from the
-  Chromium/Edge app window / OS). A native shell (Qt/WebView) would be needed for
-  functional custom window buttons. Default non-fullscreen window is 1024×640.
+- **Station window chrome and fullscreen:** the embedded page draws no titlebar or
+  window-control glyphs; OS decoration comes from the Chromium/Edge app window
+  (default 1024×640), and `--fullscreen` hides the OS taskbar/title bar.
+  Leaving fullscreen with Esc uses a synthetic F11 to the station window on
+  Windows; on Linux it requires `xdotool` (X11/XWayland; native Wayland may
+  refuse it) and on macOS Accessibility permission for System Events. The
+  browser's own F11 (Linux/Windows) or Ctrl+Cmd+F (macOS) always works. Without a
+  dedicated Chromium/Edge window (default-browser fallback), the Esc endpoint
+  returns an error message and native fullscreen keys must be used.
 - **Platform scripts/CI:** Linux shell helpers (`install-linux.sh`,
   `invc-station.sh`) could not be executed on this Windows-only test host (no WSL
   distro); PowerShell installer syntax was parsed, not run against a user profile.

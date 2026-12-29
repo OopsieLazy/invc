@@ -5,11 +5,11 @@ audit. `docs/roadmap.md` records owner-approved milestones;
 this file records the ordered engineering phases, acceptance gates, effort and
 dependencies so another agent can pick up without chat history.
 
-**Current release line:** v0.1.x (Go, command-first, single binary, SQLite).
+**Current release line:** v0.2.x (Go, command-first, single binary, SQLite).
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-28 · v0.1.9)
+## Where we are now (updated 2026-12-28 · v0.2.0)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -22,7 +22,8 @@ future ADR.
 | 2.8 — Black cmd palette | **Done** (v0.1.6) | No blue; pure `#000000` cmd background, square corners, crisp monospace, hidden cursor while typing; screenshot/ADR 0009 |
 | 2.9 — Streamlined chrome | **Done** (v0.1.7) | Removed top stats banner and home intro/scan lines; no middle-dot separators; home starts at DEPARTMENTS; ADR 0010 |
 | 2.10 — Keyboard list nav + scheduled backups | **Done** (v0.1.8) | Arrow-key row selection + Enter/Space activation + PageUp/PageDown scroll in window; `--backup-dir/--backup-interval/--backup-keep` verified scheduled backups; ADR 0011/0012 |
-| 2.11 — Linux terminal window chrome | **Done** (v0.1.9) | GNOME-style dark titlebar (icon, invc, version, key, decorative min/max/close) + 13px black terminal pane; default 1024×640 window; ADR 0013 |
+| 2.11 — Linux terminal window chrome | **Done** (v0.1.9) | GNOME-style dark titlebar (icon, invc, version, key, decorative min/max/close) + 13px black terminal pane; default 1024×640 window; ADR 0013 (titlebar later superseded by ADR 0014) |
+| 2.12 — Fullscreen UX + codebase audit trim | **Done** (v0.2.0) | Real fullscreen hides OS bar; Esc returns to normal 1024×640 window via station window endpoint/F11; fake titlebar/controls removed; unused galaxy/bulk-update code trimmed; middle dots removed from CLI/scan output; stripped `/app` `/info` routing fixed; ADR 0014 |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
 | 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, Windows Task Scheduler service wrapper. Remaining: native Windows service binary, signing (blocked), GitHub release publish |
 
@@ -186,6 +187,27 @@ assets; responsive; cache-safe HTML.
 - [x] Default Chromium app window 1024×640 (fullscreen unchanged); test updated
 - [x] Playwright titlebar/sizing + existing UI/keyboard suites all pass; refreshed
       screenshot; ADR 0013 + review
+
+## Phase 2.12 — Fullscreen UX + codebase audit trim (done, v0.2.0)
+
+- [x] Remove the in-page Linux-style titlebar and decorative min/max/close glyphs;
+      terminal pane fills the window; `key` command opens the token bar; default
+      window remains 1024×640.
+- [x] `--fullscreen` passes `--start-fullscreen` + `--window-size=1024,640` (covers
+      screen, hides OS bar). Esc clears selection/menu/input first, then calls
+      `POST /api/v1/window/fullscreen {fullscreen:false}`; station switches its
+      Chromium/Edge window with native F11 (Windows verified end-to-end; Linux
+      `xdotool`, macOS System Events best effort; native F11/Ctrl+Cmd+F fallback).
+- [x] Audit trim: removed unused `SharedParts`/`/shared-parts` and
+      `BulkUpdate`/`ItemPatch`/`/items/bulk-update`, unused `App.UpdatedExe`,
+      placeholder `var _`, stale comments; replaced remaining middle dots in CLI
+      and scan-page output; fixed stripped-prefix `/app` and `/info` routing;
+      corrected station stop message.
+- [x] Documented why single-shop INVC stays on SQLite/does not need Postgres
+      (`docs/ARCHITECTURE.md`); `Store` seam keeps optional Postgres for future SaaS.
+- [x] Unit tests (window endpoint, stripped paths, window args), real fullscreen/Esc
+      e2e, Playwright UI/keyboard/scan suites, refreshed screenshot, ADR 0014 +
+      review, docs/changelog, cross-build 6 targets.
 
 ## Phase 3 — ML Scan Identifier (gated; owner approval required)
 

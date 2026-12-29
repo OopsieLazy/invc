@@ -1,5 +1,64 @@
 # Changelog
 
+## v0.2.0 — 2026-12-28
+
+Real fullscreen window with Esc-to-windowed, removal of in-page fake window chrome,
+and a full codebase audit/trim.
+
+### Changed
+
+- **Real fullscreen + Esc returns to normal mode:** `--fullscreen` still passes
+  `--start-fullscreen` (window covers the screen and hides the OS taskbar/title
+  bar), and now always passes `--window-size=1024,640` too so leaving fullscreen
+  restores the normal footprint. Pressing Esc with nothing left to clear
+  (selection/menu/input are cleared first) calls
+  `POST /api/v1/window/fullscreen {"fullscreen":false}`; the station sends its own
+  Chromium/Edge window's fullscreen key (F11 on Windows via `user32`, `xdotool` on
+  Linux, System Events on macOS; no-op if already windowed). Native F11 /
+  Ctrl+Cmd+F remain fallbacks.
+- **Removed the in-page Linux-style titlebar and decorative window controls**
+  (`#bar`, app icon, version, `key` button, `.wbtn` glyphs). The terminal pane now
+  fills the whole window; `key` remains a command that opens the token bar. The
+  README screenshot `docs/assets/app-window.png` was regenerated without the bar.
+- Replaced remaining visible middle-dot (`·`) separators in CLI output (`stats`,
+  `health`, `map`, help/usage, `serve` update summary) and the `/scan` page with
+  ` | `.
+- Station startup now says "press ctrl+c in this terminal to stop" (closing the
+  browser window still leaves the server running).
+
+### Removed / trimmed (audit)
+
+- Removed unused galaxy-view leftovers: `Store.SharedParts`, `SharedPart`,
+  `GET /api/v1/shared-parts`, and their SQLite/remote implementations.
+- Removed unused bulk-edit path: `Store.BulkUpdate`, `ItemPatch`,
+  `POST /api/v1/items/bulk-update`, remote implementation and dead validation
+  assertion (old databases' `bulkBefore` undo logs still replay).
+- Removed unused `App.UpdatedExe`, placeholder `var _ = context.Background`, and
+  fixed stale package/comments (`internal/cli`, `internal/store`).
+
+### Fixed
+
+- Stripped-prefix reverse-proxy requests for `/app` and `/info` now route when a
+  `--base-path` is configured (previously 404; `/` `/scan` `/api/...` worked).
+- `docs/api.md`, README, MANUAL, `docs/hosting.md`, `docs/known-issues.md`,
+  `docs/ARCHITECTURE.md` updated; added ADR 0014 and review. Documented why a
+  single-shop INVC does not need Postgres (Store seam keeps it optional for a
+  future multi-tenant SaaS only).
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all packages pass (new
+  tests for window fullscreen endpoint 400/501/200/500, stripped `/app` `/info`
+  `/scan`, and fullscreen args carrying both `--start-fullscreen` and
+  `--window-size=1024,640`).
+- Real Edge e2e on Windows: station fullscreen window `0,0..1920,1080` (taskbar
+  hidden; work area 1920x1040) -> Esc -> `10,10..1034,650` (1024x640) -> Esc
+  unchanged -> F11 -> `0,0..1920,1080` -> Esc -> `10,10..1034,650`.
+- Playwright v0.2.0 UI check, keyboard-nav suite and `/scan` frontend suite all
+  PASS; no fake titlebar/controls, pure-black term fills 1024x640, no middle dots,
+  no external requests/console errors.
+- Cross-build 6 targets into `dist/` with `SHA256SUMS` (`v0.2.0`).
+
 ## v0.1.9 — 2026-12-28
 
 Linux terminal window chrome and sizing for the station app window.

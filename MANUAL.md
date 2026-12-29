@@ -47,35 +47,40 @@ one-shot mode. `exit`/`quit` leaves; Ctrl+C stops `serve`.
 
 **Station application:** `invc station [serve options]` starts the local SQLite
 store and the embedded HTTP server in-process, then opens the embedded command UI
-(`<base>/app`) in its own Chromium/Edge app window titled `INVC` â€” the same
+(`<base>/app`) in its own Chromium/Edge app window titled `INVC` -- the same
 dedicated-window model as original INV.OS, with the original terminal shell
-interactions in a Linux-terminal window look: dark GNOME-style titlebar (app icon
-`>_`, `invc` title, version, key button, decorative min/max/close glyphs) over a
-pure-black terminal pane (no blue, square corners, crisp 13px monospace with
-ligatures disabled, restrained grey text with yellow warnings and red errors). The
-window has a department-index home screen with a COMMANDS row, scrolling output with colored line
-classes and clickable C-ID rows, live item search as you type, a `/` command
-palette (filter, fill or run), ghost example text and a block cursor on the empty
-prompt, and the prompt as the last line of output (not a pinned bar). Keyboard
-list navigation: Up/Down select department, list, live and menu rows (selected row
-scrolls into view), Enter or Space activates the selected row, PageUp/PageDown
-scroll the terminal, Esc clears selection first, and Space types normally when
-nothing is selected. Type `help` for all commands; `clear` clears output; Up/Down
-history; Tab completes commands; Ctrl+L/U/W/A/E line keys; Esc closes palette/live
-results or clears the line. Every command goes to `POST <base>/api/v1/command` and
+interactions on a pure-black terminal pane that fills the whole window (no blue,
+no in-page OS/titlebar, square corners, crisp 13px monospace with ligatures
+disabled, restrained grey text with yellow warnings and red errors). The window
+has a department-index home screen with a COMMANDS row, scrolling output with
+colored line classes and clickable C-ID rows, live item search as you type, a `/`
+command palette (filter, fill or run), ghost example text and a block cursor on
+the empty prompt, and the prompt as the last line of output (not a pinned bar).
+Keyboard list navigation: Up/Down select department, list, live and menu rows
+(selected row scrolls into view), Enter or Space activates the selected row,
+PageUp/PageDown scroll the terminal, and Space types normally when nothing is
+selected. Esc peels back one layer at a time: selection, then palette/live
+results, then typed input, then (when nothing is left to clear) it leaves
+fullscreen and returns to the normal 1024x640 window. Type `help` for all
+commands; `clear` clears output; Up/Down history; Tab completes commands;
+Ctrl+L/U/W/A/E line keys. Every command goes to `POST <base>/api/v1/command` and
 runs through the same Go CLI dispatcher. An access token can be set with the `key`
-button (stored only in that window profile).
+command (stored only in that window profile).
 
 Station flags (in addition to the `serve` options below): `--fullscreen` (alias
-`kiosk`/`fullscreen` command) starts the app window fullscreen; `--tui` (alias
-`tui`) runs the native full-screen terminal UI instead (alternate screen, header,
+`kiosk`/`fullscreen` command) starts the app window fullscreen, hiding the OS
+taskbar/title bar; Esc returns to the normal 1024x640 window. `--tui` (alias `tui`)
+runs the native full-screen terminal UI instead (alternate screen, header,
 scrollback, prompt) for SSH/kiosk TTYs or when no browser window is available;
 `--no-window` runs headless serve mode. On Linux `scripts/invc-station.sh` runs
-`invc station --fullscreen`. If no Chromium-family browser is found, station
-falls back to the default browser URL; closing the window does not stop the
-station server (use Ctrl+C/stop the process, as with the original launcher).
-Non-TTY stdin/stdout with `--tui` runs the same station server and command loop
-without ANSI redraws (scripts/tests).
+`invc station --fullscreen`. Leaving fullscreen with Esc works out of the box on
+Windows; on Linux it needs `xdotool` (macOS needs Accessibility permission for
+System Events), and the browser's own F11 (Linux/Windows) or Ctrl+Cmd+F (macOS)
+always works as a fallback. If no Chromium-family browser is found, station falls
+back to the default browser URL; closing the window does not stop the station
+server (use Ctrl+C/stop the process, as with the original launcher). Non-TTY
+stdin/stdout with `--tui` runs the same station server and command loop without
+ANSI redraws (scripts/tests).
 
 ---
 

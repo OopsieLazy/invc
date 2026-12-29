@@ -1,16 +1,17 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-28 · v0.1.9):**
+> **WHERE WE ARE (updated 2026-12-28 · v0.2.0):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
 > v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
-> keyboard list nav + scheduled backups, **v0.1.9 Linux terminal window chrome
-> (GNOME-style titlebar/app icon/decorative window controls, 13px terminal pane,
-> default 1024×640 window).** **Gated:** Phase 3 ML Scan Identifier (plan only;
-> owner approval needed). **Next up:** Phase 4 remaining (native Qt/WebView shell
-> for functional custom window controls optional, native Windows service
-> executable optional, signed builds blocked on owner certificate, GitHub release
-> publish). Detailed ordered phases, acceptance gates and non-goals:
+> keyboard list nav + scheduled backups, v0.1.9 Linux terminal window chrome,
+> **v0.2.0 real fullscreen (hides OS bar) + Esc returns to normal 1024×640 window;
+> fake in-page titlebar/controls removed; codebase audit trimmed galaxy/bulk-edit
+> leftovers, middle dots from CLI/scan output, stripped `/app` `/info` routing;
+> SQLite-vs-Postgres decision documented.** **Gated:** Phase 3 ML Scan Identifier
+> (plan only; owner approval needed). **Next up:** Phase 4 remaining (native
+> Windows service executable optional, signed builds blocked on owner certificate,
+> GitHub release publish). Detailed ordered phases, acceptance gates and non-goals:
 > [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
@@ -141,6 +142,21 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
   - 13px/1.38 terminal typography, tighter padding, inset outline, 32px mobile bar
   - default Chromium app window 1024×640; tests and screenshot refreshed
   - ADR 0013 + review; existing UI and keyboard Playwright suites still pass
+
+- [x] **M17 — Fullscreen UX + full codebase audit trim (v0.2.0)**
+  - removed in-page Linux titlebar + decorative window controls; terminal fills
+    the whole window; `key` command opens token bar; default 1024×640
+  - `--fullscreen` hides OS taskbar/titlebar; Esc returns to normal 1024×640 window
+    through `POST /api/v1/window/fullscreen` -> station sends native F11 (Windows
+    verified end-to-end; Linux/macOS best effort; native F11/Ctrl+Cmd+F fallback)
+  - trimmed dead galaxy `SharedParts`/`/shared-parts` and unused
+    `BulkUpdate`/`ItemPatch`/`/items/bulk-update`; unused `UpdatedExe`/`var _`;
+    stale comments; remaining middle dots in CLI/scan output; stripped `/app`
+    `/info` routing; honest stop message
+  - SQLite-vs-Postgres decision documented (no Postgres needed for one shop;
+    `Store` seam leaves it optional for a future multi-tenant SaaS)
+  - ADR 0014 + review; unit tests, real fullscreen/Esc e2e, Playwright suites,
+    refreshed screenshot, cross-build 6 targets
 
 ## Deferred / proposed next (owner decides)
 

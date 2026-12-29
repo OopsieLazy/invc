@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-26 (initial v0.1 branch-out session)
+**Last updated:** 2026-12-28 (v0.2.0 fullscreen UX + codebase audit trim)
 
 ## What exists and works
 
@@ -32,8 +32,8 @@
 - Co-hosting ready: loopback default, own port, `--base-path`, token, reverse proxy
   and systemd/Caddy/nginx templates in `deploy/`.
 - Docs + operating rules modeled on Ularis: `AGENTS.md`, `deepseek.md`, README,
-  MANUAL, architecture, roadmap, handoff, known issues, ADRs 0001–0004, review
-  note, development/hosting/updates/sync/scanning/skills docs, and `.opencode`
+  MANUAL, architecture, roadmap, handoff, known issues, ADRs 0001–0014, review
+  notes, development/hosting/updates/sync/scanning/skills docs, and `.opencode`
   skills `verify-invc` + `update-invc`.
 - Ularis bug fixed: desktop `auto_sync` no longer skips the server when local data
   is unchanged (root cause of Tailscale phone additions not reaching the
@@ -311,9 +311,44 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - ADR 0013 + review `docs/reviews/2026-12-28-linux-terminal-window-review.md`;
   annotated tag `v0.1.9`.
 
+## v0.2.0 verification — fullscreen UX + codebase audit trim (2026-12-28)
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all packages pass.
+  New tests: fullscreen window args include both `--start-fullscreen` and
+  `--window-size=1024,640`; window endpoint 400 missing field / 501 no window /
+  200 exit / 500 callback error; stripped-prefix `/app`, `/info`, `/scan` routes
+  200; app/scan HTML contain no middle-dot separators and app has no fake
+  `#bar`/`wbtn`.
+- Audit trims: removed unused `SharedParts`/`SharedPart`/`/api/v1/shared-parts`,
+  `BulkUpdate`/`ItemPatch`/`/api/v1/items/bulk-update` (SQLite+remote+handlers+
+  docs), unused `App.UpdatedExe`, placeholder `var _`, stale comments; replaced
+  remaining visible `·` in CLI (`map`/`stats`/`health`/usage/help/`serve`) and
+  `/scan` output with ` | `; stripped-prefix routing fixed; station stop message
+  made honest.
+- `scripts/build.ps1 -Version v0.2.0` cross-built 6 targets + `SHA256SUMS`.
+- Real Edge e2e (fresh temp profile/DB, `invc.exe` v0.2.0 `station --fullscreen`
+  on 127.0.0.1:8140): start rect `0,0..1920,1080` size 1920x1080 (screen
+  1920x1080, work area 1920x1040 -> taskbar hidden); Esc -> `10,10..1034,650`
+  size 1024x640; second Esc unchanged; F11 -> `0,0..1920,1080`; Esc ->
+  `10,10..1034,650`.
+- **Live station app** PID **36328**, Edge window title `INVC` (PID **31428**),
+  health `{"basePath":"/invc","ok":true,"service":"invc","version":"v0.2.0"}`;
+  UI `/invc/app`, scan `/invc/scan`; dev.db C-001 qty 50 bin 1101, C-002 qty 2
+  bin 1601 (2 items, 52 pcs, 1 low).
+- Playwright final suites against live v0.2.0 all PASS: no fake titlebar/window
+  chrome, term fills 1024x640 starting y=0, `key` opens token bar, windowed Esc
+  clears menu/input without calling window endpoint, no middle dots/external
+  requests/console errors; existing keyboard nav suite; `/scan` take/stock/count
+  suite. `docs/assets/app-window.png` refreshed (1024x640, no bar).
+- ADR 0014 + review `docs/reviews/2026-12-28-fullscreen-audit-review.md`; ADR 0013
+  marked superseded in part; README/MANUAL/hosting/known-issues/api/architecture/
+  BUILDPLAN/roadmap updated. Added `docs/ARCHITECTURE.md` storage-scale note: no
+  Postgres needed for single-shop inventory; `Store` seam leaves it optional for
+  future multi-tenant SaaS only.
+
 ## Next step
 
-Owner review of v0.1 INVC, then decide whether to:
+Owner review of v0.2 INVC, then decide whether to:
 1. try the real binary on a shop dataset (`import` / `add` / `labels` / `serve`
    behind Tailscale with `tailscale cert` and phone `/scan`),
 2. approve or defer the ML Scan Identifier phases in `docs/scanning.md`,

@@ -88,11 +88,32 @@ page, other CLI devices, and verified software updates.
   channel from the push handler. A verified pending update signals the main loop,
   which swaps the binary, shuts the listener down, spawns the new binary with the
   same arguments, and exits. The new process cleans `.old` on startup.
+- **Station window:** `invc station` starts the same local server in-process and
+  opens `<base>/app` in a dedicated Chromium/Edge `--app` window. The page talks
+  to the same `POST /api/v1/command` dispatcher. Fullscreen mode starts with
+  `--start-fullscreen` (hides the OS bar) and leaves fullscreen via
+  `POST /api/v1/window/fullscreen {fullscreen:false}`, which asks the launcher's
+  platform helper (`window_windows.go` / `window_other.go`) to send the browser's
+  own fullscreen key (F11) to the window; the page only calls it from Esc when no
+  selection/menu/input remains to clear. No in-page titlebar or fake window
+  controls exist.
 
 ## Data flow and storage
 
 - SQLite file is the source of truth; WAL gives concurrent readers plus one writer
-  and `busy_timeout` waits out contention.
+  and `busy_timeout` waits out contention. FTS5 search is indexed, list queries
+  paginate (`DefaultLimit` 200, `MaxLimit` 1000), and `Approx` live search stops at
+  `CountCap` (200) instead of counting every match.
+- **Scale and Postgres:** a single-shop inventory of this size does **not** need
+  Postgres. Even tens of thousands of items with a large search index fit
+  comfortably in SQLite; the shop has one writer (the station) and a handful of
+  readers (scanner phones, laptop CLI), which is exactly WAL's sweet spot.
+  Postgres would add a server daemon, credentials/backup/upgrade operations and
+  break the one-binary/no-runtime invariant while buying nothing for one shop.
+  The `Store` seam keeps a Postgres backend possible if INVC ever becomes a
+  multi-tenant SaaS (separate databases per tenant, not a rewrite of callers),
+  but that is not planned for the shop product. Prefer SQLite until measurements
+  on a real multi-writer/high-availability workload justify the new failure mode.
 - `log` is unbounded and doubles as the audit trail and undo stack. `undo` finds the
   newest reversible un-undone entry and replays its JSON payload in one transaction.
 - `backup` runs `VACUUM INTO` on the station to produce a consistent copy.

@@ -9,8 +9,9 @@ and verified update pushes.
 - Default listen: `http://127.0.0.1:8139`
 - With `--base-path /invc`, routes are under `http://127.0.0.1:8139/invc/api/v1/...`
   and `/invc/scan`.
-- The handler also accepts already-stripped `/api/v1/...` paths for proxies that
-  remove the prefix. Unrelated paths return `404`.
+- The handler also accepts already-stripped `/`, `/app`, `/scan`, `/info` and
+  `/api/v1/...` paths for proxies that remove the prefix. Unrelated paths return
+  `404`.
 - JSON request/response; UTF-8; errors are `{"error":"message"}` with an HTTP status.
 
 ## Authentication and headers
@@ -52,9 +53,11 @@ curl -s -H "X-INVC-Token: $TOKEN" "$BASE/api/v1/health"
 | method | path | body | response |
 | --- | --- | --- | --- |
 | POST | `/api/v1/command` | `{"input":"list"}` (max 16 KiB) | `{ok, output, error?, stats?}` — runs the same Go CLI dispatcher as the terminal; nested server commands (`serve`, `station`, `tui`, ...) are refused. |
+| POST | `/api/v1/window/fullscreen` | `{"fullscreen":false}` (max 1 KiB) | `{ok:true, fullscreen:false}` — station window mode only; switches the dedicated Chromium/Edge window between fullscreen and normal (Esc uses this to leave fullscreen). Returns `501` on headless `serve` or when no dedicated window exists. |
 
-The embedded window uses `GET api/v1/health`, `GET api/v1/stats`, and
-`POST api/v1/command`; it is self-contained (no external assets) and keeps the
+The embedded window uses same-origin `GET api/v1/depts`, `GET api/v1/items`,
+`GET api/v1/scan`, and `POST api/v1/command` (plus `POST api/v1/window/fullscreen`
+for fullscreen Esc); it is self-contained (no external assets) and keeps the
 optional access token in that window profile's localStorage (`invc.token`).
 
 ### Items
@@ -64,7 +67,6 @@ optional access token in that window profile's localStorage (`invc.token`).
 | GET | `/api/v1/items` | query `q`, `bin`, `dept`, `sec`, `low=1`, `sort=name\|bin\|qty\|updated`, `desc=1`, `limit`, `offset`, `approx=1` → `{rows,total,capped?}` |
 | POST | `/api/v1/items` | `{name, bin, qty, min, value, pkg, part, supplier, source, link, notes}` → 201 item |
 | POST | `/api/v1/items/bulk` | `{source, items:[...]}` (one transaction/undo; up to 64 MiB) → `{added}` |
-| POST | `/api/v1/items/bulk-update` | `{what, patches:[{cid, patch:{...}}]}` (one undo) → `{changed}` |
 | POST | `/api/v1/items/merge` | `{keep, drop}` (one undo; exact BOM restore) → `{ok:true}` |
 | GET | `/api/v1/items/{cid}` | item JSON |
 | PATCH | `/api/v1/items/{cid}` | partial fields: `name,bin,qty,min,value,pkg,part,supplier,source,link,notes`; invalid bins/quantities/names rejected 400 |
@@ -105,7 +107,6 @@ curl -s -X POST "$BASE/api/v1/items/1/qty" -H "X-INVC-Token: $TOKEN" \
 | PUT | `/api/v1/projects/{pid}/bom/{cid}` | `{need}` (≥1) |
 | DELETE | `/api/v1/projects/{pid}/bom/{cid}` | 204 |
 | POST | `/api/v1/projects/{pid}/build` | `{partial:false}`; shortage → 409 `{error, short:[...]}` and writes nothing; success `{taken, short}` |
-| GET | `/api/v1/shared-parts` | parts used by >1 project |
 
 ### Log, undo, meta
 
