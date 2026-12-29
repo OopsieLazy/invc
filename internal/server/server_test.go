@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"invc/internal/cli"
 	"invc/internal/config"
@@ -84,7 +85,8 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 			!strings.Contains(body, `id="cmd"`) || !strings.Contains(body, `id="promptrow"`) ||
 			!strings.Contains(body, `id="inspector"`) || !strings.Contains(body, `aria-label="Item bibliography"`) ||
 			!strings.Contains(body, "ITEM BIBLIOGRAPHY") || !strings.Contains(body, `id="photoinput"`) ||
-			!strings.Contains(body, "enter fullscreen") || !strings.Contains(body, `low==='fullscreen'`) ||
+			!strings.Contains(body, "toggle fullscreen") || !strings.Contains(body, `low==='fullscreen'`) ||
+			!strings.Contains(body, "return the station window to windowed mode") || !strings.Contains(body, "quitStation") ||
 			!strings.Contains(body, "view shelves, item, bin or search") || !strings.Contains(body, "audit stock & counts") ||
 			!strings.Contains(body, "CATEGORY") || !strings.Contains(body, "stored component") || !strings.Contains(body, "deptrow") ||
 			!strings.Contains(body, `id="editor"`) ||
@@ -190,6 +192,40 @@ func TestWindowFullscreenEndpoint(t *testing.T) {
 	}
 	if len(calls) != 2 || calls[0] != false || calls[1] != true {
 		t.Fatalf("window control calls = %v", calls)
+	}
+}
+
+func TestStationQuitEndpoint(t *testing.T) {
+	db := testStore(t)
+	srv := server.New(db)
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	post := func() (*http.Response, string) {
+		resp, err := http.Post(ts.URL+"/api/v1/station/quit", "application/json", strings.NewReader(`{}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		data, _ := io.ReadAll(resp.Body)
+		return resp, string(data)
+	}
+	if resp, _ := post(); resp.StatusCode != http.StatusNotImplemented {
+		t.Fatalf("no quit callback status = %d, want 501", resp.StatusCode)
+	}
+	quit := make(chan struct{}, 1)
+	srv.SetQuit(func() error {
+		quit <- struct{}{}
+		return nil
+	})
+	resp, body := post()
+	if resp.StatusCode != http.StatusOK || !strings.Contains(body, `"ok":true`) {
+		t.Fatalf("station quit = %d %s", resp.StatusCode, body)
+	}
+	select {
+	case <-quit:
+	case <-time.After(2 * time.Second):
+		t.Fatal("station quit callback was not invoked")
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"invc/internal/store"
 )
@@ -56,6 +57,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/scan", s.scanLookup)
 	mux.HandleFunc("POST /api/v1/command", s.runCommand)
 	mux.HandleFunc("POST /api/v1/window/fullscreen", s.windowFullscreen)
+	mux.HandleFunc("POST /api/v1/station/quit", s.stationQuit)
 	mux.HandleFunc("GET /api/v1/update/status", s.updateStatus)
 	mux.HandleFunc("POST /api/v1/update", s.pushUpdate)
 
@@ -784,6 +786,20 @@ func (s *Server) windowFullscreen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "fullscreen": *body.Fullscreen})
+}
+
+func (s *Server) stationQuit(w http.ResponseWriter, r *http.Request) {
+	quit := s.getQuit()
+	if quit == nil {
+		writeErr(w, http.StatusNotImplemented, errors.New("this station cannot quit itself (stop the server from its terminal)"))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	if f, ok := w.(http.Flusher); ok {
+		f.Flush()
+	}
+	// Let the response reach the page before the window/server shut down.
+	time.AfterFunc(80*time.Millisecond, func() { _ = quit() })
 }
 
 func (s *Server) infoPage(w http.ResponseWriter, r *http.Request) {

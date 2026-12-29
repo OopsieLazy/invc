@@ -55,7 +55,15 @@ func (a *App) cmdStation(args []string) error {
 		return winErr
 	}
 	ls.srv.SetWindowControl(win.SetFullscreen)
-	return a.runStationWindowLoop(ls, o, win, windowURL, activateCh, runCtx, stopUpdater)
+	quitCh := make(chan struct{}, 1)
+	ls.srv.SetQuit(func() error {
+		select {
+		case quitCh <- struct{}{}:
+		default:
+		}
+		return nil
+	})
+	return a.runStationWindowLoop(ls, o, win, windowURL, activateCh, quitCh, runCtx, stopUpdater)
 }
 
 type stationOptions struct {
@@ -104,7 +112,7 @@ func (a *App) activateStationUpdate(ls *localServer, o serveOptions) error {
 	return spawnSelf()
 }
 
-func (a *App) runStationWindowLoop(ls *localServer, o serveOptions, win *appWindow, windowURL string, activateCh chan struct{}, runCtx context.Context, stopUpdater context.CancelFunc) error {
+func (a *App) runStationWindowLoop(ls *localServer, o serveOptions, win *appWindow, windowURL string, activateCh chan struct{}, quitCh <-chan struct{}, runCtx context.Context, stopUpdater context.CancelFunc) error {
 	if !o.noUpdate {
 		go a.updaterLoop(runCtx, ls.mgr, o, ls.wakeCh, activateCh, a.printf)
 	}
@@ -130,6 +138,10 @@ func (a *App) runStationWindowLoop(ls *localServer, o serveOptions, win *appWind
 			return err
 		case <-sigCh:
 			a.println("\nshutting down…")
+			stopUpdater()
+			win.Close()
+			return ls.shutdown()
+		case <-quitCh:
 			stopUpdater()
 			win.Close()
 			return ls.shutdown()

@@ -43,6 +43,7 @@ type Server struct {
 	// browser-level fullscreen window started with --start-fullscreen).
 	windowMu      sync.RWMutex
 	windowControl func(fullscreen bool) error
+	quit          func() error
 }
 
 // New builds a Server with the given store.
@@ -60,6 +61,21 @@ func (s *Server) getWindowControl() func(fullscreen bool) error {
 	s.windowMu.RLock()
 	defer s.windowMu.RUnlock()
 	return s.windowControl
+}
+
+// SetQuit installs the station shutdown callback used by the window's
+// exit/quit command and Ctrl+C. Only the dedicated station process sets it;
+// headless serve returns 501 so a remote client cannot stop a shared server.
+func (s *Server) SetQuit(fn func() error) {
+	s.windowMu.Lock()
+	s.quit = fn
+	s.windowMu.Unlock()
+}
+
+func (s *Server) getQuit() func() error {
+	s.windowMu.RLock()
+	defer s.windowMu.RUnlock()
+	return s.quit
 }
 
 // NormalizeBasePath turns "", "/", "/invc/" into "" or "/invc".

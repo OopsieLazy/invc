@@ -344,12 +344,15 @@
     {k:'version',   d:'print version and source'},
     {k:'license',   d:'print licence'},
     {k:'key',       d:'set access token for this window'},
-    {k:'fullscreen', d:'enter fullscreen (Esc returns to window)'},
+    {k:'fullscreen', d:'toggle fullscreen (Esc also returns to window)'},
+    {k:'windowed',   d:'return the station window to windowed mode'},
     {k:'settings',  d:'settings menu: names, departments, prompt, window, colours'},
     {k:'vim',       d:'edit settings.cfg in a vim-style text editor'},
     {k:'nano',      d:'edit settings.cfg in a nano-style text editor'},
     {k:'departments', d:'return to the department selector menu (aliases: department, dept, depts, home)'},
-    {k:'clear',     d:'clear output and return to the department selector menu'}
+    {k:'clear',     d:'clear output and return to the department selector menu'},
+    {k:'exit',      d:'quit the station window and its local server'},
+    {k:'quit',      d:'quit the station window and its local server'}
   ];
   var COMMAND_WORDS={}; COMMANDS.forEach(function(c){ COMMAND_WORDS[c.k]=true; });
   COMMAND_WORDS['search']=true; COMMAND_WORDS['ls']=true; COMMAND_WORDS['l']=true;
@@ -359,7 +362,7 @@
   COMMAND_WORDS['countlog']=true; COMMAND_WORDS['examine']=true; COMMAND_WORDS['inspect']=true;
   COMMAND_WORDS['x']=true; COMMAND_WORDS['verify']=true;
   COMMAND_WORDS['settings']=true; COMMAND_WORDS['vim']=true; COMMAND_WORDS['nano']=true;
-  ['department','departments','dept','depts','home'].forEach(function(w){ COMMAND_WORDS[w]=true; });
+  ['department','departments','dept','depts','home','windowed','window','exit','quit'].forEach(function(w){ COMMAND_WORDS[w]=true; });
 
   var GHOST_EXAMPLES=[
     'add "10k resistor" x50 @1101',
@@ -485,6 +488,17 @@
         return res.json().catch(function(){return null;}).then(function(body){
           appendLine('window: '+((body&&body.error)||('HTTP '+res.status)),'d');
           scrollBottom();
+        });
+      }).catch(function(){});
+  }
+  function quitStation(){
+    clearLiveTimer(); closeMenu(); clearLive();
+    fetch(apiBase+'station/quit',{method:'POST',headers:headers(),body:'{}'})
+      .then(function(res){
+        if(res.ok) return null;
+        return res.json().catch(function(){return null;}).then(function(body){
+          appendLine('quit: '+((body&&body.error)||('HTTP '+res.status)),'d');
+          scrollBottom(); cmd.focus();
         });
       }).catch(function(){});
   }
@@ -1054,9 +1068,17 @@
       clearBrowseSelection(); closeMenu(); clearLive(); clearInput();
       showTokenBar(true); return;
     }
-    if(low==='fullscreen'){
-      clearBrowseSelection(); closeMenu(); clearLive(); clearInput();
-      requestWindowMode(true); return;
+    if(low==='fullscreen'||low==='/fullscreen'){
+      clearBrowseSelection(); clearLiveTimer(); closeMenu(); clearLive(); clearInput();
+      requestWindowMode(!isFullscreen()); return;
+    }
+    if(low==='windowed'||low==='/windowed'||low==='window'||low==='/window'){
+      clearBrowseSelection(); clearLiveTimer(); closeMenu(); clearLive(); clearInput();
+      requestWindowMode(false); return;
+    }
+    if(low==='exit'||low==='quit'||low==='/exit'||low==='/quit'){
+      clearBrowseSelection(); clearLiveTimer(); closeMenu(); clearLive(); clearInput();
+      quitStation(); return;
     }
     if(low==='settings'||low==='/settings'){
       clearBrowseSelection(); closeMenu(); clearLive(); clearInput();
@@ -1311,6 +1333,15 @@
     if(e.target===term || e.target.id==='out'){ scrollBottom(); cmd.focus(); }
   });
 
+  document.addEventListener('keydown',function(e){
+    if(e.ctrlKey && !e.altKey && !e.shiftKey && ((e.key==='c'||e.key==='C') || e.code==='KeyC')){
+      if(editorOpen) return;
+      var t=e.target;
+      if(t && (t.tagName==='TEXTAREA' || (t.tagName==='INPUT' && t.id!=='cmd'))) return;
+      e.preventDefault();
+      quitStation();
+    }
+  });
   loadSettings();
   clearInput(); updatePromptVisuals();
   loadHome();
