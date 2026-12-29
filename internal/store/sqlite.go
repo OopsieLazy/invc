@@ -39,17 +39,26 @@ type SQLite struct {
 func OpenSQLite(path string) (*SQLite, error) {
 	dsn := "file:" + url.PathEscape(path) +
 		"?_pragma=journal_mode(WAL)" + // concurrent readers alongside one writer
-		"&_pragma=busy_timeout(5000)" + // wait out a writer instead of erroring
+		// Wait out a long import or backup writer instead of failing a phone's take/stock.
+		"&_pragma=busy_timeout(30000)" +
 		"&_pragma=foreign_keys(1)" +
-		"&_pragma=synchronous(NORMAL)" // WAL + NORMAL is durable across app crashes
+		"&_pragma=synchronous(NORMAL)" + // WAL + NORMAL is durable across app crashes
+		// Start write transactions as BEGIN IMMEDIATE so two writers queue in
+		// busy_timeout instead of one failing when a deferred read upgrades to write.
+		"&_txlock=immediate"
 
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
 	// WAL gives us real read concurrency for the shop's tablets; writes still serialize
-	// inside SQLite and busy_timeout absorbs the contention.
+	// inside SQLite and busy_timeout absorbs the contention. Cap the pool so a big
+	// many-core host does not keep dozens of pure-Go SQLite connections (and their
+	// page caches) warm for a shop's handful of phones.
 	conns := runtime.NumCPU()
+	if conns > 16 {
+		conns = 16
+	}
 	if conns < 4 {
 		conns = 4
 	}
@@ -174,6 +183,37 @@ func (s *SQLite) tx(ctx context.Context, fn func(*sql.Tx) error) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// view runs a multi-statement read (a page count plus its rows, or the stats
+// aggregates) inside one DEFERRED read transaction on a pinned connection. In WAL
+// mode readers do not block the writer, and the count/rows cannot disagree because a
+// phone wrote between the two statements. We issue BEGIN DEFERRED explicitly because
+// the pool DSN sets _txlock=immediate for write transactions; database/sql BeginTx
+// would otherwise take a write lock for a read.
+func (s *SQLite) view(ctx context.Context, fn func(q queryer) error) error {
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "BEGIN DEFERRED"); err != nil {
+		return err
+	}
+	done := false
+	defer func() {
+		if !done {
+			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+		}
+	}()
+	if err := fn(conn); err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return err
+	}
+	done = true
+	return nil
 }
 
 func (s *SQLite) Close() error { return s.db.Close() }
@@ -342,28 +382,29 @@ func (s *SQLite) Items(ctx context.Context, q ItemQuery) (Page[Item], error) {
 		rowSQL = `SELECT ` + itemCols + from + where + ` ORDER BY ` + order + ` LIMIT ? OFFSET ?`
 	}
 
-	if err := s.db.QueryRowContext(ctx, countSQL, countArgs...).Scan(&page.Total); err != nil {
-		return page, err
-	}
-	if q.Approx && page.Total > CountCap {
-		page.Total, page.Capped = CountCap, true
-	}
-
-	rows, err := s.db.QueryContext(ctx, rowSQL, rowArgs...)
-	if err != nil {
-		return page, err
-	}
-	defer rows.Close()
-
-	page.Rows = make([]Item, 0, limit)
-	for rows.Next() {
-		it, err := scanItem(rows)
-		if err != nil {
-			return page, err
+	err := s.view(ctx, func(qr queryer) error {
+		if err := qr.QueryRowContext(ctx, countSQL, countArgs...).Scan(&page.Total); err != nil {
+			return err
 		}
-		page.Rows = append(page.Rows, it)
-	}
-	return page, rows.Err()
+		if q.Approx && page.Total > CountCap {
+			page.Total, page.Capped = CountCap, true
+		}
+		rows, err := qr.QueryContext(ctx, rowSQL, rowArgs...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		page.Rows = make([]Item, 0, limit)
+		for rows.Next() {
+			it, err := scanItem(rows)
+			if err != nil {
+				return err
+			}
+			page.Rows = append(page.Rows, it)
+		}
+		return rows.Err()
+	})
+	return page, err
 }
 
 // Item fetches one item by its permanent CID.
@@ -434,13 +475,6 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 		if err != nil {
 			return err
 		}
-		ins, err := tx.PrepareContext(ctx,
-			`INSERT INTO items(name,norm,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at)
-			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-		if err != nil {
-			return err
-		}
-		defer ins.Close()
 
 		// The CID is part of the searchable text, and SQLite hands it out only on
 		// insert. Reserving the block up front lets each row be written once instead
@@ -460,6 +494,28 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 		}
 		first = next
 
+		// Per-row FTS and shelf-counter triggers made a 100k-row import take ~57s.
+		// Inside this one write transaction we drop just the two INSERT triggers,
+		// bulk-load the rows, index the new CID block and merge its shelf counts in
+		// two set-based statements, then recreate the triggers before commit. SQLite
+		// DDL is transactional, so a rollback restores the triggers intact. The
+		// write transaction blocks other writers while the triggers are absent, so
+		// no concurrent insert can slip past the index.
+		if _, err := tx.ExecContext(ctx, `DROP TRIGGER items_fts_ai`); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DROP TRIGGER shelf_ai`); err != nil {
+			return err
+		}
+
+		ins, err := tx.PrepareContext(ctx,
+			`INSERT INTO items(name,norm,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at)
+			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		if err != nil {
+			return err
+		}
+		defer ins.Close()
+
 		for _, it := range items {
 			it.CID = next
 			hay := Norm(strings.Join([]string{
@@ -476,6 +532,40 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 			next++
 		}
 		last = next - 1
+
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO items_fts(rowid, norm) SELECT cid, norm FROM items WHERE cid BETWEEN ? AND ?`,
+			first, last); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO shelf_counts(dept, digit, items, qty)
+			SELECT bin / 1000, (bin / 100) % 10, COUNT(*), SUM(qty)
+			  FROM items
+			 WHERE cid BETWEEN ? AND ?
+			 GROUP BY bin / 1000, (bin / 100) % 10
+			ON CONFLICT(dept, digit) DO UPDATE
+			   SET items = shelf_counts.items + excluded.items,
+			       qty   = shelf_counts.qty + excluded.qty`,
+			first, last); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			CREATE TRIGGER items_fts_ai AFTER INSERT ON items BEGIN
+			  INSERT INTO items_fts(rowid, norm) VALUES (new.cid, new.norm);
+			END`); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			CREATE TRIGGER shelf_ai AFTER INSERT ON items BEGIN
+			  INSERT INTO shelf_counts(dept, digit, items, qty)
+			       VALUES (new.bin / 1000, (new.bin / 100) % 10, 1, new.qty)
+			  ON CONFLICT(dept, digit) DO UPDATE
+			     SET items = shelf_counts.items + 1,
+			         qty   = shelf_counts.qty + new.qty;
+			END`); err != nil {
+			return err
+		}
 
 		undo, _ := json.Marshal(map[string]any{"from": first, "to": last})
 		return appendLog(ctx, tx, "import",
@@ -1224,31 +1314,33 @@ func (s *SQLite) Log(ctx context.Context, q LogQuery) (Page[LogEntry], error) {
 		where = " WHERE 1=1" + where
 	}
 
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM log`+where, args...).
-		Scan(&page.Total); err != nil {
-		return page, err
-	}
 	limit, offset := q.Limit, q.Offset
 	if limit <= 0 || limit > MaxLimit {
 		limit = 20
 	}
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, ts, op, text, cid, operator, undo IS NOT NULL, undone
-		   FROM log`+where+` ORDER BY id DESC LIMIT ? OFFSET ?`,
-		append(append([]any{}, args...), limit, offset)...)
-	if err != nil {
-		return page, err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var e LogEntry
-		if err := rows.Scan(&e.ID, &e.TS, &e.Op, &e.Text, &e.CID, &e.Operator, &e.Undoable, &e.Undone); err != nil {
-			return page, err
+	err := s.view(ctx, func(q1 queryer) error {
+		if err := q1.QueryRowContext(ctx, `SELECT COUNT(*) FROM log`+where, args...).
+			Scan(&page.Total); err != nil {
+			return err
 		}
-		page.Rows = append(page.Rows, e)
-	}
-	return page, rows.Err()
+		rows, err := q1.QueryContext(ctx,
+			`SELECT id, ts, op, text, cid, operator, undo IS NOT NULL, undone
+			   FROM log`+where+` ORDER BY id DESC LIMIT ? OFFSET ?`,
+			append(append([]any{}, args...), limit, offset)...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var e LogEntry
+			if err := rows.Scan(&e.ID, &e.TS, &e.Op, &e.Text, &e.CID, &e.Operator, &e.Undoable, &e.Undone); err != nil {
+				return err
+			}
+			page.Rows = append(page.Rows, e)
+		}
+		return rows.Err()
+	})
+	return page, err
 }
 
 // Undo reverses the most recent reversible mutation and marks it undone. Repeat to
@@ -1524,25 +1616,28 @@ func (s *SQLite) Stats(ctx context.Context) (Stats, error) {
 	var st Stats
 	// Item and piece totals come from the counter table; only the distinct-bin count
 	// needs the item index, and the low count is served by its partial index. None of
-	// the three touches a full row.
-	err := s.db.QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(items),0), COALESCE(SUM(qty),0) FROM shelf_counts`).
-		Scan(&st.Items, &st.Pieces)
+	// the three touches a full row. One read snapshot keeps the totals coherent while
+	// phones are writing.
+	err := s.view(ctx, func(q queryer) error {
+		if err := q.QueryRowContext(ctx,
+			`SELECT COALESCE(SUM(items),0), COALESCE(SUM(qty),0) FROM shelf_counts`).
+			Scan(&st.Items, &st.Pieces); err != nil {
+			return err
+		}
+		if err := q.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM (SELECT DISTINCT bin FROM items)`).Scan(&st.Bins); err != nil {
+			return err
+		}
+		if err := q.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM items WHERE qty <= min`).Scan(&st.Low); err != nil {
+			return err
+		}
+		if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM projects`).Scan(&st.Projects); err != nil {
+			return err
+		}
+		return q.QueryRowContext(ctx, `SELECT COUNT(*) FROM log`).Scan(&st.LogSize)
+	})
 	if err != nil {
-		return st, err
-	}
-	if err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM (SELECT DISTINCT bin FROM items)`).Scan(&st.Bins); err != nil {
-		return st, err
-	}
-	if err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM items WHERE qty <= min`).Scan(&st.Low); err != nil {
-		return st, err
-	}
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM projects`).Scan(&st.Projects); err != nil {
-		return st, err
-	}
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM log`).Scan(&st.LogSize); err != nil {
 		return st, err
 	}
 	// In WAL mode recent writes live in the -wal sidecar until a checkpoint, so the

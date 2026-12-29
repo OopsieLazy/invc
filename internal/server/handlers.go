@@ -60,7 +60,9 @@ func (s *Server) routes(mux *http.ServeMux) {
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
-	if _, err := s.St.Stats(r.Context()); err != nil {
+	// One tiny meta lookup verifies the store is readable without computing the
+	// full stats aggregate (which scans the inventory/log) on every health poll.
+	if _, err := s.St.Meta(r.Context(), "schema_version"); err != nil {
 		writeErr(w, http.StatusServiceUnavailable, err)
 		return
 	}

@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -119,6 +120,29 @@ func min(a, b int) int {
 		return a
 	}
 	return b
+}
+
+type healthOnlyStore struct{ store.Store }
+
+func (healthOnlyStore) Stats(context.Context) (store.Stats, error) {
+	return store.Stats{}, errors.New("health must not compute full stats")
+}
+
+func TestHealthIsLightweight(t *testing.T) {
+	db := testStore(t)
+	srv := server.New(healthOnlyStore{db})
+	srv.Version = "health-test"
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	resp, err := http.Get(ts.URL + "/api/v1/health")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(string(body), `"version":"health-test"`) {
+		t.Fatalf("lightweight health = %d %s", resp.StatusCode, body)
+	}
 }
 
 func TestWindowFullscreenEndpoint(t *testing.T) {

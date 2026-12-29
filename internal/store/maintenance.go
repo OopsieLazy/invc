@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -213,21 +214,50 @@ func plural(n int) string {
 
 // ── backup ──────────────────────────────────────────────────────────────────
 
-// Backup writes a consistent copy of the entire database to destPath.
+// Backup writes a consistent, verified copy of the entire database to destPath.
 //
 // It uses SQLite's own VACUUM INTO rather than copying the file, because copying a
 // live database can catch it mid-write and produce a backup that will not open. This
 // is safe to run while the shop is scanning and taking stock.
+//
+// The snapshot is written to a hidden sibling temp file, verified with
+// integrity_check, then renamed into place. A watcher or scheduled backup list never
+// sees a half-written or unverified `invc-backup-*.db` at the final path.
 func (s *SQLite) Backup(ctx context.Context, destPath string) error {
-	if _, err := s.db.ExecContext(ctx, `VACUUM INTO ?`, destPath); err != nil {
+	if _, err := os.Stat(destPath); err == nil {
+		return fmt.Errorf("backup destination %s already exists", destPath)
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("check backup destination %s: %w", destPath, err)
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(destPath), filepath.Base(destPath)+".tmp-*")
+	if err != nil {
+		return fmt.Errorf("create backup temp file: %w", err)
+	}
+	tmpName := tmp.Name()
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return fmt.Errorf("create backup temp file: %w", err)
+	}
+	// VACUUM INTO requires a path that does not exist yet.
+	if err := os.Remove(tmpName); err != nil {
+		return fmt.Errorf("prepare backup temp path: %w", err)
+	}
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if _, err := s.db.ExecContext(ctx, `VACUUM INTO ?`, tmpName); err != nil {
 		return fmt.Errorf("backup to %s: %w", destPath, err)
 	}
-	// A backup that cannot be opened or fails SQLite integrity_check is not a
-	// backup. Remove only the file VACUUM INTO just created on verification failure.
-	if err := verifyBackup(ctx, destPath); err != nil {
-		_ = os.Remove(destPath)
+	if err := verifyBackup(ctx, tmpName); err != nil {
 		return fmt.Errorf("backup verification failed for %s: %w", destPath, err)
 	}
+	if err := os.Rename(tmpName, destPath); err != nil {
+		return fmt.Errorf("publish backup %s: %w", destPath, err)
+	}
+	cleanup = false
 	return nil
 }
 

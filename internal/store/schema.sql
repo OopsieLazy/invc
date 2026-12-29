@@ -45,6 +45,11 @@ CREATE INDEX IF NOT EXISTS idx_items_bin  ON items(bin);
 CREATE INDEX IF NOT EXISTS idx_items_name ON items(name COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_items_bin_qty ON items(bin, qty);
 CREATE INDEX IF NOT EXISTS idx_items_low  ON items(bin) WHERE qty <= min;
+-- Full-size shop list sorts: satisfy the default shelf order and sort by qty/updated
+-- from the index instead of sorting every matching row in a temp B-tree.
+CREATE INDEX IF NOT EXISTS idx_items_bin_name ON items(bin, name COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_items_qty ON items(qty);
+CREATE INDEX IF NOT EXISTS idx_items_updated ON items(updated_at);
 
 -- Trigram FTS makes any fragment of 3+ characters an index lookup. Short fragments
 -- fall back to LIKE in SQLite queries, so search behavior is identical either way.
@@ -132,6 +137,10 @@ CREATE TABLE IF NOT EXISTS log (
 );
 CREATE INDEX IF NOT EXISTS idx_log_ts   ON log(ts DESC);
 CREATE INDEX IF NOT EXISTS idx_log_undo ON log(id DESC) WHERE undo IS NOT NULL AND undone = 0;
+-- Item history (inspector/info) and activity filtered by operator should stay index
+-- lookups as the audit log grows to hundreds of thousands of rows.
+CREATE INDEX IF NOT EXISTS idx_log_cid_id ON log(cid, id DESC);
+CREATE INDEX IF NOT EXISTS idx_log_operator_id ON log(operator COLLATE NOCASE, id DESC);
 
 CREATE TABLE IF NOT EXISTS countlog (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -142,3 +151,4 @@ CREATE TABLE IF NOT EXISTS countlog (
   scope    TEXT    NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_countlog_ts ON countlog(ts DESC);
+CREATE INDEX IF NOT EXISTS idx_countlog_cid_ts ON countlog(cid, ts DESC);
