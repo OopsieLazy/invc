@@ -56,7 +56,6 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/scan", s.scanLookup)
 	mux.HandleFunc("POST /api/v1/command", s.runCommand)
 	mux.HandleFunc("POST /api/v1/window/fullscreen", s.windowFullscreen)
-	mux.HandleFunc("POST /api/v1/window/control", s.windowControlAction)
 	mux.HandleFunc("GET /api/v1/update/status", s.updateStatus)
 	mux.HandleFunc("POST /api/v1/update", s.pushUpdate)
 
@@ -785,31 +784,6 @@ func (s *Server) windowFullscreen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "fullscreen": *body.Fullscreen})
-}
-
-func (s *Server) windowControlAction(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Action string `json:"action"`
-	}
-	if err := readJSON(w, r, &body, 1<<10); err != nil {
-		writeErr(w, http.StatusBadRequest, err)
-		return
-	}
-	action := strings.ToLower(strings.TrimSpace(body.Action))
-	if action != "minimize" && action != "close" {
-		writeErr(w, http.StatusBadRequest, errors.New("action must be minimize or close"))
-		return
-	}
-	control := s.getWindowAction()
-	if control == nil {
-		writeErr(w, http.StatusNotImplemented, errors.New("this station has no dedicated window to control"))
-		return
-	}
-	if err := control(action); err != nil {
-		writeErr(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "action": action})
 }
 
 func (s *Server) infoPage(w http.ResponseWriter, r *http.Request) {

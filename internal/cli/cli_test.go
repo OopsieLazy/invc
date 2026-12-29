@@ -454,7 +454,7 @@ func TestSettingsListGetSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"shop_name =", "operator = tester", "ui.prompt = \u203a", "ui.page_size = 100",
+		"shop_name =", "operator = tester", "ui.prompt = {operator}@{shop}>", "ui.page_size = 100",
 		"ui.title = Command Prompt - INVC", "ui.color.bg = #000000",
 		"dept.0 = GENERAL / CONSUMABLES", "dept.9 = TOOLS / MACHINES",
 	} {
@@ -502,6 +502,7 @@ func TestSettingsListGetSet(t *testing.T) {
 		"settings set ui.page_size 5",
 		"settings set ui.color.bg blue",
 		"settings set ui.prompt",
+		"settings set ui.prompt " + strings.Repeat("x", 81),
 		"settings set dept.10 NOPE",
 		"settings set dept.1",
 		"settings set unknown.key value",

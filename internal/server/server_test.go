@@ -87,7 +87,7 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 			!strings.Contains(body, "enter fullscreen") || !strings.Contains(body, `low==='fullscreen'`) ||
 			!strings.Contains(body, "view shelves, item, bin or search") || !strings.Contains(body, "audit stock & counts") ||
 			!strings.Contains(body, "CATEGORY") || !strings.Contains(body, "stored component") || !strings.Contains(body, "deptrow") ||
-			!strings.Contains(body, `id="winbar"`) || !strings.Contains(body, `id="editor"`) ||
+			!strings.Contains(body, `id="editor"`) ||
 			!strings.Contains(body, "settings.cfg") || !strings.Contains(body, "deptbanner") {
 			t.Fatalf("app page %s status=%d", appPath, resp.StatusCode)
 		}
@@ -190,36 +190,6 @@ func TestWindowFullscreenEndpoint(t *testing.T) {
 	}
 	if len(calls) != 2 || calls[0] != false || calls[1] != true {
 		t.Fatalf("window control calls = %v", calls)
-	}
-	// Titlebar minimize/close actions use their own callback and validation.
-	actPost := func(body string) (*http.Response, string) {
-		resp, err := http.Post(ts.URL+"/api/v1/window/control", "application/json", strings.NewReader(body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		data, _ := io.ReadAll(resp.Body)
-		return resp, string(data)
-	}
-	if resp, _ := actPost(`{"action":"minimize"}`); resp.StatusCode != http.StatusNotImplemented {
-		t.Fatalf("no window action status = %d, want 501", resp.StatusCode)
-	}
-	var actions []string
-	srv.SetWindowAction(func(action string) error {
-		actions = append(actions, action)
-		return nil
-	})
-	if resp, _ := actPost(`{"action":"bogus"}`); resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("bad window action status = %d, want 400", resp.StatusCode)
-	}
-	for _, act := range []string{"minimize", "close"} {
-		resp, body := actPost(`{"action":"` + act + `"}`)
-		if resp.StatusCode != http.StatusOK || !strings.Contains(body, `"ok":true`) {
-			t.Fatalf("window action %s = %d %s", act, resp.StatusCode, body)
-		}
-	}
-	if len(actions) != 2 || actions[0] != "minimize" || actions[1] != "close" {
-		t.Fatalf("window actions = %v", actions)
 	}
 }
 

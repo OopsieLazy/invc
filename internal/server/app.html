@@ -31,28 +31,6 @@
   }
   @media (prefers-reduced-motion:reduce){ .blink{animation:none !important; opacity:1 !important} }
 
-  /* Classic Command Prompt style OS bar (black/grey, sharp buttons). Hidden in
-     fullscreen so the terminal fills the screen. */
-  #winbar{
-    flex:0 0 auto; height:26px; min-height:26px; display:flex; align-items:center;
-    background:var(--title-bg); color:var(--title-fg); border-bottom:1px solid var(--title-border);
-    font:12px/1 var(--mono); user-select:none; padding-left:6px; gap:6px;
-  }
-  body.isfullscreen #winbar{display:none}
-  .winicon{
-    display:inline-flex; align-items:center; justify-content:center; width:24px; height:18px;
-    border:1px solid #555; background:#111; color:var(--title-fg); font:9px/1 var(--mono); flex:0 0 auto;
-    letter-spacing:-.04em;
-  }
-  #wintitle{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
-  .winspacer{flex:1 1 auto}
-  .winbtn{
-    width:42px; height:25px; border:0; background:transparent; color:var(--title-fg);
-    font:14px/1 var(--mono); cursor:pointer; padding:0;
-  }
-  .winbtn:hover,.winbtn:focus-visible{background:#2a2a2a; color:#fff; outline:none}
-  .winbtn.winclose:hover,.winbtn.winclose:focus-visible{background:#c42b1c; color:#fff}
-
   /* The terminal pane fills the remaining window; fullscreen removes the bar.
      Scrollbar styled like the classic grey/dark cmd scrollbar. */
   #stage{flex:1 1 auto; min-height:0; min-width:0; display:flex}
@@ -158,11 +136,10 @@
     column-gap:0; white-space:nowrap; align-items:baseline; padding:0 0;
     font-size:13px;
   }
-  .depthead span,.deptrow span{padding:1px 1ch 1px 0; border-right:1px solid #1f1f1f; overflow:hidden; text-overflow:ellipsis; min-width:0}
-  .depthead span:last-child,.deptrow span:last-child{border-right:0}
-  .depthead{color:var(--green); background:#080808; border-bottom:1px solid var(--green); padding-bottom:1px; margin-bottom:1px}
+  .depthead span,.deptrow span{padding:1px 1ch 1px 0; overflow:hidden; text-overflow:ellipsis; min-width:0}
+  .depthead{color:var(--green); border-bottom:1px solid var(--green); padding-bottom:1px; margin-bottom:1px}
   .depthead span{font-size:11px; letter-spacing:.12em}
-  .deptrow{border-bottom:1px solid #141414}
+  .deptrow .c-bin{border-left:2px solid var(--bright); padding-left:calc(1ch - 2px)}
   .deptrow .c-cid{color:var(--accent)}
   .deptrow .c-bin{color:var(--fg)}
   .deptrow .c-cat,.deptrow .c-type,.deptrow .c-val{color:var(--dim)}
@@ -238,14 +215,6 @@
 </style>
 </head>
 <body>
-<div id="winbar" aria-label="Window title bar">
-  <span class="winicon" aria-hidden="true">C:\_</span>
-  <span id="wintitle">Command Prompt - INVC</span>
-  <span class="winspacer"></span>
-  <button class="winbtn" id="winmin" type="button" aria-label="Minimize window" title="Minimize">&#8211;</button>
-  <button class="winbtn" id="winmax" type="button" aria-label="Maximize or restore window" title="Maximize">&#9633;</button>
-  <button class="winbtn winclose" id="winclose" type="button" aria-label="Close station window" title="Close">&#10005;</button>
-</div>
 <div id="stage">
   <div id="term">
     <div id="out" role="log" aria-live="polite" aria-label="terminal output"></div>
@@ -306,8 +275,6 @@
       inspectorName=document.getElementById('inspector-name'), inspectorBody=document.getElementById('inspector-body'),
       inspectorPhoto=document.getElementById('inspector-photo'),
       inspectorClose=document.getElementById('inspector-close'), photoInput=document.getElementById('photoinput'),
-      winTitle=document.getElementById('wintitle'), winMin=document.getElementById('winmin'),
-      winMax=document.getElementById('winmax'), winClose=document.getElementById('winclose'),
       ps1=document.getElementById('ps1'), editor=document.getElementById('editor'),
       editorText=document.getElementById('editor-text'), editorGutter=document.getElementById('editor-gutter'),
       editorStatus=document.getElementById('editor-status');
@@ -318,6 +285,15 @@
       view={kind:'home'}, viewSeq=0, deptLoading=false, moreRow=null,
       photoTargetCid=0, currentPhotoUrl='', photoIds={}, photoIdsLoaded=false, photoIdsLoading=null,
       settingsMap={}, pageSize=100, editorOpen=false, editorOriginal='', editorEscArmed=false, settingsChanged=false;
+  function promptText(){
+    var tpl=settingsMap['ui.prompt'];
+    if(!tpl) tpl='{operator}@{shop}>';
+    if(tpl.indexOf('{')<0) return tpl.trim();
+    var op=settingsMap['operator']||'invc';
+    var shop=settingsMap['shop_name']||'shop';
+    return tpl.replace(/\{operator\}|\{user\}|\{name\}/g,op)
+              .replace(/\{shop\}|\{station\}|\{host\}/g,shop).trim();
+  }
   try{ token=localStorage.getItem('invc.token')||''; }catch(e){}
 
   var apiBase=(function(){
@@ -489,7 +465,7 @@
   }
   function echoCommand(line,cls){
     var d=el('div',undefined,'line'+(cls?(' '+cls):''));
-    var p=el('span','\u203a','c'); var s=el('span',' '+line,cls||'w');
+    var p=el('span',promptText(),'c'); var s=el('span',' '+line,cls||'w');
     d.appendChild(p); d.appendChild(s); out.appendChild(d);
   }
   function checkAuth(res){
@@ -503,22 +479,6 @@
   function requestWindowMode(fullscreen){
     fetch(apiBase+'window/fullscreen',{method:'POST',headers:headers(),body:JSON.stringify({fullscreen:!!fullscreen})})
       .then(function(res){
-        if(res.ok){ setTimeout(syncFullscreenClass,250); return null; }
-        return res.json().catch(function(){return null;}).then(function(body){
-          appendLine('window: '+((body&&body.error)||('HTTP '+res.status)),'d');
-          scrollBottom();
-        });
-      }).catch(function(){});
-  }
-  function syncFullscreenClass(){
-    var full=isFullscreen();
-    document.body.classList.toggle('isfullscreen',full);
-    winMax.title=full?'Restore':'Maximize';
-    winMax.setAttribute('aria-label',full?'Restore window':'Maximize window');
-  }
-  function windowAction(action){
-    fetch(apiBase+'window/control',{method:'POST',headers:headers(),body:JSON.stringify({action:action})})
-      .then(function(res){
         if(res.ok) return null;
         return res.json().catch(function(){return null;}).then(function(body){
           appendLine('window: '+((body&&body.error)||('HTTP '+res.status)),'d');
@@ -526,11 +486,6 @@
         });
       }).catch(function(){});
   }
-  winMin.addEventListener('click',function(){ windowAction('minimize'); });
-  winMax.addEventListener('click',function(){ requestWindowMode(!isFullscreen()); });
-  winClose.addEventListener('click',function(){ windowAction('close'); });
-  window.addEventListener('resize',syncFullscreenClass);
-  document.addEventListener('fullscreenchange',syncFullscreenClass);
 
   function postCommand(line){
     return fetch(apiBase+'command',{method:'POST',headers:headers(),body:JSON.stringify({input:line})})
@@ -567,10 +522,10 @@
     });
     var pg=parseInt(settingsMap['ui.page_size']||'100',10);
     pageSize=Math.max(10,Math.min(500,isNaN(pg)?100:pg));
-    ps1.textContent=(settingsMap['ui.prompt']||'\u203a')+' ';
+    ps1.textContent=promptText()+' ';
     var title=settingsMap['ui.title']||'Command Prompt - INVC';
     if(settingsMap['shop_name']) title=settingsMap['shop_name']+' - '+title;
-    winTitle.textContent=title;
+    document.title=title;
   }
   async function loadSettings(){
     try{
@@ -1356,7 +1311,6 @@
     if(e.target===term || e.target.id==='out'){ scrollBottom(); cmd.focus(); }
   });
 
-  syncFullscreenClass();
   loadSettings();
   clearInput(); updatePromptVisuals();
   loadHome();

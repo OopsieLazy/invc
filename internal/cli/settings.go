@@ -23,7 +23,7 @@ type settingSpec struct {
 }
 
 var uiSettingSpecs = []settingSpec{
-	{"ui.prompt", "\u203a", "prompt"},
+	{"ui.prompt", "{operator}@{shop}>", "prompt"},
 	{"ui.page_size", "100", "page_size"},
 	{"ui.title", "Command Prompt - INVC", "text"},
 	{"ui.color.bg", "#000000", "color"},
@@ -216,8 +216,8 @@ func (a *App) setSetting(key, value string) error {
 		if value == "" {
 			return errors.New("prompt cannot be empty")
 		}
-		if utf8.RuneCountInString(value) > 8 {
-			return errors.New("prompt is too long (max 8 characters)")
+		if utf8.RuneCountInString(value) > 80 {
+			return errors.New("prompt is too long (max 80 characters)")
 		}
 	case "page_size":
 		n, err := strconv.Atoi(value)
