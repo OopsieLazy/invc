@@ -153,3 +153,14 @@ CREATE TABLE IF NOT EXISTS countlog (
 );
 CREATE INDEX IF NOT EXISTS idx_countlog_ts ON countlog(ts DESC);
 CREATE INDEX IF NOT EXISTS idx_countlog_cid_ts ON countlog(cid, ts DESC);
+
+-- Stored component photos live in their own table so listing items never drags
+-- image bytes into memory. Deliberately no ON DELETE CASCADE: deleting/merging an
+-- item keeps the blob keyed by its permanent CID so undo restores the item AND its
+-- photo; C-IDs are never reused, so an orphan photo can never attach to a new item.
+CREATE TABLE IF NOT EXISTS photos (
+  cid      INTEGER PRIMARY KEY,
+  mime     TEXT    NOT NULL DEFAULT 'image/jpeg',
+  data     BLOB    NOT NULL,
+  added_at INTEGER NOT NULL
+);

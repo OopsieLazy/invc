@@ -1450,6 +1450,7 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 			BuildStatus string `json:"buildStatus"`
 
 			CountBefore     int              `json:"countBefore"`
+			PhotoBefore     *photoBlob       `json:"photoBefore"`
 			BulkBefore      []Item           `json:"bulkBefore"`
 			MergeKeepBefore *Item            `json:"mergeKeepBefore"`
 			MergeBom        []map[string]any `json:"mergeBom"` // legacy pre-0.1.1 payloads
@@ -1507,6 +1508,24 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 			_, err = tx.ExecContext(ctx,
 				`UPDATE items SET qty=?, updated_at=? WHERE cid=?`,
 				p.CountBefore, time.Now().UnixMilli(), p.CID)
+		case "photo.set":
+			if p.PhotoBefore == nil {
+				// no prior image: undo removes the one just attached
+				_, err = tx.ExecContext(ctx, `DELETE FROM photos WHERE cid=?`, p.CID)
+			} else {
+				_, err = tx.ExecContext(ctx,
+					`INSERT INTO photos(cid,mime,data,added_at) VALUES(?,?,?,?)
+					 ON CONFLICT(cid) DO UPDATE SET mime=excluded.mime, data=excluded.data, added_at=excluded.added_at`,
+					p.CID, p.PhotoBefore.Mime, p.PhotoBefore.Data, time.Now().UnixMilli())
+			}
+		case "photo.del":
+			if p.PhotoBefore == nil {
+				return fmt.Errorf("undo payload for log %d has no photo", e.ID)
+			}
+			_, err = tx.ExecContext(ctx,
+				`INSERT INTO photos(cid,mime,data,added_at) VALUES(?,?,?,?)
+				 ON CONFLICT(cid) DO UPDATE SET mime=excluded.mime, data=excluded.data, added_at=excluded.added_at`,
+				p.CID, p.PhotoBefore.Mime, p.PhotoBefore.Data, time.Now().UnixMilli())
 		case "bulk":
 			// every row the batch touched goes back to its own before-state
 			for _, b := range p.BulkBefore {

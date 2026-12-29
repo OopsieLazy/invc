@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
@@ -24,6 +25,10 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/items/{cid}/qty", s.adjustQty)
 	mux.HandleFunc("POST /api/v1/items/{cid}/count", s.recordCount)
 	mux.HandleFunc("GET /api/v1/items/{cid}/countlog", s.countLogFor)
+	mux.HandleFunc("GET /api/v1/photos", s.photoIDs)
+	mux.HandleFunc("GET /api/v1/items/{cid}/photo", s.getPhoto)
+	mux.HandleFunc("PUT /api/v1/items/{cid}/photo", s.putPhoto)
+	mux.HandleFunc("DELETE /api/v1/items/{cid}/photo", s.deletePhoto)
 	mux.HandleFunc("GET /api/v1/countlog", s.countLog)
 	mux.HandleFunc("GET /api/v1/bins/next", s.nextBin)
 
@@ -344,6 +349,101 @@ func (s *Server) countLogFor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, rows)
+}
+
+func (s *Server) photoIDs(w http.ResponseWriter, r *http.Request) {
+	ids, err := s.St.PhotoIDs(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, ids)
+}
+
+func (s *Server) getPhoto(w http.ResponseWriter, r *http.Request) {
+	cid, err := pathInt(r, "cid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	mime, data, err := s.St.Photo(r.Context(), cid)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, err)
+		return
+	}
+	w.Header().Set("Content-Type", mime)
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	w.Header().Set("Cache-Control", "no-cache")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
+func (s *Server) putPhoto(w http.ResponseWriter, r *http.Request) {
+	cid, err := pathInt(r, "cid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var body struct {
+		DataURL string `json:"dataUrl"`
+	}
+	if err := readJSON(w, r, &body, 12<<20); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	mime, data, err := decodeDataURL(body.DataURL)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.St.SetPhoto(r.Context(), cid, mime, data); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"cid": cid, "mime": mime, "bytes": len(data)})
+}
+
+func (s *Server) deletePhoto(w http.ResponseWriter, r *http.Request) {
+	cid, err := pathInt(r, "cid")
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.St.DeletePhoto(r.Context(), cid); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// decodeDataURL splits "data:image/jpeg;base64,...." into mime and raw bytes.
+func decodeDataURL(s string) (string, []byte, error) {
+	if !strings.HasPrefix(s, "data:") {
+		return "", nil, errors.New("expected a data: URL")
+	}
+	comma := strings.IndexByte(s, ',')
+	if comma < 0 {
+		return "", nil, errors.New("malformed data: URL")
+	}
+	meta := s[len("data:"):comma]
+	if !strings.HasSuffix(meta, ";base64") {
+		return "", nil, errors.New("only base64 data: URLs are accepted")
+	}
+	mime := strings.ToLower(strings.TrimSpace(strings.TrimSuffix(meta, ";base64")))
+	if !store.ValidPhotoMime(mime) {
+		return "", nil, fmt.Errorf("unsupported photo type %q (use jpeg, png, webp or gif)", mime)
+	}
+	if len(s)-comma-1 > store.MaxPhotoBytes*2 {
+		return "", nil, fmt.Errorf("photo is too large (max %d bytes)", store.MaxPhotoBytes)
+	}
+	data, err := base64.StdEncoding.DecodeString(s[comma+1:])
+	if err != nil {
+		return "", nil, fmt.Errorf("photo is not valid base64: %w", err)
+	}
+	if len(data) > store.MaxPhotoBytes {
+		return "", nil, fmt.Errorf("photo is too large (%d bytes; max %d)", len(data), store.MaxPhotoBytes)
+	}
+	return mime, data, nil
 }
 
 func (s *Server) nextBin(w http.ResponseWriter, r *http.Request) {

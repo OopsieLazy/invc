@@ -351,6 +351,101 @@ func TestCLIRepositoryAndRenderingEdgeCases(t *testing.T) {
 	}
 }
 
+func TestPhotoAttachReplaceRemoveUndo(t *testing.T) {
+	a, db := testApp(t)
+	ctx := a.ctx()
+	if _, err := a.runLine(t, `add "photo widget" x2 @1101`); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := a.runLine(t, "photo C-001"); err != nil || !strings.Contains(out, "has no photo") {
+		t.Fatalf("photo none out=%q err=%v", out, err)
+	}
+	dir := t.TempDir()
+	p1 := filepath.Join(dir, "one.png")
+	p2 := filepath.Join(dir, "two.png")
+	img1 := append([]byte("\x89PNG\r\n\x1a\n"), []byte("first-photo-bytes")...)
+	img2 := append([]byte("\x89PNG\r\n\x1a\n"), []byte("second-photo-bytes")...)
+	if err := os.WriteFile(p1, img1, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p2, img2, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := a.runLine(t, "photo C-001 "+p1); err != nil || !strings.Contains(out, "photo attached to C-001") {
+		t.Fatalf("photo attach out=%q err=%v", out, err)
+	}
+	mime, data, err := db.Photo(ctx, 1)
+	if err != nil || mime != "image/png" || string(data) != string(img1) {
+		t.Fatalf("stored photo mime=%q len=%d err=%v", mime, len(data), err)
+	}
+	if out, err := a.runLine(t, "photo C-001"); err != nil || !strings.Contains(out, "image/png") || !strings.Contains(out, "photo") {
+		t.Fatalf("photo status out=%q err=%v", out, err)
+	}
+	if ids, err := db.PhotoIDs(ctx); err != nil || len(ids) != 1 || ids[0] != 1 {
+		t.Fatalf("photo ids after attach = %v err=%v", ids, err)
+	}
+	// undo remove
+	if _, err := a.runLine(t, "undo"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := db.Photo(ctx, 1); err == nil {
+		t.Fatal("undo should remove newly attached photo")
+	}
+	// attach, replace, undo restores previous bytes
+	if _, err := a.runLine(t, "photo C-001 "+p1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.runLine(t, "photo C-001 "+p2); err != nil {
+		t.Fatal(err)
+	}
+	if _, data, _ := db.Photo(ctx, 1); string(data) != string(img2) {
+		t.Fatalf("replace did not store second image: %d", len(data))
+	}
+	if _, err := a.runLine(t, "undo"); err != nil {
+		t.Fatal(err)
+	}
+	if _, data, _ := db.Photo(ctx, 1); string(data) != string(img1) {
+		t.Fatalf("undo replace did not restore first image: %d", len(data))
+	}
+	// remove and undo restore photo
+	if out, err := a.runLine(t, "photo C-001 rm"); err != nil || !strings.Contains(out, "photo removed") {
+		t.Fatalf("photo remove out=%q err=%v", out, err)
+	}
+	if _, _, err := db.Photo(ctx, 1); err == nil {
+		t.Fatal("photo still present after rm")
+	}
+	if _, err := a.runLine(t, "undo"); err != nil {
+		t.Fatal(err)
+	}
+	if _, data, _ := db.Photo(ctx, 1); string(data) != string(img1) {
+		t.Fatal("undo remove did not restore image")
+	}
+	// deleting the item hides its photo, undo restores both item and image.
+	if _, err := a.runLine(t, "del C-001"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := db.Photo(ctx, 1); err == nil {
+		t.Fatal("photo for deleted item should not be served")
+	}
+	if _, err := a.runLine(t, "undo"); err != nil {
+		t.Fatal(err)
+	}
+	if _, data, err := db.Photo(ctx, 1); err != nil || string(data) != string(img1) {
+		t.Fatalf("delete undo lost photo: len=%d err=%v", len(data), err)
+	}
+	// invalid photo type and missing item fail clearly.
+	bad := filepath.Join(dir, "text.txt")
+	if err := os.WriteFile(bad, []byte("not an image at all"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.runLine(t, "photo C-001 "+bad); err == nil || !strings.Contains(err.Error(), "unsupported photo type") {
+		t.Fatalf("bad photo type err=%v", err)
+	}
+	if _, err := a.runLine(t, "photo C-999 "+p1); err == nil {
+		t.Fatal("missing item photo should fail")
+	}
+}
+
 func TestQRMatrix(t *testing.T) {
 	if qrMatrix("this payload is much too long") != nil {
 		t.Fatal("payload >14 bytes should be rejected")

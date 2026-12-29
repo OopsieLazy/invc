@@ -220,6 +220,12 @@ type Store interface {
 	// maintenance
 	MergeItems(ctx context.Context, keep, drop int64) error
 
+	// photos (keyed by permanent CID; blobs stay out of the items row)
+	SetPhoto(ctx context.Context, cid int64, mime string, data []byte) error
+	Photo(ctx context.Context, cid int64) (mime string, data []byte, err error)
+	DeletePhoto(ctx context.Context, cid int64) error
+	PhotoIDs(ctx context.Context) ([]int64, error)
+
 	// Backup writes a consistent copy of the whole database to destPath, safe to take
 	// while the shop is using it.
 	Backup(ctx context.Context, destPath string) error

@@ -10,6 +10,7 @@ package remote
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -404,6 +405,62 @@ func (s *Store) CountLogFor(ctx context.Context, cid int64, limit int) ([]store.
 
 func (s *Store) MergeItems(ctx context.Context, keep, drop int64) error {
 	return s.do(ctx, http.MethodPost, "items/merge", nil, map[string]int64{"keep": keep, "drop": drop}, nil)
+}
+
+func (s *Store) SetPhoto(ctx context.Context, cid int64, mime string, data []byte) error {
+	dataURL := "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data)
+	return s.do(ctx, http.MethodPut, "items/"+strconv.FormatInt(cid, 10)+"/photo", nil,
+		map[string]string{"dataUrl": dataURL}, nil)
+}
+
+func (s *Store) Photo(ctx context.Context, cid int64) (string, []byte, error) {
+	u := s.BaseURL + "/api/v1/items/" + strconv.FormatInt(cid, 10) + "/photo"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return "", nil, err
+	}
+	req.Header.Set("Accept", "image/*")
+	if s.Token != "" {
+		req.Header.Set("X-INVC-Token", s.Token)
+	}
+	resp, err := s.Client.Do(req)
+	if err != nil {
+		return "", nil, fmt.Errorf("reach server %s: %w", s.BaseURL, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return "", nil, store.ErrNotFound
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		return "", nil, fmt.Errorf("server: %s (HTTP %d)", apiErrorMessage(data), resp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, store.MaxPhotoBytes+1))
+	if err != nil {
+		return "", nil, fmt.Errorf("read photo: %w", err)
+	}
+	if len(data) > store.MaxPhotoBytes {
+		return "", nil, fmt.Errorf("server photo is too large (over %d bytes)", store.MaxPhotoBytes)
+	}
+	mime := resp.Header.Get("Content-Type")
+	if i := strings.IndexAny(mime, ";"); i >= 0 {
+		mime = mime[:i]
+	}
+	mime = strings.TrimSpace(mime)
+	if mime == "" {
+		mime = "image/jpeg"
+	}
+	return mime, data, nil
+}
+
+func (s *Store) DeletePhoto(ctx context.Context, cid int64) error {
+	return s.do(ctx, http.MethodDelete, "items/"+strconv.FormatInt(cid, 10)+"/photo", nil, nil, nil)
+}
+
+func (s *Store) PhotoIDs(ctx context.Context) ([]int64, error) {
+	var out []int64
+	err := s.do(ctx, http.MethodGet, "photos", nil, nil, &out)
+	return out, err
 }
 
 // Backup is deliberately local-only: writing a server-consistent copy must run

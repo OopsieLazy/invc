@@ -82,9 +82,11 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 		resp, body = get(appPath)
 		if resp.StatusCode != 200 || !strings.Contains(body, "<title>INVC</title>") ||
 			!strings.Contains(body, `id="cmd"`) || !strings.Contains(body, `id="promptrow"`) ||
-			!strings.Contains(body, `id="inspector"`) || !strings.Contains(body, `aria-label="Item details"`) ||
+			!strings.Contains(body, `id="inspector"`) || !strings.Contains(body, `aria-label="Item bibliography"`) ||
+			!strings.Contains(body, "ITEM BIBLIOGRAPHY") || !strings.Contains(body, `id="photoinput"`) ||
 			!strings.Contains(body, "enter fullscreen") || !strings.Contains(body, `low==='fullscreen'`) ||
-			!strings.Contains(body, "view shelves, item, bin or search") || !strings.Contains(body, "audit stock & counts") {
+			!strings.Contains(body, "view shelves, item, bin or search") || !strings.Contains(body, "audit stock & counts") ||
+			!strings.Contains(body, "CATEGORY") || !strings.Contains(body, "stored component") || !strings.Contains(body, "deptrow") {
 			t.Fatalf("app page %s status=%d", appPath, resp.StatusCode)
 		}
 		if strings.Contains(body, "http://") || strings.Contains(body, "https://") {
@@ -359,6 +361,20 @@ func TestRemoteStoreAndPhoneAdditionsAreVisible(t *testing.T) {
 	}
 	if got := run("look C-001"); !strings.Contains(got, "10k resistor") {
 		t.Fatalf("remote look = %q", got)
+	}
+	// Remote photo attach/status/remove through the shared HTTP store.
+	photoFile := filepath.Join(t.TempDir(), "part.png")
+	if err := os.WriteFile(photoFile, append([]byte("\x89PNG\r\n\x1a\n"), []byte("remote-photo")...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := run("photo C-001 " + photoFile); !strings.Contains(got, "photo attached") {
+		t.Fatalf("remote photo attach = %q", got)
+	}
+	if got := run("photo C-001"); !strings.Contains(got, "image/png") || !strings.Contains(got, "bytes") {
+		t.Fatalf("remote photo status = %q", got)
+	}
+	if got := run("photo C-001 rm"); !strings.Contains(got, "photo removed") {
+		t.Fatalf("remote photo remove = %q", got)
 	}
 	if got := run("map"); !strings.Contains(got, "ELECTRICAL") {
 		t.Fatalf("remote map = %q", got)
