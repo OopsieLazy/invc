@@ -82,7 +82,8 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 		resp, body = get(appPath)
 		if resp.StatusCode != 200 || !strings.Contains(body, "<title>INVC</title>") ||
 			!strings.Contains(body, `id="cmd"`) || !strings.Contains(body, `id="promptrow"`) ||
-			!strings.Contains(body, `id="inspector"`) || !strings.Contains(body, `aria-label="Item details"`) {
+			!strings.Contains(body, `id="inspector"`) || !strings.Contains(body, `aria-label="Item details"`) ||
+			!strings.Contains(body, "enter fullscreen") || !strings.Contains(body, `low==='fullscreen'`) {
 			t.Fatalf("app page %s status=%d", appPath, resp.StatusCode)
 		}
 		if strings.Contains(body, "http://") || strings.Contains(body, "https://") {

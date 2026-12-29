@@ -238,6 +238,7 @@
     {k:'version',   d:'print version and source'},
     {k:'license',   d:'print licence'},
     {k:'key',       d:'set access token for this window'},
+    {k:'fullscreen', d:'enter fullscreen (Esc returns to window)'},
     {k:'clear',     d:'clear the terminal output'}
   ];
   var COMMAND_WORDS={}; COMMANDS.forEach(function(c){ COMMAND_WORDS[c.k]=true; });
@@ -550,6 +551,10 @@
     if(low==='key'){
       clearBrowseSelection(); closeMenu(); clearLive(); clearInput();
       showTokenBar(true); return;
+    }
+    if(low==='fullscreen'){
+      clearBrowseSelection(); closeMenu(); clearLive(); clearInput();
+      requestWindowMode(true); return;
     }
     busy=true;
     clearBrowseSelection();
