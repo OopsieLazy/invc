@@ -61,9 +61,9 @@ for using INVC and without sending shop data to a cloud service.
   error)` with candidates `{cid, score, label}`. The adapter may call a local
   helper process or an in-process pure-Go model; the core server only knows the
   interface.
-- Training/feedback loop (opt-in, local): `invc photo <cid> <file>` could later
-  attach reference photos, but only if the owner approves a schema/blob decision;
-  nothing collects images silently.
+- Reference photos: `invc photo <cid> <file>` (v0.8.0) stores one component image
+  per item in SQLite for the station bibliography; any ML training/feedback use
+  still needs explicit owner approval and may not collect images silently.
 
 ### Phased approach
 

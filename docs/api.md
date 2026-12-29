@@ -75,6 +75,10 @@ optional access token in that window profile's localStorage (`invc.token`).
 | POST | `/api/v1/items/{cid}/qty` | `{delta}` non-zero; clamp at 0 |
 | POST | `/api/v1/items/{cid}/count` | `{actual, scope}` → item with count log entry |
 | GET | `/api/v1/items/{cid}/countlog?limit=20` | item's count history, newest first |
+| GET | `/api/v1/photos` | array of C-IDs that have a stored component image |
+| GET | `/api/v1/items/{cid}/photo` | raw stored component image (`image/jpeg\|png\|webp\|gif`); 404 when absent |
+| PUT | `/api/v1/items/{cid}/photo` | `{"dataUrl":"data:image/jpeg;base64,..."}` (max 8 MiB decoded; jpeg/png/webp/gif) → `{cid,mime,bytes}`; logged/undoable |
+| DELETE | `/api/v1/items/{cid}/photo` | 204; logged/undoable |
 
 ```bash
 curl -s -X POST "$BASE/api/v1/items" \

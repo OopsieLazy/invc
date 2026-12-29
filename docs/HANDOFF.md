@@ -507,9 +507,47 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   CHANGELOG updated. Backend options noted for later: SQL `Bins` aggregate,
   streaming export/labels, configurable UI page size, response gzip.
 
+## v0.8.0 verification — Phase 6: Fallout department table + bibliography photos (2026-12-29)
+
+- `internal/server/app.html`: department view now renders green letter-spaced
+  header `C-ID BIN CATEGORY TYPE QTY MIN VALUE STATE NAME` + CSS-grid `.deptrow`
+  cells (section category, pkg type, value, LOW state/colors, clickable/selectable,
+  inspector preview; mobile <=760px collapses secondary columns). Inspector
+  becomes `ITEM BIBLIOGRAPHY` (green kicker, 4 green HUD corner brackets, framed
+  image/placeholder, add/replace/remove image buttons, `description` label);
+  hidden file input + FileReader -> canvas 640px JPEG data URL upload; photo IDs
+  from `/api/v1/photos` avoid missing-image 404 probes; data URL images keep CSP
+  `img-src 'self' data:`.
+- Backend: `photos` table (no FK cascade, permanent CID preserves blob for item
+  delete/merge undo); `Store.SetPhoto/Photo/DeletePhoto/PhotoIDs`; jpeg/png/webp/
+  gif only (SVG refused), 8 MiB decoded cap; transactional log/undo `photo.set`/
+  `photo.del` storing previous/removed bytes; HTTP `GET /api/v1/photos`,
+  `GET/PUT/DELETE /api/v1/items/{cid}/photo`; remote client methods; CLI
+  `photo <C-ID> [file|rm]`; palette/help.
+- Tests: `TestPhotoAttachReplaceRemoveUndo` (attach/status/PhotoIDs/undo, replace
+  undo, remove undo, delete item hides photo + undo restores both, invalid type/
+  missing item); remote CLI flow attach/status/remove; server HTML assertions for
+  `ITEM BIBLIOGRAPHY`, photoinput, CATEGORY, stored component, deptrow;
+  `go test ./...` passes; `gofmt`/`vet` clean.
+- Playwright final v0.8.0 suites PASS: keys, inspector, look/check, fullscreen
+  command, `/scan`, and biblio/department test (headers/grid/category, HUD corners,
+  file-chooser upload shows JPEG data URL + `/photos` lists C-001, screenshot
+  refreshed with fixture image, remove clears `/photos`, no errors/external);
+  seeded 155-item dept swap/paging test PASS; dev.db C-001 qty 50, C-002 qty 2,
+  `/photos` empty.
+- `scripts/build.ps1 -Version v0.8.0`: 6 binaries + 6 zips + 12-entry SHA256SUMS;
+  root `invc.exe` v0.8.0.
+- **Live station app** PID **24984**, Edge window title `INVC` (PID **38612**),
+  health `{"basePath":"/invc","ok":true,"service":"invc","version":"v0.8.0"}`;
+  UI `/invc/app`, scan `/invc/scan`.
+- ADR 0020 + review; ADR 0015/0019 marked extended/refined; README/MANUAL/
+  hosting/ARCHITECTURE/known-issues/scanning/BUILDPLAN/roadmap/CHANGELOG updated.
+  INVOS audit: added table/HUD/green accent/bibliography + stored component photo;
+  node graph/glow/scanlines/themes/PWA/legacy import remain excluded.
+
 ## Next step
 
-Owner review of v0.7 INVC, then decide whether to:
+Owner review of v0.8 INVC, then decide whether to:
 1. try the real binary on a shop dataset (`import` / `add` / `labels` / `serve`
    behind Tailscale with `tailscale cert` and phone `/scan`),
 2. approve or defer the ML Scan Identifier phases in `docs/scanning.md`,

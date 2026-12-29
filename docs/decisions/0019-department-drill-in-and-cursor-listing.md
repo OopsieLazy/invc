@@ -2,6 +2,8 @@
 
 - **Status:** Accepted / Implemented (2026-12-29, v0.7.0) — opens Phase 5
   (listing robustness/navigation); owner deferred native service/signing.
+  **Department row layout refined by ADR 0020 (v0.8.0)** into the Fallout-style
+  labelled table; cursor paging behavior unchanged.
 - **Deciders:** Owner ("new phase then, other stuff comes later as long as it
   works does not need to have native or cert. instead of list 1 list 2 when
   department is clicked swap with the department that was clicked. What backend

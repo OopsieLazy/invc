@@ -116,6 +116,13 @@ page, other CLI devices, and verified software updates.
   and `allItems` (labels/export/bins/doctor) follows the cursor. The station
   department view swaps the home index for the clicked department and loads
   100-row pages via the same API.
+- **Component photos:** `photos(cid PK, mime, data BLOB, added_at)` keeps image
+  bytes out of item rows, with no FK cascade so item delete/merge undo restores the
+  photo by permanent CID. `SetPhoto`/`DeletePhoto` are transactional and logged
+  (`photo.set`/`photo.del`) with prior/removed bytes in the undo payload; jpeg/
+  png/webp/gif only, 8 MiB decoded cap. The station fetches `GET /api/v1/photos`
+  IDs, loads raw images with auth headers as data URLs, and shows them in the
+  HUD-framed ITEM BIBLIOGRAPHY panel.
 - **Full-size import and indexes:** `BulkAdd` runs in one write transaction that
   temporarily drops only the two INSERT triggers, bulk-inserts rows, fills FTS and
   merges `shelf_counts` over the reserved CID block in set-based statements, and
@@ -144,6 +151,8 @@ page, other CLI devices, and verified software updates.
 
 ## Out of scope by design
 
-Node graph, 3D/2D visualisation, themes, browser dashboard, photos, legacy HTML
-import, per-user account system, ERP purchasing/accounting/shipping, offline mobile
-write queue, machine-learning inference (planned in `docs/scanning.md` only).
+Node graph, 3D/2D visualisation, themes, glow/scanlines, browser dashboard, legacy
+HTML import wizard, per-user account system, ERP purchasing/accounting/shipping,
+offline mobile write queue, machine-learning inference (planned in
+`docs/scanning.md` only). Component photos are stored in SQLite for the item
+bibliography; they are not used for ML training and not embedded in CSV export.

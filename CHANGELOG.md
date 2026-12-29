@@ -1,5 +1,49 @@
 # Changelog
 
+## v0.8.0 — 2026-12-29
+
+Phase 6: Fallout-style department table + item bibliography with stored component
+images (original INVOS style mirrored in cmd form; node graph still excluded).
+
+### Added / changed
+
+- **Department computer layout:** department view now renders a sharp green
+  letter-spaced header row `C-ID  BIN  CATEGORY  TYPE  QTY  MIN  VALUE  STATE  NAME`
+  and CSS-grid rows (section-category label, package/type, value, LOW state/yellow
+  accents, clickable/selectable with inspector preview); nonessential columns
+  collapse at <=760px.
+- **Item bibliography panel:** the wide-screen inspector rail is now `ITEM
+  BIBLIOGRAPHY` with C-ID/name, HUD corner-bracket frame (1px green, no glow),
+  stored component image or `no stored image` placeholder, `add image` / `replace
+  image` / `remove image`, grouped stock/location/fields, `description` (notes),
+  recent activity, timestamps and actions. Browser upload downsizes via canvas
+  (max 640px JPEG q0.72) and sends a data URL; CSP stays `img-src 'self' data:`.
+- **Photo storage backend + CLI + API:** new `photos` table (no cascade so
+  delete/merge undo restores item + photo); `Store.SetPhoto/Photo/DeletePhoto/
+  PhotoIDs`; jpeg/png/webp/gif allowlist (no SVG), 8 MiB decoded cap; transactional
+  log/undo `photo.set`/`photo.del` with prior/removed bytes in undo payload;
+  `GET /api/v1/photos`, `GET/PUT/DELETE /api/v1/items/{cid}/photo`; remote client
+  methods; CLI `photo <C-ID> [file|rm]`; palette command `photo`; `/photos` index
+  avoids missing-image 404 probes in the window.
+- Docs: ADR 0020 + review; README/MANUAL/hosting/ARCHITECTURE/known-issues/
+  roadmap/BUILDPLAN updated; ADR 0015/0019 marked extended/refined. Original INVOS
+  audit: implemented terminal table headers/green accents/HUD photo frame/
+  bibliography card with image; still omitted: node graph, glow/scanlines/themes/
+  PWA/legacy import wizard.
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` pass. New
+  `TestPhotoAttachReplaceRemoveUndo` covers attach/status/PhotoIDs/undo, replace+
+  undo, remove+undo, item delete+undo keeps photo, via-remote attach/status/remove,
+  invalid type and missing item errors.
+- Playwright v0.8.0: department table headers/grid/CATEGORY; bibliography panel
+  HUD corners + `add image` file upload (JPEG data URL shown, `/photos` lists
+  C-001, screenshot refreshed), remove clears `/photos`; existing keys, inspector,
+  look/check, fullscreen-command, `/scan` suites PASS.
+- `scripts/build.ps1 -Version v0.8.0`: 6 binaries + 6 zips + 12-entry
+  `SHA256SUMS`; dev.db C-001 qty 50, C-002 qty 2, no leftover photo.
+
 ## v0.7.0 — 2026-12-29
 
 New Phase 5 opening slice: department drill-in swap + cursor-based listing.

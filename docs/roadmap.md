@@ -1,6 +1,6 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-29 · v0.7.0):**
+> **WHERE WE ARE (updated 2026-12-29 · v0.8.0):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
 > v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
@@ -22,13 +22,17 @@
 > **v0.7.0 new Phase 5 opening slice: department click swaps the index for that
 > department's paged view (`more` loads 100-row pages), keyset cursor listing
 > (`Cursor`/`NextCursor`), stable `(bin,name,cid)` shelf order/index,
-> `count=0` skip-count, cursor-aware allItems.** Native Windows service/code
-> signing deferred by owner. **Gated:** Phase 3 ML Scan Identifier (plan only;
-> owner approval needed). **Next up:** Phase 5 remaining optional listing
-> improvements (SQL aggregate Bins, streaming export/labels, configurable page
-> size, gzip) only if a real dataset needs them; Phase 4 owner ops (native
-> Windows service optional, signing, GitHub release) later. Detailed ordered
-> phases, acceptance gates and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
+> `count=0` skip-count, cursor-aware allItems; **v0.8.0 Phase 6 Fallout-style
+> department table with labelled BIN/CATEGORY/TYPE/QTY/MIN/VALUE/STATE/NAME
+> headers + ITEM BIBLIOGRAPHY panel with HUD-framed stored component image
+> (upload/replace/remove), undoable SQLite photo storage, `/api/v1/photos` and
+> photo endpoints, CLI `photo`; node graph still excluded.** Native Windows
+> service/code signing deferred by owner. **Gated:** Phase 3 ML Scan Identifier
+> (plan only; owner approval needed). **Next up:** Phase 6 optional polish (merge
+> photo transfer, photo export/indicator, mobile bibliography); Phase 5 optional
+> listing improvements (SQL aggregate Bins, streaming export/labels, page-size,
+> gzip) only if a real dataset needs them; Phase 4 owner ops later. Detailed
+> ordered phases, acceptance gates and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
@@ -226,6 +230,20 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
   - ADR 0019 + review; store cursor test; 155-item seeded Playwright department
     swap/paging test; existing suites; cross-build v0.7.0
 
+- [x] **M23 — Fallout department table + item bibliography photos (v0.8.0; opens Phase 6)**
+  - department table headers C-ID/BIN/CATEGORY/TYPE/QTY/MIN/VALUE/STATE/NAME in
+    grid rows with section category/type/value/LOW states; responsive collapse
+  - ITEM BIBLIOGRAPHY panel with HUD corner brackets, stored component image or
+    placeholder, browser downscale/upload/replace/remove, description fields,
+    activity, timestamps, actions
+  - SQLite photos table + undoable SetPhoto/DeletePhoto/PhotoIDs, API routes,
+    remote client, CLI `photo <C-ID> [file|rm]`, palette; no cascade so undo
+    restores item+photo
+  - INVOS style audit: table/HUD/green accent/bibliography photo implemented;
+    node graph/glow/scanlines/themes/PWA/legacy import still omitted
+  - ADR 0020 + review; photo/undo/remote tests; Playwright table/biblio/upload
+    suite + existing suites; cross-build v0.8.0
+
 ## Deferred / proposed next (owner decides)
 
 - [ ] **ML Scan Identifier** — phased plan in `docs/scanning.md`; needs owner
@@ -236,8 +254,9 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
     the core binary, with Python/Rust allowed only as optional ML/data helpers
     under a future ADR
   - added `CONTRIBUTING.md` Conventional Commit/branch/release timeline standard
-- [ ] **Optional local photo attachments** for ML training/review (not in v0.1;
-  would add a blob table and CLI commands).
+- [x] **Local component photo attachments (done v0.8.0)** — one stored image per
+  item in SQLite for the ITEM BIBLIOGRAPHY, undoable, CLI `photo` + web upload;
+  ML training/reference use still requires explicit owner approval and policy.
 - [ ] **Per-device keys / read-only keys** — the current single token is a door
   lock, not an account system.
 - [x] **Scheduled backups (done v0.1.8):** `serve`/`station --backup-dir`

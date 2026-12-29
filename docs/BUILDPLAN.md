@@ -9,7 +9,7 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-29 · v0.7.0)
+## Where we are now (updated 2026-12-29 · v0.8.0)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -29,6 +29,7 @@ future ADR.
 | 2.15 — `/fullscreen` command + release archives | **Done** (v0.5.0) | Palette/prompt `/fullscreen` enters fullscreen via window endpoint (Esc returns); build scripts emit 6 binaries + 6 zip/tar.gz archives with docs/LICENSE + 12-entry SHA256SUMS; roadmap installer status corrected; ADR 0017 |
 | 2.16 — `look` + `check` word-friendly commands | **Done** (v0.6.0) | Owner-requested; `look` context viewer (map/item/bin/scope/search/scan code; examine/inspect/x); `check` audit + optional count (verify), indexed per-item count history via `CountLogFor` + HTTP route; palette/help/docs/tests; ADR 0018 |
 | 5 — Listing robustness & department navigation | **In progress** (v0.7.0) | Department click swaps to department view with 100-row pages + `more` row; keyset cursor (`Cursor`/`NextCursor`), stable `(bin,name,cid)` index/order, `count=0` skip-count, cursor-aware `allItems`; ADR 0019. Next candidates: SQL `Bins` aggregate, streaming export/labels, page-size setting/response gzip |
+| 6 — Fallout department table + bibliography photos | **In progress** (v0.8.0) | Department table headers C-ID/BIN/CATEGORY/TYPE/QTY/MIN/VALUE/STATE/NAME in grid rows; ITEM BIBLIOGRAPHY panel with HUD-framed stored component photo, upload/replace/remove; undoable DB photos + API/remote/CLI `photo`; ADR 0020 |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
 | 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, Windows Task Scheduler service wrapper. Remaining: native Windows service binary, signing (blocked), GitHub release publish |
 
@@ -305,6 +306,36 @@ full-shop size.
 - [x] Tests: `TestItemCursorPagingIsStable`; seeded 155-item dept Playwright
   swap/paging/back/Backspace; existing suites; ADR 0019 + review; cross-build
   v0.7.0 (6 binaries + 6 release zips + SHA256SUMS).
+
+## Phase 6 — Fallout department table + item bibliography photos (v0.8.0 slice done)
+
+Owner direction (2026-12-29): department drill-in should read as a Fallout-like
+computer layout of cmd with distinct headers for bins/categories/qty/type; restore
+the original INVOS item bibliography popup with description/name/etc and a stored
+component image in the same cmd style (node graph definitely excluded).
+
+- [x] **P6.1 Department table:** green letter-spaced header row `C-ID BIN CATEGORY
+  TYPE QTY MIN VALUE STATE NAME`; CSS grid rows with section category, package
+  type, value, LOW state/colors; clickable/selectable/inspector preview; mobile
+  <=760px collapses secondary columns.
+- [x] **P6.2 Bibliography panel:** inspector becomes `ITEM BIBLIOGRAPHY` with HUD
+  corner-bracket frame, stored component image/placeholder, add/replace/remove
+  image buttons, description label, fields, stock, recent activity, timestamps,
+  actions; browser canvas downscale 640px JPEG q0.72; CSP unchanged (data URLs).
+- [x] **P6.3 Photo backend + CLI/API:** `photos` table (no FK cascade so undo
+  preserves item+photo); `Store.SetPhoto/Photo/DeletePhoto/PhotoIDs`; jpeg/png/
+  webp/gif only, 8 MiB cap; transactional log/undo `photo.set`/`photo.del` with
+  prior/removed bytes; routes `GET /api/v1/photos`, `GET/PUT/DELETE
+  /api/v1/items/{cid}/photo`; remote client; CLI `photo <C-ID> [file|rm]`;
+  palette/help.
+- [x] **P6.4 INVOS style audit:** implemented terminal table headers/green
+  accents/HUD photo frame/bibliography card + stored image; deliberately omitted
+  node graph, glow/scanlines/themes/PWA/legacy import wizard.
+- [x] Tests: `TestPhotoAttachReplaceRemoveUndo`, remote photo flow, server HTML
+  assertions; Playwright biblio/table test + existing suites; ADR 0020 + review;
+  cross-build v0.8.0 6 binaries + 6 zips + 12-entry SHA256SUMS.
+- [ ] **P6.5 Optional later:** merge photo transfer, CSV/archive photo export,
+  photo indicator in department rows, mobile bibliography access.
 
 ## Phase 3 — ML Scan Identifier (gated; owner approval required)
 

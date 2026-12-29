@@ -47,10 +47,19 @@ week" unless listed in `roadmap.md`.
   launcher). A dedicated window requires Chromium/Chrome/Edge installed; fallback is
   the default browser URL. `--tui` remains terminal-only with canonical line input
   (no in-app arrow history/tab completion/resize live redraw until next command).
-- **Window UI scope:** the embedded terminal copies the original INV.OS shell
+- **Window UI scope:** the embedded terminal copies original INV.OS shell/card
   behaviours in a pure-black cmd palette (no blue, square corners, crisp
-  monospace) but deliberately omits the graph, photos, theme picker/settings
-  screens, PWA/service worker, and legacy import wizard.
+  monospace, restrained green headers/HUD brackets): Fallout-style department
+  table, item bibliography with stored component photos, inspector, live search,
+  palette, ghosts, keyboard nav. It still deliberately omits the node graph,
+  glow/scanline effects, theme picker/settings screens, PWA/service worker and
+  legacy import wizard.
+- **Photos:** stored as blobs in SQLite (jpeg/png/webp/gif, max 8 MiB; browser
+  upload downscales to 640px JPEG), not in CSV export; SVG/external URLs refused;
+  photo set/replace/remove are logged/undoable with prior bytes kept in undo
+  payloads (log grows with images); deleting/merging an item keeps its blob keyed
+  by the permanent CID so undo restores it, and merge does not auto-transfer a
+  dropped item's image to the survivor; photo controls are hidden <=900px.
 - **Windows background wrapper:** `install-windows-service.ps1` is a Task Scheduler
   at-logon wrapper, not a native Windows service executable; it was syntax-checked
   but not executed on a real Task Scheduler here.
@@ -69,8 +78,10 @@ week" unless listed in `roadmap.md`.
   `.github/workflows/ci.yml` has not run on GitHub yet because the local repo has no
   remote/push.
 - **ML Scan Identifier is not implemented.** Plan only in `docs/scanning.md`.
-- **No Windows installer/service registration** in this v0.1; build with
-  `scripts/build.sh` / `go build` and use `deploy/` templates.
+- **Windows service/signing deferred:** install helpers and the Task Scheduler
+  wrapper exist (`scripts/install-windows.ps1`, `install-windows-service.ps1`,
+  `install-linux.sh`, `deploy/` templates), but the optional native Windows service
+  executable and code signing are deferred per owner until later.
 - **Ularis sync fix** was verified by Rust tests against a real local Axum server,
   not on a physical iPhone + Tailscale network in this session.
 - **No telemetry, ever.** There is no analytics; do not add any without owner

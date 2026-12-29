@@ -1,6 +1,9 @@
 # ADR 0015 — Taste-guided item inspector beside the station terminal
 
-- **Status:** Accepted / Implemented (2026-12-29, v0.3.0)
+- **Status:** Accepted / Implemented (2026-12-29, v0.3.0); **extended by ADR 0020
+  (v0.8.0)** — the inspector rail became the ITEM BIBLIOGRAPHY with HUD-framed
+  stored component images and description label; original pure-black hierarchy
+  and behavior retained.
 - **Deciders:** Owner ("adding to ui as taste dictates (keep a commit of this current
   build it looks good front end right now in case we want to come back)"), Agent
 - **Related:** `internal/server/app.html`, `internal/server/server_test.go`,

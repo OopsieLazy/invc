@@ -41,9 +41,13 @@ network does not.
   sits beside the terminal: selecting an item previews its bin, stock, fields and
   recent activity, with `take 1`, `stock 1`, `count` and `edit` actions; it stays
   out of the way on narrow screens. Clicking a home department row swaps the
-  department index for that department's view (with a back row or Backspace, and
-  cursor-paged `more` rows past 100 items). `--fullscreen` hides the OS
-  taskbar/title bar; in the window, typing **`/fullscreen`** (or `fullscreen`) enters fullscreen, and
+  department index for a Fallout-style terminal table (C-ID/BIN/CATEGORY/TYPE/
+  QTY/MIN/VALUE/STATE/NAME headers, back row or Backspace, cursor-paged `more`
+  rows past 100 items). Clicking an item opens its **ITEM BIBLIOGRAPHY** with a
+  HUD-framed photo of the stored component (undoable photo attach/replace/remove,
+  also `photo <C-ID> <file>`), description, fields and history. `--fullscreen`
+  hides the OS taskbar/title bar; in the window, typing **`/fullscreen`** (or
+  `fullscreen`) enters fullscreen, and
   pressing **Esc** returns to the normal 1024×640 window (the station switches the
   window with the browser's own fullscreen key; Linux Esc needs `xdotool`, and F11
   always works). `--tui` keeps a pure terminal full-screen UI for SSH/kiosk TTYs;
@@ -105,6 +109,7 @@ No arguments opens the interactive prompt. Piping lines runs them as a script.
 | `info <C-ID\|bin>` · `map` · `bins` · `stats` | inspect detail, shelf tree, bins, totals |
 | `look [at\|in\|for] <C-ID\|bin\|scope\|text>` · `examine`/`inspect`/`x` | shelves, item, bin, scope listing, or search (also `look up` codes) |
 | `check [on] <C-ID\|bin\|text> [actual]` · `verify` | audit stock/count history; with actual records a count like `count` |
+| `photo <C-ID> [file\|rm]` | attach/replace/remove the stored component image (shown in ITEM BIBLIOGRAPHY; undoable) |
 | `move <C-ID> <bin>` · `edit <C-ID> field=value` · `del <C-ID>` | re-bin, edit, delete (undo restores) |
 | `undo` · `recent [by <name>] [n]` · `who <name\|->` | reverse last change, activity log, attribution |
 | `project new/<name>/add/use/rm/del/done` · `build <name>` | bill of materials and atomic build |

@@ -73,14 +73,21 @@ commands and refresh the panel, while `count` and `edit` fill the prompt so you
 can supply the value. `close` hides the panel and `clear` closes it too. The rail
 is hidden at 900px and narrower so small windows keep the single-column terminal.
 On the home screen, clicking a department row (or selecting it and pressing
-Space/Enter) swaps the department index for that department's view: a
+Space/Enter) swaps the department index for a Fallout-style terminal table: a
 `‹ DEPARTMENTS` row (or Backspace on an empty prompt) returns home, the header
-shows the department and counts, and up to 100 items are listed in the usual row
-format. When a department has more than 100 items a clickable/selectable
-`more (shown of total)` row loads the next page with cursor paging (no repeated
-command echo). Type `/fullscreen` (palette row or Enter) or plain `fullscreen` to
-enter fullscreen from inside the window; Esc returns to the normal 1024x640
-window.
+shows the department and counts, and up to 100 items are listed under the column
+headers `C-ID`, `BIN`, `CATEGORY`, `TYPE`, `QTY`, `MIN`, `VALUE`, `STATE`, `NAME`
+(category = section label, type = package/footprint, LOW highlighted). When a
+department has more than 100 items a clickable/selectable `more (shown of total)`
+row loads the next page with cursor paging (no repeated command echo). Clicking an
+item row (or running `info C-001`) opens/refreshes the wide-screen **ITEM
+BIBLIOGRAPHY** beside the terminal: C-ID/name, a HUD-framed photo of the stored
+component (or `no stored image` with `add image`), stock/location/fields,
+`description` (notes), recent activity, timestamps and actions. Photo buttons
+downscale a chosen image to 640px JPEG and store it in SQLite; `replace image` /
+`remove image` work the same way and are undoable. Type `/fullscreen` (palette row
+or Enter) or plain `fullscreen` to enter fullscreen from inside the window; Esc
+returns to the normal 1024x640 window.
 
 Station flags (in addition to the `serve` options below): `--fullscreen` (alias
 `kiosk`/`fullscreen` command) starts the app window fullscreen, hiding the OS
@@ -154,6 +161,7 @@ searches still work.
 | `add <name> [xN] [@BIN] [--qty N] [--min N] [--value V] [--pkg P] [--part P] [--supplier S] [--source S] [--link L] [--notes T]` | add an item; without `@BIN`, keyword-classifies into a Dewey department/section and takes the next free drawer (`xx01` upward) |
 | `take <C-ID\|bin> <n>` | subtract stock (clamped at 0) |
 | `stock <C-ID\|bin> <n>` Â· `add-stock` | add stock |
+| `photo <C-ID> [file\|rm]` | report, attach/replace (`file`: jpeg/png/webp/gif, max 8 MiB) or remove the stored component image; undo reverts; shown in ITEM BIBLIOGRAPHY |
 | `move <C-ID> <bin>` | re-bin an item |
 | `edit <C-ID> field=value ...` | edit `name, bin, qty, min, value, pkg, part, supplier, source, link, notes` (`field value` pairs also accepted) |
 | `del <C-ID>` Â· `rm` Â· `delete` | delete; `undo` restores the same C-ID and fields |
