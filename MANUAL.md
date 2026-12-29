@@ -47,15 +47,17 @@ one-shot mode. `exit`/`quit` leaves; Ctrl+C stops `serve`.
 
 **Station application:** `invc station [serve options]` starts the local SQLite
 store and the embedded HTTP server in-process, then opens the embedded command UI
-(`<base>/app`) in its own Chromium/Edge app window titled `INVC` -- the same
-dedicated-window model as original INV.OS, with the original terminal shell
-interactions on a pure-black terminal pane that fills the whole window (no blue,
-square corners, crisp 13px monospace with ligatures disabled, restrained grey
-text with yellow warnings and red errors). A classic Command Prompt style title
-bar sits at the top: bordered `C:\_` icon, title (default `Command Prompt -
-INVC`, prefixable with `shop_name`), and real minimize / maximize-restore / close
-buttons; it is hidden in fullscreen. The terminal scrollbar is a classic 16px
-grey/dark track and thumb. The window
+(`<base>/app`) in its own Chromium/Edge app window (title `Command Prompt - INVC`
+by default) -- the same dedicated-window model as original INV.OS, with the
+original terminal shell interactions on a pure-black terminal pane that fills the
+whole window (no blue, square corners, crisp 13px monospace with ligatures
+disabled, restrained grey text with yellow warnings and red errors). There is one
+native OS window bar; the page has no duplicate in-page titlebar and updates the
+native window title from `ui.title` (prefixed with `shop_name` when set). The
+terminal scrollbar is a classic 16px grey/dark track and thumb. The prompt
+defaults to `name@name>` shape via the template `{operator}@{shop}>` (for example
+`invc@shop>` until you set names, then `alice@Corner Shop>`); echoed commands use
+the same prompt. The window
 has a department-index home screen with a COMMANDS row, scrolling output with
 colored line classes and clickable C-ID rows, live item search as you type, a `/`
 command palette (filter, fill or run), ghost example text and a block cursor on
@@ -83,9 +85,10 @@ banner shows kicker `DEPARTMENT n`, the large department name and `N items | M
 pieces` (`pieces` spelled out), and up to `ui.page_size` items (default 100) are
 listed under the column headers `C-ID`, `BIN`, `CATEGORY`, `TYPE`, `QTY`, `MIN`,
 `VALUE`, `STATE`, `NAME` (category = section label, type = package/footprint,
-LOW highlighted). Columns are an Excel-like grid with 1px cell borders; header
-and rows share the same base font size so `ch` tracks align, and at <=760px only
-C-ID/BIN/QTY/NAME remain. When a department has more items a
+LOW highlighted). The table keeps the green header line and drops the grey
+column/row grid lines; a 2px white divider splits C-ID from BIN in the rows below
+the green line. Header and rows share the same base font size so `ch` tracks
+align, and at <=760px only C-ID/BIN/QTY/NAME remain. When a department has more items a
 clickable/selectable `more (shown of total)` row loads the next page with cursor
 paging (no repeated command echo). Clicking an
 item row (or running `info C-001`) opens/refreshes the wide-screen **ITEM
@@ -276,7 +279,10 @@ unreachable the command fails clearly instead of writing to a hidden local copy.
 - `shop_name` — prefix shown with the station title bar (stored in meta).
 - `operator` — same local attribution name as `who` (config, not authentication).
 - `dept.0` … `dept.9` — department names (`SetDept`, undoable transaction).
-- `ui.prompt` — prompt glyph (nonempty, max 8 characters).
+- `ui.prompt` — prompt template (nonempty, max 80 characters). Default
+  `{operator}@{shop}>`; supports `{operator}`/`{user}`/`{name}` and
+  `{shop}`/`{station}`/`{host}` placeholders. Empty names fall back to
+  `invc`/`shop`, e.g. `invc@shop>`; a literal glyph such as `$` also works.
 - `ui.page_size` — department-view page size (10–500, default 100).
 - `ui.title` — base title bar title (max 80 characters).
 - `ui.color.*` — `#rgb`/`#rrggbb` hex tokens for terminal background, text,

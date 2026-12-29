@@ -1,5 +1,42 @@
 # Changelog
 
+## v0.9.1 — 2026-12-29
+
+v0.9.0 follow-up after real-window review: one OS bar, `name@name>` prompt,
+clean department grid lines.
+
+### Added / changed
+
+- **Single OS bar:** removed the duplicate in-page `#winbar` markup/CSS/JS and the
+  `POST /api/v1/window/control` endpoint/platform window-control helpers. The
+  native Chromium/Edge app window bar is the only titlebar; its title updates live
+  from `ui.title` (default `Command Prompt - INVC`, prefixed with `shop_name`).
+  Classic 16px terminal scrollbar remains.
+- **Department grid:** removed grey cell/row grid lines and header band; kept the
+  green header underline; added a prominent 2px white vertical divider between
+  C-ID and BIN running down the rows below the green line, with text padding kept
+  aligned.
+- **Prompt:** `ui.prompt` now defaults to the template `{operator}@{shop}>`
+  (max 80 runes) and expands placeholders `{operator}/{user}/{name}` and
+  `{shop}/{station}/{host}`; blank names fall back to `invc`/`shop`
+  (`invc@shop>`), and the prompt is used for both the input row and echoed
+  command lines. Custom literal prompts (`$`, `->`) still work.
+- Docs: ADR 0022 + review; ADR 0021 marked partially superseded; README/MANUAL/
+  hosting/ARCHITECTURE/known-issues/roadmap/BUILDPLAN/CHANGELOG/HANDOFF/api
+  updated.
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` pass
+  (`TestSettingsListGetSet` includes 81-char prompt rejection).
+- Playwright settings/chrome/grid suite PASS: no `#winbar`, native title updates,
+  default/updated prompt, removed grey borders, green header line, 2px white
+  C-ID/BIN divider, settings menu/editor, 390px no overflow. Existing suites
+  (keys, inspector, look/check, fullscreen, scan, photo/biblio) PASS; live
+  station window `PrintWindow` shows a single native titlebar.
+- `scripts/build.ps1 -Version v0.9.1`: 6 binaries + 6 release zips + 12-entry
+  `SHA256SUMS`; dev.db 74 items / 2054 pieces; live health v0.9.1.
+
 ## v0.9.0 — 2026-12-29
 
 Phase 6 refinement: Excel-style department grid + classic cmd chrome + settings

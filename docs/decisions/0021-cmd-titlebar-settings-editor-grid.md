@@ -23,6 +23,11 @@ asked for an Excel-like grid with a centered/large department heading and `piece
 written out, dummy parts for testing, a classic Command Prompt style OS bar and
 scrollbar, a selectable settings menu, and `/vim`/`/nano` editor-style editing.
 
+- **ADR 0021 is partially superseded for window chrome by ADR 0022 (v0.9.1):**
+  the in-page `#winbar` / `window/control` endpoint were removed so the native app
+  window bar is the only OS bar; settings tokens/editor and the department grid
+  remain (with the v0.9.1 line cleanup and prompt template).
+
 ## Decision
 
 ### 1. Department view: centered banner + Excel-like grid

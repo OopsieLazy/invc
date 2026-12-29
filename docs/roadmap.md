@@ -1,6 +1,6 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-29 · v0.9.0):**
+> **WHERE WE ARE (updated 2026-12-29 · v0.9.1):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
 > v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
@@ -31,8 +31,13 @@
 > tracked `scripts/demo-parts.csv` dummy-parts fixture, classic Command Prompt
 > `#winbar` titlebar (min/max/close via window control endpoint) and classic
 > scrollbar; `settings` token command/menu (`shop_name`, `operator`, `dept.0..9`,
-> prompt/page size/title/colours) and `/vim`/`/nano` `settings.cfg` editor.** Node
-> graph still excluded.** Native Windows service/code signing deferred by owner.
+> prompt/page size/title/colours) and `/vim`/`/nano` `settings.cfg` editor;
+> **v0.9.1 follow-up: single native OS bar (duplicate in-page `#winbar` and
+> `window/control` removed, native title follows `ui.title`/`shop_name`), clean
+> department grid lines (green header line + 2px white C-ID/BIN divider, no grey
+> Excel borders), `name@name>` prompt template `{operator}@{shop}>` with fallback
+> `invc@shop>` and echoed-line prompt.** Node graph still excluded.** Native Windows
+> service/code signing deferred by owner.
 > **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval needed).
 > **Next up:** Phase 6 optional polish (merge photo transfer, photo export/
 > indicator, mobile bibliography, SQL aggregate Bins/streaming export, response
@@ -265,6 +270,19 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
     unsaved guard/discard, home refresh)
   - ADR 0021 + review; Go tests + Playwright settings/chrome/grid test, existing
     suites, 390px no overflow; cross-build v0.9.0
+
+- [x] **M25 — single native OS bar, clean dept grid lines, `name@name>` prompt (v0.9.1)**
+  - removed duplicate in-page `#winbar` HTML/CSS/JS and `/api/v1/window/control`
+    endpoint/platform helpers; native app window bar is the single OS bar and
+    `document.title` follows `ui.title`/`shop_name`; classic scrollbar retained
+  - department grid removes grey cell/row borders and header band; keeps green
+    header underline and adds 2px white C-ID/BIN divider with aligned padding
+  - `ui.prompt` default `{operator}@{shop}>` (max 80 runes; placeholders
+    `{operator}/{user}/{name}`, `{shop}/{station}/{host}`; fallback `invc@shop>`)
+    used for prompt and echoed commands
+  - ADR 0022 + review; Go + Playwright tests (single bar/title, prompt, computed
+    grid line styles, editor/menu, 390px); existing suites; live station window
+    capture one bar; cross-build v0.9.1
 
 ## Deferred / proposed next (owner decides)
 

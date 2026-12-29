@@ -36,23 +36,27 @@ network does not.
   Chromium/Edge app window (`INVC`, default 1024×640) with an embedded single-file
   terminal UI modelled on the original INV.OS shell (department home, live search,
   `/` command palette, ghost examples, clickable rows, prompt in flow), rendered
-  as a sharp pure-black pane (no blue, crisp 13px monospace) with a classic
-  Command Prompt style title bar (icon, title, minimize/maximize/close) and
-  scrollbar. On wide screens a quiet 310px item inspector sits beside the
-  terminal: selecting an item previews its bin, stock, fields and
+  as a sharp pure-black pane (no blue, crisp 13px monospace). The native OS window
+  bar is the single title bar: its title follows `ui.title` (default `Command
+  Prompt - INVC`, prefixed with `shop_name`), and the terminal has a classic
+  grey/dark scrollbar. The prompt defaults to `{operator}@{shop}>` (for example
+  `invc@shop>` or `alice@Corner Shop>`; edit `operator`/`shop_name` or
+  `ui.prompt` in `/settings`). On wide screens a quiet 310px item inspector sits beside the
   recent activity, with `take 1`, `stock 1`, `count` and `edit` actions; it stays
   out of the way on narrow screens. Clicking a home department row swaps the
   department index for a Fallout-style terminal table with a centered large
   department header and spelled-out pieces count (C-ID/BIN/CATEGORY/TYPE/QTY/
-  MIN/VALUE/STATE/NAME headers, Excel-like grid rows, back row or Backspace,
-  cursor-paged `more` rows past the page size). Clicking an item opens its
+  MIN/VALUE/STATE/NAME headers, clean grid rows with only the green header line
+  and a white C-ID/BIN divider, back row or Backspace, cursor-paged `more` rows
+  past the page size). Clicking an item opens its
   **ITEM BIBLIOGRAPHY** with a
   HUD-framed photo of the stored component (undoable photo attach/replace/remove,
   also `photo <C-ID> <file>`), description, fields and history. `/settings` opens
   a selectable token menu (shop name, operator, department names, UI colours,
   prompt, page size, title); `/vim` or `/nano` opens the same tokens as an
-  editable `settings.cfg` text file. `--fullscreen` hides the OS taskbar and the
-  in-page title bar; in the window, typing **`/fullscreen`** (or `fullscreen`)
+  editable `settings.cfg` text file. The single native OS bar shows this title
+  text; there is no duplicate in-page titlebar. `--fullscreen` hides the OS
+  taskbar and window bar; in the window, typing **`/fullscreen`** (or `fullscreen`)
   enters fullscreen, and
   pressing **Esc** returns to the normal 1024×640 window (the station switches the
   window with the browser's own fullscreen key; Linux Esc needs `xdotool`, and F11
@@ -117,7 +121,7 @@ No arguments opens the interactive prompt. Piping lines runs them as a script.
 | `look [at\|in\|for] <C-ID\|bin\|scope\|text>` · `examine`/`inspect`/`x` | shelves, item, bin, scope listing, or search (also `look up` codes) |
 | `check [on] <C-ID\|bin\|text> [actual]` · `verify` | audit stock/count history; with actual records a count like `count` |
 | `photo <C-ID> [file\|rm]` | attach/replace/remove the stored component image (shown in ITEM BIBLIOGRAPHY; undoable) |
-| `settings [list\|get <key>\|set <key> <value>]` | shop name, operator, department names (`dept.0..9`), prompt/title/page size/UI colours |
+| `settings [list\|get <key>\|set <key> <value>]` | shop name, operator, department names (`dept.0..9`), prompt template, title, page size, UI colours |
 | `move <C-ID> <bin>` · `edit <C-ID> field=value` · `del <C-ID>` | re-bin, edit, delete (undo restores) |
 | `undo` · `recent [by <name>] [n]` · `who <name\|->` | reverse last change, activity log, attribution |
 | `project new/<name>/add/use/rm/del/done` · `build <name>` | bill of materials and atomic build |
@@ -142,20 +146,22 @@ scripts/invc-station.sh                        # Linux fullscreen launcher
 
 `station` starts the embedded HTTP/scan server in-process, then opens the embedded
 command UI (`<base>/app`) in Chromium/Edge app mode — its own `INVC` window with a
-pure-black cmd terminal look (no blue, square corners, crisp monospace), an
-in-page classic Command Prompt titlebar (hidden in fullscreen) and classic
-grey/dark scrollbar, department home + COMMANDS row, live item search,
-`/` command palette, ghost examples, block cursor, clickable rows, history/Tab
-completion, the `key` command/token bar, `/settings` token menu and `/vim`/`/nano`
-`settings.cfg` editor, and the wide-screen item inspector (preview on selection,
-pin on open, `take 1`/`stock 1`/`count`/`edit` actions, recent activity). All commands execute through the same Go CLI dispatcher.
+pure-black cmd terminal look (no blue, square corners, crisp monospace), classic
+grey/dark scrollbar, native OS window bar titled from settings, department home +
+COMMANDS row, live item search, `name@name>` prompt
+(`{operator}@{shop}>`, fallback `invc@shop>`), `/` command palette, ghost
+examples, block cursor, clickable rows, history/Tab completion, the `key`
+command/token bar, `/settings` token menu and `/vim`/`/nano` `settings.cfg`
+editor, and the wide-screen item inspector (preview on selection, pin on open,
+`take 1`/`stock 1`/`count`/`edit` actions, recent activity). All commands execute
+through the same Go CLI dispatcher.
 Piped/non-TTY with `--tui` gives a plain command loop for scripts/tests;
 `--no-window` is headless serve mode. Closing the window leaves the station server
 running; stop it with Ctrl+C / Stop-Process. See
 [`docs/hosting.md`](docs/hosting.md), ADR 0006 (TUI), ADR 0007 (window frontend),
 ADR 0008 (original terminal shell layout), ADR 0009 (pure-black cmd palette),
 ADR 0014 (real fullscreen + Esc), ADR 0015 (taste-guided item inspector) and
-ADR 0021 (classic cmd titlebar, settings tokens/editor, Excel department grid).
+ADR 0021/0022 (settings tokens/editor, Excel department grid, single native OS bar).
 
 Install helpers: `scripts/install-linux.sh [--service]` and
 `scripts/install-windows.ps1`; CI workflow in `.github/workflows/ci.yml`.

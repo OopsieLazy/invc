@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-29 (v0.9.0 Excel dept grid + classic cmd titlebar + settings menu/vim editor)
+**Last updated:** 2026-12-29 (v0.9.1 single native OS bar, clean dept grid lines, `name@name>` prompt)
 
 ## What exists and works
 
@@ -600,6 +600,56 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   low (C-001 qty 50 bin 1101, C-002 qty 2 bin 1601).
 - ADR 0021 + review; README/MANUAL/hosting/ARCHITECTURE/known-issues/roadmap/
   BUILDPLAN/CHANGELOG/api updated.
+
+## v0.9.1 verification — single native OS bar, clean grid lines, `name@name>` prompt (2026-12-29)
+
+- Supersedes v0.9.0 in-page titlebar/window-control decisions:
+  - `internal/server/app.html`: removed `#winbar` markup/CSS/JS, winbar constants,
+    `syncFullscreenClass`, `windowAction` and `window/control` calls; removed
+    `internal/cli/window.go`/`window_other.go`/`window_control` additions and
+    restored v0.8 `window*.go`; `Server.windowAction`/`SetWindowAction`, route and
+    handler removed. Native Chromium/Edge app window bar is the only OS bar;
+    `applySettingsFromMap` sets `document.title` from `ui.title` (default
+    `Command Prompt - INVC`, prefixed by `shop_name`) so the native bar title
+    follows settings. Classic 16px scrollbar remains.
+  - Department grid: removed grey cell `border-right`, row `border-bottom` and
+    header background band; kept green header underline; added
+    `.deptrow .c-bin{border-left:2px solid var(--bright); padding-left:calc(1ch - 2px)}`
+    for the white C-ID/BIN divider running down rows below the green line.
+  - Prompt: `ui.prompt` default changed to `{operator}@{shop}>`, max runes 8 -> 80;
+    `promptText()` expands `{operator}/{user}/{name}` and
+    `{shop}/{station}/{host}` from `operator`/`shop_name`, falling back to
+    `invc`/`shop` (`invc@shop>`); used by `#ps1` and `echoCommand` echoed lines.
+    Literal prompts (`$`, `->`) still work unchanged.
+- Bugs found and corrected while verifying actual window: Chromium/Edge draws its
+  own app titlebar in the client area (Win32 `WS_CAPTION` removal leaves it), so
+  the attempted frameless-window path was removed rather than shipped; owner saw
+  two bars in v0.9.0 and the fake in-page bar is now gone.
+- Tests: `TestSettingsListGetSet` expects new prompt default and rejects 81-char
+  prompt; server test no longer expects `winbar`/window-control route; HTML
+  assertions keep editor/settings.cfg/deptbanner. `gofmt`/`vet`/`go test ./...`
+  pass.
+- Playwright final v0.9.1 suites PASS:
+  - settings/chrome/grid: no `#winbar`, native title updates
+    (`Command Prompt - INVC` -> `Test Shop - Command Prompt - INVC` -> editor
+    `Test Shop - Test Console`), initial prompt `invc@shop>` then
+    `invc@Test Shop>` then literal `->`, computed styles confirm no grey borders,
+    green header line rgb(156,204,101), 2px white BIN left border, aligned
+    columns/STATE; scrollbar style; settings menu/editor; 390px no overflow.
+  - existing keys, inspector, look/check, fullscreen-command, `/scan`,
+    bibliography/photo suites PASS on clean temp copy with only C-001/C-002
+    (`docs/assets/app-window.png` refreshed by inspector test); seeded 155-item
+    dept paging PASS; no console/page errors or external requests.
+  - live station window `PrintWindow` capture verified a single native dark bar
+    titled `Command Prompt - INVC` above the page and prompt `invc@shop>`.
+- `scripts/build.ps1 -Version v0.9.1`: 6 binaries + 6 release zips + 12-entry
+  `SHA256SUMS`; root `invc.exe` v0.9.1.
+- **Live station app** on dev.db: `station --addr 127.0.0.1:8139 --base-path
+  /invc --no-update` PID **35440**, Edge window PID **37688** title `Command
+  Prompt - INVC`, health `version v0.9.1`; dev.db 74 items / 2054 pieces / 74
+  bins / 16 low, `/photos` empty (C-001 qty 50 bin 1101, C-002 qty 2 bin 1601).
+- ADR 0022 + review; ADR 0021 marked partially superseded; README/MANUAL/
+  hosting/ARCHITECTURE/known-issues/roadmap/BUILDPLAN/CHANGELOG/api updated.
 
 ## Next step
 
