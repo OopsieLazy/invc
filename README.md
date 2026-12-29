@@ -41,7 +41,9 @@ network does not.
   Prompt - INVC`, prefixed with `shop_name`), and the terminal has a classic
   grey/dark scrollbar. The prompt defaults to `{operator}@{shop}>` (for example
   `invc@shop>` or `alice@Corner Shop>`; edit `operator`/`shop_name` or
-  `ui.prompt` in `/settings`). On wide screens a quiet 310px item inspector sits beside the
+  `ui.prompt` in `/settings`). From any view, typing `department` or
+  `departments` (aliases `dept`, `depts`, `home`, `/department`, `/departments`)
+  or `clear`/`cls` clears output and returns to the department selector menu. On wide screens a quiet 310px item inspector sits beside the
   recent activity, with `take 1`, `stock 1`, `count` and `edit` actions; it stays
   out of the way on narrow screens. Clicking a home department row swaps the
   department index for a Fallout-style terminal table with a centered large

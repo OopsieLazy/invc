@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.9.2 — 2026-12-29
+
+Station navigation fix: department selector aliases + clear returns home.
+
+### Added / changed
+
+- Typing `department` or `departments` (aliases `dept`, `depts`, `home`,
+  `/department`, `/departments`) in the station window now clears the current
+  view and returns to the **department area selector menu** (`DEPARTMENTS` +
+  `COMMANDS`), same as the back row/Backspace.
+- `clear` (and `cls`) now clears output/live/menu/selection/input and redraws that
+  department selector instead of leaving a blank terminal.
+- Palette adds `departments` with alias description; `clear` description updated;
+  aliases are command words so typing them does not open live search.
+- Docs: ADR 0023 + review; README/MANUAL/CHANGELOG/roadmap/BUILDPLAN/HANDOFF
+  updated.
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` pass.
+- Seeded 155-item department Playwright test PASS including every alias/slash
+  form and `clear` returning home with no stale rows/banner/input; existing
+  station suites PASS.
+- `scripts/build.ps1 -Version v0.9.2`: 6 binaries + 6 release zips + 12-entry
+  `SHA256SUMS`; live health v0.9.2.
+
 ## v0.9.1 — 2026-12-29
 
 v0.9.0 follow-up after real-window review: one OS bar, `name@name>` prompt,

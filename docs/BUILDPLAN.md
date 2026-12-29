@@ -9,7 +9,7 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-29 · v0.9.1)
+## Where we are now (updated 2026-12-29 · v0.9.2)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -355,6 +355,10 @@ component image in the same cmd style (node graph definitely excluded).
   window-control endpoint; department grid drops grey Excel cell/row lines, keeps
   green header line and adds 2px white C-ID/BIN divider; prompt template
   `{operator}@{shop}>` (max 80, placeholders, fallback `invc@shop>`, echoed lines).
+- [x] **P6.10 v0.9.2 selector navigation:** `department`/`departments` (aliases
+  `dept`/`depts`/`home`, `/department`, `/departments`) and `clear`/`cls` clear the
+  view and return to the department selector menu via `loadHome()`; palette
+  `departments` entry + command-word aliases prevent live search on typing.
 - [x] Tests: `TestSettingsListGetSet`, server HTML assertions; Playwright
   settings/chrome/grid test (single bar/title, prompt, aligned columns, no grey
   lines, white divider, green line, scrollbar, menu edit, editor save/apply,

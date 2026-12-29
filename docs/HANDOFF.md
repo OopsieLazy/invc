@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-29 (v0.9.1 single native OS bar, clean dept grid lines, `name@name>` prompt)
+**Last updated:** 2026-12-29 (v0.9.2 department selector aliases + clear returns home)
 
 ## What exists and works
 
@@ -650,6 +650,27 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   bins / 16 low, `/photos` empty (C-001 qty 50 bin 1101, C-002 qty 2 bin 1601).
 - ADR 0022 + review; ADR 0021 marked partially superseded; README/MANUAL/
   hosting/ARCHITECTURE/known-issues/roadmap/BUILDPLAN/CHANGELOG/api updated.
+
+## v0.9.2 verification — department selector aliases + clear returns home (2026-12-29)
+
+- `internal/server/app.html`: station `run()` now intercepts `department`,
+  `departments`, `dept`, `depts`, `home`, `/department`, `/departments`,
+  `clear`, `cls`; clears selection, live timer/results, menu and prompt input then
+  calls `await loadHome()` (same path as `‹ DEPARTMENTS`/Backspace), redrawing
+  `DEPARTMENTS` + `COMMANDS` and refreshing counts. Palette gained `departments`
+  (alias description), `clear` description updated to selector return; alias words
+  added to `COMMAND_WORDS` so live search does not open while typing them.
+- Tests: seeded 155-item dept Playwright test now checks `department`,
+  `departments`, `/department`, `/departments`, `clear`: from department 4 view
+  each returns to selector with `COMMANDS`, no `.deptbanner`, no
+  `more (100 of 155)` rows, empty input. Settings/chrome/grid suite PASS; Go
+  tests/vet/gofmt pass.
+- `scripts/build.ps1 -Version v0.9.2`: 6 binaries + 6 release zips + 12-entry
+  `SHA256SUMS`; root `invc.exe` v0.9.2.
+- **Live station app** on dev.db: station PID **31604**, Edge window PID
+  **16248** title `Command Prompt - INVC`, health `version v0.9.2`; dev.db 74
+  items / 2054 pieces / 16 low unchanged.
+- ADR 0023 + review; README/MANUAL/CHANGELOG/roadmap/BUILDPLAN updated.
 
 ## Next step
 

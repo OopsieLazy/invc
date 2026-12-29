@@ -1,6 +1,6 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-29 · v0.9.1):**
+> **WHERE WE ARE (updated 2026-12-29 · v0.9.2):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
 > v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
@@ -36,7 +36,10 @@
 > `window/control` removed, native title follows `ui.title`/`shop_name`), clean
 > department grid lines (green header line + 2px white C-ID/BIN divider, no grey
 > Excel borders), `name@name>` prompt template `{operator}@{shop}>` with fallback
-> `invc@shop>` and echoed-line prompt.** Node graph still excluded.** Native Windows
+> `invc@shop>` and echoed-line prompt; **v0.9.2 selector navigation:
+> `department`/`departments` (aliases `dept`/`depts`/`home` + slash forms) and
+> `clear`/`cls` clear the view and return to the department selector menu (no
+> blank terminal; stale rows/banner removed).** Node graph still excluded.** Native Windows
 > service/code signing deferred by owner.
 > **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval needed).
 > **Next up:** Phase 6 optional polish (merge photo transfer, photo export/
@@ -283,6 +286,15 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
   - ADR 0022 + review; Go + Playwright tests (single bar/title, prompt, computed
     grid line styles, editor/menu, 390px); existing suites; live station window
     capture one bar; cross-build v0.9.1
+
+- [x] **M26 — department selector nav aliases + clear returns home (v0.9.2)**
+  - `department`/`departments` (`dept`/`depts`/`home`, `/department`,
+    `/departments`) and `clear`/`cls` intercept in station `run()` to clear
+    live/menu/selection/input and call `loadHome()`; palette `departments` entry
+    and command-word aliases avoid live search on typing
+  - ADR 0023 + review; seeded 155-item Playwright test covers all aliases and
+    `clear` returning to selector with no stale rows/banner/input; existing
+    suites; cross-build v0.9.2
 
 ## Deferred / proposed next (owner decides)
 
