@@ -1,6 +1,6 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-29 · v0.5.0):**
+> **WHERE WE ARE (updated 2026-12-29 · v0.6.0):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
 > v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
@@ -16,8 +16,11 @@
 > writes + capped pool, read snapshots, lightweight health, opt-in 100k scale
 > probe); **v0.5.0 `/fullscreen` palette/prompt command + packaged release
 > archives (6 zip/tar.gz with docs/LICENSE + 12-entry SHA256SUMS; roadmap
-> install-helper status corrected).** **Gated:** Phase 3 ML Scan Identifier (plan
-> only; owner approval needed). **Next up:** Phase 4 remaining (optional native
+> install-helper status corrected); **v0.6.0 owner-requested `look` context
+> viewer and `check` stock audit + optional count word-friendly commands
+> (examine/inspect/x/verify aliases; indexed per-item count history endpoint).**
+> **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval needed).
+> **Next up:** Phase 4 remaining (optional native
 > Windows service executable; signed builds blocked on owner certificate; GitHub
 > release publish needs owner hosting/remote); further scale work (streaming
 > export/labels, broader request/bulk-import limits) only if a real dataset needs
@@ -198,6 +201,16 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
   - roadmap stale installer line fixed; packaged archives done, signing/GitHub
     release/native Windows service remain pending/owner ops
   - ADR 0017 + review; docs; live v0.5.0 + Playwright suites
+
+- [x] **M21 — `look` + `check` word-friendly commands (v0.6.0, owner-requested)**
+  - look context viewer: map / item info / bin / dept-section scope / search /
+    scan code; aliases examine/inspect/x; optional Zork-like articles/nouns/preps
+  - check audit + optional count: read-only stock/count history; actual records
+    count through existing transaction/undo; verify alias; low/health summaries;
+    name resolution with ambiguity errors
+  - `Store.CountLogFor` + remote HTTP `GET /api/v1/items/{cid}/countlog`
+  - palette/ghost/help/docs + ADR 0018 + review; local/remote tests + Playwright;
+    cross-build 6 binaries + 6 archives
 
 ## Deferred / proposed next (owner decides)
 

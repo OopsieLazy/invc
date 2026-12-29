@@ -1,5 +1,51 @@
 # Changelog
 
+## v0.6.0 — 2026-12-29
+
+Word-friendly `look` and `check` commands (owner-requested, roadmap addition).
+
+### Added
+
+- **`look` context viewer** (aliases `examine`, `inspect`, `x`):
+  - `look`, `look around`, `look about`, `look map` show the shelf map;
+    `look <C-ID>`, `look at [the] <C-ID>`, `examine/inspect/x <C-ID>` show the
+    item card;
+  - `look <bin>`, `look in [bin|drawer] <bin>` show bin contents;
+    `look <dept|section>` / `look shelf <scope>` list that shelf scope;
+  - `look <text>`, `look for <text>`, `look up <text>` search inventory;
+    `look up <C-ID|bin|INV:...>` resolves item/bin/scan code.
+- **`check` stock audit + optional count** (alias `verify`):
+  - `check [on|at|in] <C-ID|bin|text>` is read-only: C-ID/name, bin +
+    department/section labels, `stock N pcs min M ok|LOW`, last counted
+    timestamp/never, and up to 5 recent count entries with expected/actual/delta.
+  - `check <ref> <actual>` records a cycle count through the same transactional
+    `RecordCount` + log + undo path as `count`, printing the same
+    `counted ... (was ...)` line. Multi-item bins require a C-ID, like `count`.
+  - Text targets resolve by unique search match; ambiguous names return candidate
+    C-IDs instead of guessing.
+  - `check` / `check low [scope]` / `check all` audit low stock;
+    `check health` checks store health.
+- **Count history API/store:** `Store.CountLogFor(ctx, cid, limit)` using the
+  existing `(cid, ts)` countlog index, HTTP route
+  `GET /api/v1/items/{cid}/countlog?limit=20`, remote client method.
+- `look`/`check` palette entries, aliases in COMMAND_WORDS, ghost examples,
+  CLI help, README/MANUAL tables, docs/api route, ADR 0018 + review.
+- Zork-like phrases stay close to the existing cmd/foot grammar: optional
+  leading articles and locator nouns (`the`, `a`, `an`, `bin`, `drawer`, `shelf`,
+  `section`, `department`, `dept`, `item`) plus `at/in/on/for/up`; existing
+  `take`/`stock`/`count` forms unchanged.
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` pass. New
+  `TestLookAndCheckZorkWords` covers look/check aliases, audit/read-only,
+  optional count persistence/undo, history deltas, ambiguity/error cases;
+  remote CLI flow exercises `check`/`look` + new countlog route.
+- `scripts/build.ps1 -Version v0.6.0` 6 binaries + 6 zips + 12-entry
+  `SHA256SUMS`; extraction/checksum verified.
+- Playwright look/check UI test + existing fullscreen-command, keyboard,
+  `/scan`, inspector suites PASS on live v0.6.0; dev.db C-001 qty 50, C-002 qty 2.
+
 ## v0.5.0 — 2026-12-29
 
 In-window `/fullscreen` command and packaged release archives.

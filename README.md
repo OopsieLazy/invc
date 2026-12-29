@@ -101,6 +101,8 @@ No arguments opens the interactive prompt. Piping lines runs them as a script.
 | `find <text>` or just type | substring search across name, value, package, part, notes, bin, shelf labels |
 | `list [dept\|section\|bin]` · `low [scope]` | browse inventory or low stock |
 | `info <C-ID\|bin>` · `map` · `bins` · `stats` | inspect detail, shelf tree, bins, totals |
+| `look [at\|in\|for] <C-ID\|bin\|scope\|text>` · `examine`/`inspect`/`x` | shelves, item, bin, scope listing, or search (also `look up` codes) |
+| `check [on] <C-ID\|bin\|text> [actual]` · `verify` | audit stock/count history; with actual records a count like `count` |
 | `move <C-ID> <bin>` · `edit <C-ID> field=value` · `del <C-ID>` | re-bin, edit, delete (undo restores) |
 | `undo` · `recent [by <name>] [n]` · `who <name\|->` | reverse last change, activity log, attribution |
 | `project new/<name>/add/use/rm/del/done` · `build <name>` | bill of materials and atomic build |

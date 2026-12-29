@@ -9,7 +9,7 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-29 · v0.5.0)
+## Where we are now (updated 2026-12-29 · v0.6.0)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -27,6 +27,7 @@ future ADR.
 | 2.13 — Taste-guided item inspector | **Done** (v0.3.0) | Quiet 310px item rail on wide screens: selection preview, pinned info, grouped location/stock/fields/recent activity, take 1/stock 1/count/edit actions, close; hidden <=900px; pure black terminal identity kept; ADR 0015 |
 | 2.14 — Full-size-shop backend hardening | **Done** (v0.4.0) | Transactional bulk-import trigger fast path, sort/log/count indexes, 30s busy timeout + immediate write tx + capped pool, read snapshots for Items/Log/Stats, lightweight health, opt-in 100k scale probe; ADR 0016 |
 | 2.15 — `/fullscreen` command + release archives | **Done** (v0.5.0) | Palette/prompt `/fullscreen` enters fullscreen via window endpoint (Esc returns); build scripts emit 6 binaries + 6 zip/tar.gz archives with docs/LICENSE + 12-entry SHA256SUMS; roadmap installer status corrected; ADR 0017 |
+| 2.16 — `look` + `check` word-friendly commands | **Done** (v0.6.0) | Owner-requested; `look` context viewer (map/item/bin/scope/search/scan code; examine/inspect/x); `check` audit + optional count (verify), indexed per-item count history via `CountLogFor` + HTTP route; palette/help/docs/tests; ADR 0018 |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
 | 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, Windows Task Scheduler service wrapper. Remaining: native Windows service binary, signing (blocked), GitHub release publish |
 
@@ -258,6 +259,25 @@ assets; responsive; cache-safe HTML.
 - [x] Roadmap/BUILDPLAN docs honesty: packaged archives done, install helpers
       marked shipped, signing/GitHub release/native Windows service still pending;
       ADR 0017 + review.
+
+## Phase 2.16 — `look` + `check` word-friendly commands (done, v0.6.0)
+
+- [x] Clarify owner semantics before coding: look = context viewer; check =
+  audit + optional count; phrasing kept close to existing cmd/foot grammar.
+- [x] `look`/`examine`/`inspect`/`x`: map (`look`/around/about/map), info for
+  C-ID/`look at`, bin contents for 4-digit bin/`in bin|drawer`, department/section
+  list for 1/2-digit scope/`shelf`, search for text/`for`/`up`, scan resolution
+  for `look up INV:...`; optional articles/locator nouns before real refs.
+- [x] `check`/`verify`: read-only audit (bin/labels, stock/min/ok|LOW, counted,
+  up to 5 recent count entries with expected/actual/delta); `check [on] <ref>
+  <actual>` records count via same RecordCount/undo path; unique name resolution
+  with ambiguity candidates; `check`/`low`/`all` low list; `check health`.
+- [x] `Store.CountLogFor` (indexed SQLite query), remote client method, HTTP
+  `GET /api/v1/items/{cid}/countlog?limit=20`; docs/api.
+- [x] Station palette entries/COMMAND_WORDS/ghost examples, CLI help,
+  README/MANUAL, ADR 0018 + review, roadmap/BUILDPLAN/HANDOFF/CHANGELOG.
+- [x] Unit tests (local + remote), Playwright look/check + existing UI suites,
+  cross-build 6 binaries + 6 release archives v0.6.0.
 
 ## Phase 3 — ML Scan Identifier (gated; owner approval required)
 

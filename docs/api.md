@@ -74,6 +74,7 @@ optional access token in that window profile's localStorage (`invc.token`).
 | DELETE | `/api/v1/items/{cid}` | 204; undo restores same CID |
 | POST | `/api/v1/items/{cid}/qty` | `{delta}` non-zero; clamp at 0 |
 | POST | `/api/v1/items/{cid}/count` | `{actual, scope}` → item with count log entry |
+| GET | `/api/v1/items/{cid}/countlog?limit=20` | item's count history, newest first |
 
 ```bash
 curl -s -X POST "$BASE/api/v1/items" \

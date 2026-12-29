@@ -130,6 +130,8 @@ one item; otherwise INVC asks you to name the C-ID. A 1-digit scope is a departm
 | `bins` | distinct bins with item and piece counts |
 | `map` Â· `sections` Â· `shelves` | department/section tree with live counts |
 | `info <C-ID\|bin>` | full detail card plus last five log entries; bin shows contents |
+| `look [around]` Â· `look map` Â· `examine`/`inspect`/`x` | context viewer: no target maps shelves; `look [at] C-001` shows info; `look [in] bin 1101` shows bin contents; `look 1` or `look 15` lists department/section; `look text` / `look for` / `look up` searches or resolves a C-ID/bin/`INV:` code |
+| `check [on] <C-ID\|bin\|text>` Â· `verify` | read-only stock audit: bin/labels, qty vs min and LOW state, last counted, recent count history; `check <ref> <actual>` records a cycle count exactly like `count` (one transaction + undo); `check` / `check low [scope]` lists low stock; `check health` shows health |
 | `stats` | items, pieces, bins, low, projects, log size, database bytes |
 | `health` | store check and path |
 

@@ -438,9 +438,41 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   fullscreen/Esc window controller e2e + endpoint tests cover the chain.
 - ADR 0017 + review; roadmap installer status corrected; docs/changelog updated.
 
+## v0.6.0 verification — `look` + `check` word-friendly commands (2026-12-29)
+
+- Read `deepseek.md`, HANDOFF, roadmap, BUILDPLAN, MANUAL; `look`/`check` were
+  not in the roadmap, so owner clarified before coding: look = context viewer,
+  check = audit + optional count, phrasing close to cmd/foot grammar.
+- New `internal/cli/words.go`: `look`/`examine`/`inspect`/`x` context viewer
+  (map / info / bin / dept-section scope / search / `INV:` scan code; optional
+  articles/locator nouns and at/in/on/for/up), `check`/`verify` read-only stock
+  audit + optional actual count (existing RecordCount transaction/undo), low/health
+  summaries, unique-name resolution with ambiguity errors.
+- `Store.CountLogFor(ctx,cid,limit)` (existing `(cid,ts)` countlog index),
+  remote client, HTTP `GET /api/v1/items/{cid}/countlog?limit=20`; docs/api updated.
+- CLI help, station palette entries `look`/`check`, COMMAND_WORDS aliases, ghost
+  examples; server HTML test asserts palette strings + existing no-dot/no-titlebar.
+- Tests: `TestLookAndCheckZorkWords` (look map/item/dept/section/bin/search/scan
+  aliases; check read-only leaves counted_at nil; low/health; multi-bin refusal;
+  bin/name counts; history/deltas; verify alias; undo restores qty; negative
+  actual/missing/empty/ambiguous errors); remote server flow runs `check`/`look`
+  through remote.Store + countlog route.
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all pass.
+- `scripts/build.ps1 -Version v0.6.0`: 6 binaries + 6 release zips + 12-entry
+  `SHA256SUMS`; root `invc.exe` v0.6.0.
+- **Live station app** PID **36708**, Edge window title `INVC` (PID **36060**),
+  health `{"basePath":"/invc","ok":true,"service":"invc","version":"v0.6.0"}`;
+  UI `/invc/app`, scan `/invc/scan`; dev.db C-001 qty 50 bin 1101, C-002 qty 2
+  bin 1601.
+- Playwright final suites PASS on v0.6.0: look/check palette + window commands
+  (`look`, `look at the C-001`, `x C-002`, `look in bin 1601`, `look up 10k
+  resistor`, `check C-001`, `verify C-002`, `check health`), fullscreen command,
+  keyboard nav, `/scan`, inspector; no external requests/console errors.
+- ADR 0018 + review; README/MANUAL/BUILDPLAN/roadmap/CHANGELOG updated.
+
 ## Next step
 
-Owner review of v0.5 INVC, then decide whether to:
+Owner review of v0.6 INVC, then decide whether to:
 1. try the real binary on a shop dataset (`import` / `add` / `labels` / `serve`
    behind Tailscale with `tailscale cert` and phone `/scan`),
 2. approve or defer the ML Scan Identifier phases in `docs/scanning.md`,
