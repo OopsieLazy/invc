@@ -1,6 +1,6 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-29 · v0.6.0):**
+> **WHERE WE ARE (updated 2026-12-29 · v0.7.0):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
 > v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
@@ -18,14 +18,17 @@
 > archives (6 zip/tar.gz with docs/LICENSE + 12-entry SHA256SUMS; roadmap
 > install-helper status corrected); **v0.6.0 owner-requested `look` context
 > viewer and `check` stock audit + optional count word-friendly commands
-> (examine/inspect/x/verify aliases; indexed per-item count history endpoint).**
-> **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval needed).
-> **Next up:** Phase 4 remaining (optional native
-> Windows service executable; signed builds blocked on owner certificate; GitHub
-> release publish needs owner hosting/remote); further scale work (streaming
-> export/labels, broader request/bulk-import limits) only if a real dataset needs
-> it. Detailed ordered phases, acceptance gates and non-goals:
-> [`BUILDPLAN.md`](BUILDPLAN.md).
+> (examine/inspect/x/verify aliases; indexed per-item count history endpoint);
+> **v0.7.0 new Phase 5 opening slice: department click swaps the index for that
+> department's paged view (`more` loads 100-row pages), keyset cursor listing
+> (`Cursor`/`NextCursor`), stable `(bin,name,cid)` shelf order/index,
+> `count=0` skip-count, cursor-aware allItems.** Native Windows service/code
+> signing deferred by owner. **Gated:** Phase 3 ML Scan Identifier (plan only;
+> owner approval needed). **Next up:** Phase 5 remaining optional listing
+> improvements (SQL aggregate Bins, streaming export/labels, configurable page
+> size, gzip) only if a real dataset needs them; Phase 4 owner ops (native
+> Windows service optional, signing, GitHub release) later. Detailed ordered
+> phases, acceptance gates and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
@@ -211,6 +214,17 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
   - `Store.CountLogFor` + remote HTTP `GET /api/v1/items/{cid}/countlog`
   - palette/ghost/help/docs + ADR 0018 + review; local/remote tests + Playwright;
     cross-build 6 binaries + 6 archives
+
+- [x] **M22 — Department drill-in swap + cursor listing (v0.7.0; opens Phase 5)**
+  - home department click/Enter/Space swaps index for department view (back row
+    / Backspace, header/counts, 100-row pages via JSON items API, `more` row,
+    no `list N` echo; row selection/inspector preview preserved)
+  - backend stable shelf order `(bin,name,cid)` + index, keyset
+    `ItemQuery.Cursor`/`Page.NextCursor`, limit+1 next detection, cursor
+    excluded from total; `SkipCount`/`count=0`; remote/API validation
+  - `allItems` uses cursor + skip-count for shelf-order labels/export/bins/doctor
+  - ADR 0019 + review; store cursor test; 155-item seeded Playwright department
+    swap/paging test; existing suites; cross-build v0.7.0
 
 ## Deferred / proposed next (owner decides)
 

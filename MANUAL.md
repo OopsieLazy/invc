@@ -72,8 +72,15 @@ clicking a row or running `info C-###` pins it; `take 1` and `stock 1` run those
 commands and refresh the panel, while `count` and `edit` fill the prompt so you
 can supply the value. `close` hides the panel and `clear` closes it too. The rail
 is hidden at 900px and narrower so small windows keep the single-column terminal.
-Type `/fullscreen` (palette row or Enter) or plain `fullscreen` to enter
-fullscreen from inside the window; Esc returns to the normal 1024x640 window.
+On the home screen, clicking a department row (or selecting it and pressing
+Space/Enter) swaps the department index for that department's view: a
+`‹ DEPARTMENTS` row (or Backspace on an empty prompt) returns home, the header
+shows the department and counts, and up to 100 items are listed in the usual row
+format. When a department has more than 100 items a clickable/selectable
+`more (shown of total)` row loads the next page with cursor paging (no repeated
+command echo). Type `/fullscreen` (palette row or Enter) or plain `fullscreen` to
+enter fullscreen from inside the window; Esc returns to the normal 1024x640
+window.
 
 Station flags (in addition to the `serve` options below): `--fullscreen` (alias
 `kiosk`/`fullscreen` command) starts the app window fullscreen, hiding the OS

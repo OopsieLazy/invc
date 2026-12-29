@@ -108,12 +108,15 @@ dependency). The window has a department-index home with a COMMANDS row, scrolli
 output with clickable C-ID rows, live search, `/` command palette, ghost examples,
 block cursor, prompt in flow, Up/Down list navigation, Enter/Space activation,
 PageUp/PageDown scrolling, history/Tab/Ctrl keys, and a `key` command/token bar.
-On wide screens a quiet 310px item inspector beside the terminal previews the
-selected row and pins on open, showing location, stock/minimum, fields, recent
-activity and timestamps with `take 1`, `stock 1`, `count` and `edit` actions;
-it is hidden at 900px and narrower. Commands go to `POST <base>/api/v1/command`
-and execute through the exact same Go CLI dispatcher. Default window size is
-1024×640.
+Clicking a home department row (or Space/Enter) swaps the department index for
+that department's view: a `‹ DEPARTMENTS` back row (or Backspace on an empty
+prompt), department header/counts, the first 100 items, and a clickable
+`more (shown of total)` row that uses keyset cursor paging. On wide screens a
+quiet 310px item inspector beside the terminal previews the selected row and pins
+on open, showing location, stock/minimum, fields, recent activity and timestamps
+with `take 1`, `stock 1`, `count` and `edit` actions; it is hidden at 900px and
+narrower. Commands go to `POST <base>/api/v1/command` and execute through the
+exact same Go CLI dispatcher. Default window size is 1024×640.
 
 ```
 invc station                                   # loopback 127.0.0.1:8139 + app window

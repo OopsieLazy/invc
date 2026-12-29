@@ -1,5 +1,49 @@
 # Changelog
 
+## v0.7.0 — 2026-12-29
+
+New Phase 5 opening slice: department drill-in swap + cursor-based listing.
+(Owner deferred native Windows service/signing for later.)
+
+### Changed / added
+
+- **Department click swaps the view:** home department rows no longer run/echo
+  `list N`; clicking or Space/Enter on a department fetches
+  `GET /api/v1/items?dept=N&sort=bin&limit=100` and swaps the department index
+  for that department's view: clickable `‹ DEPARTMENTS` back row (or Backspace
+  on empty prompt), department header + item/piece counts, up to 100 item rows
+  in CLI list format (clickable/selectable, inspector preview), and a
+  clickable/selectable `more (shown of total)` row when more items exist.
+- **Cursor-based list paging backend:** stable shelf order
+  `bin, name COLLATE NOCASE, cid` + schema index
+  `idx_items_bin_name_cid`; `ItemQuery.Cursor` / `Page.NextCursor` keyset
+  condition `(bin,name,cid) > (?,?,?)`; row query fetches `limit+1` to detect
+  next page; total count remains full-filter total (cursor filter excluded).
+  Supported for shelf order (`sort` empty/`bin`, not `desc`/`approx`); API
+  returns 400 otherwise.
+- **Count skip:** `ItemQuery.SkipCount` / HTTP `count=0` omits totals on
+  continuation pages; station `more` request uses `count=0`; remote client
+  passes `cursor` and `count=0`; `docs/api.md` updated.
+- **Whole-set consumers:** `allItems` (labels/export/bins/doctor) continues
+  shelf-order pages with cursor + skip-count instead of deep OFFSET; offset
+  fallback retained for other sorts.
+- ADR 0019 + review; README/MANUAL/hosting/ARCHITECTURE/BUILDPLAN/roadmap/
+  HANDOFF updated. Backend improvement options recorded for later: SQL `Bins`
+  aggregate, streaming export/labels, configurable page size, response gzip.
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` pass, including
+  `TestItemCursorPagingIsStable` (37 duplicate-name/bin rows paged 7 at a time
+  equals full order; skip-count continuation total 0 + next cursor; invalid/
+  desc/approx/other-sort cursor rejected).
+- Seeded 155-item department Playwright test PASS: click dept swaps view with
+  no `› list 4` echo, 100 rows + `more (100 of 155)`, click more loads 155
+  unique rows, back row restores home, Space swaps, Backspace returns home.
+- Existing live suites (`look`/`check`, fullscreen command, keyboard nav,
+  `/scan`, inspector) PASS on v0.7.0; `scripts/build.ps1 -Version v0.7.0`
+  6 binaries + 6 zips + 12-entry `SHA256SUMS`; dev.db C-001 qty 50, C-002 qty 2.
+
 ## v0.6.0 — 2026-12-29
 
 Word-friendly `look` and `check` commands (owner-requested, roadmap addition).

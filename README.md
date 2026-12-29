@@ -40,8 +40,10 @@ network does not.
   controls, crisp 13px monospace). On wide screens a quiet 310px item inspector
   sits beside the terminal: selecting an item previews its bin, stock, fields and
   recent activity, with `take 1`, `stock 1`, `count` and `edit` actions; it stays
-  out of the way on narrow screens. `--fullscreen` hides the OS taskbar/title bar;
-  in the window, typing **`/fullscreen`** (or `fullscreen`) enters fullscreen, and
+  out of the way on narrow screens. Clicking a home department row swaps the
+  department index for that department's view (with a back row or Backspace, and
+  cursor-paged `more` rows past 100 items). `--fullscreen` hides the OS
+  taskbar/title bar; in the window, typing **`/fullscreen`** (or `fullscreen`) enters fullscreen, and
   pressing **Esc** returns to the normal 1024×640 window (the station switches the
   window with the browser's own fullscreen key; Linux Esc needs `xdotool`, and F11
   always works). `--tui` keeps a pure terminal full-screen UI for SSH/kiosk TTYs;

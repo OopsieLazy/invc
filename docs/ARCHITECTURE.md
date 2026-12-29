@@ -109,6 +109,13 @@ page, other CLI devices, and verified software updates.
   every match. Multi-statement reads (`Items`, `Log`, `Stats`) use one explicit
   `BEGIN DEFERRED` snapshot (`SQLite.view`) so totals and rows stay consistent while
   phones write.
+- **List paging:** default shelf order is `bin, name COLLATE NOCASE, cid`
+  (indexed), and shelf-order item queries support keyset continuation
+  (`ItemQuery.Cursor` / `Page.NextCursor`) instead of deep OFFSET; total counts
+  exclude the cursor filter, continuation pages may pass `SkipCount`/`count=0`,
+  and `allItems` (labels/export/bins/doctor) follows the cursor. The station
+  department view swaps the home index for the clicked department and loads
+  100-row pages via the same API.
 - **Full-size import and indexes:** `BulkAdd` runs in one write transaction that
   temporarily drops only the two INSERT triggers, bulk-inserts rows, fills FTS and
   merges `shelf_counts` over the reserved CID block in set-based statements, and

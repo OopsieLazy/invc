@@ -470,9 +470,46 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   keyboard nav, `/scan`, inspector; no external requests/console errors.
 - ADR 0018 + review; README/MANUAL/BUILDPLAN/roadmap/CHANGELOG updated.
 
+## v0.7.0 verification — Phase 5: department drill-in + cursor listing (2026-12-29)
+
+- New Phase 5 opened per owner ("new phase then... no need native/cert").
+  Phase 4 native/cert deferred.
+- `internal/server/app.html`: home dept click/Enter/Space calls `openDepartment`
+  (fetch `items?dept=N&sort=bin&limit=100`, swaps output; back row `‹ DEPARTMENTS`
+  / Backspace; header+counts; 100 item rows in CLI format clickable/selectable
+  with inspector preview; `more (shown of total)` row loads next page with
+  `cursor=...&count=0`; view sequence guards stale loads; `list N` command still
+  works). `clear`/Ctrl+L reset view.
+- Backend: stable shelf order `(bin, name COLLATE NOCASE, cid)` + schema index
+  `idx_items_bin_name_cid`; `ItemQuery.Cursor` / `Page.NextCursor` keyset
+  `(bin,name,cid) > (?,?,?)`; limit+1 next detection; count excludes cursor
+  filter; `ItemQuery.SkipCount` / API `count=0`; remote passes cursor/count;
+  server rejects cursor with desc/approx/other sort (400); `allItems` uses
+  cursor + skip-count for shelf order (offset fallback otherwise).
+- `docs/api.md`: items query `cursor`, `count=0`, response `nextCursor`.
+- Tests: `TestItemCursorPagingIsStable` (37 duplicate-name/bin rows, 7/page
+  equals full order, skip-count total 0 + next cursor, invalid/desc/approx/sort
+  cursor rejected). Existing `go test ./...` all pass; `gofmt`/`vet` clean.
+- Seeded 155-item department temp station Playwright PASS: click dept 4 swaps
+  home (no `› list 4` echo, header `4 WOODWORKING`, `155 items | 1450 pcs`, 100
+  rows + more row = 101 `.line.idx`), click more loads 155 unique rows (C-155
+  present), back row restores home, keyboard Space swaps, Backspace returns home,
+  no console/external errors.
+- `scripts/build.ps1 -Version v0.7.0`: 6 binaries + 6 release zips + 12-entry
+  `SHA256SUMS`; root `invc.exe` v0.7.0.
+- **Live station app** PID **13136**, Edge window title `INVC` (PID **35944**),
+  health `{"basePath":"/invc","ok":true,"service":"invc","version":"v0.7.0"}`;
+  UI `/invc/app`, scan `/invc/scan`; dev.db C-001 qty 50 bin 1101, C-002 qty 2
+  bin 1601.
+- Playwright final live suites PASS on v0.7.0: look/check, fullscreen command,
+  keyboard nav, `/scan`, inspector; no external/console errors.
+- ADR 0019 + review; BUILDPLAN/roadmap/ARCHITECTURE/hosting/README/MANUAL/
+  CHANGELOG updated. Backend options noted for later: SQL `Bins` aggregate,
+  streaming export/labels, configurable UI page size, response gzip.
+
 ## Next step
 
-Owner review of v0.6 INVC, then decide whether to:
+Owner review of v0.7 INVC, then decide whether to:
 1. try the real binary on a shop dataset (`import` / `add` / `labels` / `serve`
    behind Tailscale with `tailscale cert` and phone `/scan`),
 2. approve or defer the ML Scan Identifier phases in `docs/scanning.md`,

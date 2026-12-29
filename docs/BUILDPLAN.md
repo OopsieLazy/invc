@@ -9,7 +9,7 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-29 · v0.6.0)
+## Where we are now (updated 2026-12-29 · v0.7.0)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -28,6 +28,7 @@ future ADR.
 | 2.14 — Full-size-shop backend hardening | **Done** (v0.4.0) | Transactional bulk-import trigger fast path, sort/log/count indexes, 30s busy timeout + immediate write tx + capped pool, read snapshots for Items/Log/Stats, lightweight health, opt-in 100k scale probe; ADR 0016 |
 | 2.15 — `/fullscreen` command + release archives | **Done** (v0.5.0) | Palette/prompt `/fullscreen` enters fullscreen via window endpoint (Esc returns); build scripts emit 6 binaries + 6 zip/tar.gz archives with docs/LICENSE + 12-entry SHA256SUMS; roadmap installer status corrected; ADR 0017 |
 | 2.16 — `look` + `check` word-friendly commands | **Done** (v0.6.0) | Owner-requested; `look` context viewer (map/item/bin/scope/search/scan code; examine/inspect/x); `check` audit + optional count (verify), indexed per-item count history via `CountLogFor` + HTTP route; palette/help/docs/tests; ADR 0018 |
+| 5 — Listing robustness & department navigation | **In progress** (v0.7.0) | Department click swaps to department view with 100-row pages + `more` row; keyset cursor (`Cursor`/`NextCursor`), stable `(bin,name,cid)` index/order, `count=0` skip-count, cursor-aware `allItems`; ADR 0019. Next candidates: SQL `Bins` aggregate, streaming export/labels, page-size setting/response gzip |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
 | 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, Windows Task Scheduler service wrapper. Remaining: native Windows service binary, signing (blocked), GitHub release publish |
 
@@ -278,6 +279,32 @@ assets; responsive; cache-safe HTML.
   README/MANUAL, ADR 0018 + review, roadmap/BUILDPLAN/HANDOFF/CHANGELOG.
 - [x] Unit tests (local + remote), Playwright look/check + existing UI suites,
   cross-build 6 binaries + 6 release archives v0.6.0.
+
+## Phase 5 — Listing robustness & department navigation (v0.7.0 slice done)
+
+Owner direction (2026-12-29): start a new phase; native Windows service and code
+signing come later ("as long as it works does not need to have native or cert").
+Focus: make department/list navigation a real swap and backend listing robust at
+full-shop size.
+
+- [x] **P5.1 Department drill-in swap:** home dept click/Enter/Space calls
+  `openDepartment`; fetches `items?dept=N&sort=bin&limit=100`; swaps output with
+  back row (`‹ DEPARTMENTS` / Backspace), header/counts, item rows, `more` row;
+  no `list N` echo; row click/selection/inspector preview preserved.
+- [x] **P5.2 Cursor list paging backend:** stable shelf order `(bin, name
+  COLLATE NOCASE, cid)` + index `idx_items_bin_name_cid`; `ItemQuery.Cursor`,
+  `Page.NextCursor`; keyset condition `(bin,name,cid) > (?,?,?)`; limit+1
+  detection; cursor excluded from total count; server/remote/docs.
+- [x] **P5.3 Skip count on continuation:** `ItemQuery.SkipCount` / HTTP
+  `count=0`; UI `more` uses it; total from first page.
+- [x] **P5.4 Cursor-aware allItems:** labels/export/bins/doctor follow NextCursor
+  with SkipCount (offset fallback for non-shelf sorts).
+- [ ] **P5.5 Optional next backend listing items (only if dataset needs):**
+  SQL aggregate `Store.Bins`, streaming export/labels, configurable page size,
+  response gzip.
+- [x] Tests: `TestItemCursorPagingIsStable`; seeded 155-item dept Playwright
+  swap/paging/back/Backspace; existing suites; ADR 0019 + review; cross-build
+  v0.7.0 (6 binaries + 6 release zips + SHA256SUMS).
 
 ## Phase 3 — ML Scan Identifier (gated; owner approval required)
 

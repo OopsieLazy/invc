@@ -65,7 +65,7 @@ optional access token in that window profile's localStorage (`invc.token`).
 
 | method | path | body / query |
 | --- | --- | --- |
-| GET | `/api/v1/items` | query `q`, `bin`, `dept`, `sec`, `low=1`, `sort=name\|bin\|qty\|updated`, `desc=1`, `limit`, `offset`, `approx=1` → `{rows,total,capped?}` |
+| GET | `/api/v1/items` | query `q`, `bin`, `dept`, `sec`, `low=1`, `sort=name\|bin\|qty\|updated`, `desc=1`, `limit`, `offset`, `approx=1`, `cursor` (shelf-order keyset page from `nextCursor`; incompatible with desc/approx/other sort), `count=0` (omit total on continuation pages) → `{rows,total,capped?,nextCursor?}` |
 | POST | `/api/v1/items` | `{name, bin, qty, min, value, pkg, part, supplier, source, link, notes}` → 201 item |
 | POST | `/api/v1/items/bulk` | `{source, items:[...]}` (one transaction/undo; up to 64 MiB) → `{added}` |
 | POST | `/api/v1/items/merge` | `{keep, drop}` (one undo; exact BOM restore) → `{ok:true}` |
