@@ -49,12 +49,18 @@ touch a real shop database, token, or update folder.
 - **Git update:** create a temp clone with a remote commit, run
   `./invc update check --git <clone>`; staging must happen, then `update apply`.
   `serve --git-dir <clone>` polls and restarts automatically.
+- **Full-size scale probe (opt-in):**
+  `INVC_SCALE_TEST=1 go test ./internal/store -run TestFullSizeShopScale -v -timeout 5m`
+  seeds 100,000 items by default (`INVC_SCALE_N=20000` to shrink) and logs
+  BulkAdd/list/search/sort/Stats/Log timings against conservative ceilings.
 
 ## Test layout
 
 | path | covers |
 | --- | --- |
 | `internal/store/sqlite_test.go` | CRUD/undo, permanent IDs, attribution, bins/search/layout, atomic builds, bulk import/count/merge/backup |
+| `internal/store/robust_test.go` | bulk-import fast path triggers/FTS/shelf/undo/rollback, concurrent writers/readers with immediate transactions |
+| `internal/store/scale_test.go` | opt-in 100k-item scale probe (`INVC_SCALE_TEST=1`, `INVC_SCALE_N` override) |
 | `internal/cli/cli_test.go` | command workflows, projects, scan, labels, import/export, REPL, config, QR |
 | `internal/server/server_test.go` | base-path co-hosting/headers, network guard/auth/CSRF, remote store + phone additions, scan API, push-update endpoint |
 | `internal/update/update_test.go` | stage/validate/tamper/activate, inbox, real git repository ff + dirty refusal, build-failure retry |

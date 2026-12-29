@@ -100,10 +100,23 @@ page, other CLI devices, and verified software updates.
 
 ## Data flow and storage
 
-- SQLite file is the source of truth; WAL gives concurrent readers plus one writer
-  and `busy_timeout` waits out contention. FTS5 search is indexed, list queries
-  paginate (`DefaultLimit` 200, `MaxLimit` 1000), and `Approx` live search stops at
-  `CountCap` (200) instead of counting every match.
+- SQLite file is the source of truth; WAL gives concurrent readers plus one writer,
+  `busy_timeout` (30s) queues writers through long imports/backups, and write
+  transactions use `BEGIN IMMEDIATE` (`_txlock=immediate`) so a deferred read never
+  fails when upgrading under another writer. The pool is capped at 16 connections.
+  FTS5 search is indexed, list queries paginate (`DefaultLimit` 200, `MaxLimit`
+  1000), and `Approx` live search stops at `CountCap` (200) instead of counting
+  every match. Multi-statement reads (`Items`, `Log`, `Stats`) use one explicit
+  `BEGIN DEFERRED` snapshot (`SQLite.view`) so totals and rows stay consistent while
+  phones write.
+- **Full-size import and indexes:** `BulkAdd` runs in one write transaction that
+  temporarily drops only the two INSERT triggers, bulk-inserts rows, fills FTS and
+  merges `shelf_counts` over the reserved CID block in set-based statements, and
+  recreates triggers before commit (transactional DDL). Schema indexes cover shelf
+  order `(bin, name)`, `qty`, `updated_at`, item history `(cid, id)`, operator
+  history, and count history. The server's `/api/v1/health` reads one `meta` row
+  instead of computing full stats. `TestFullSizeShopScale` (opt-in) probes 100k
+  items.
 - **Scale and Postgres:** a single-shop inventory of this size does **not** need
   Postgres. Even tens of thousands of items with a large search index fit
   comfortably in SQLite; the shop has one writer (the station) and a handful of
@@ -116,7 +129,9 @@ page, other CLI devices, and verified software updates.
   on a real multi-writer/high-availability workload justify the new failure mode.
 - `log` is unbounded and doubles as the audit trail and undo stack. `undo` finds the
   newest reversible un-undone entry and replays its JSON payload in one transaction.
-- `backup` runs `VACUUM INTO` on the station to produce a consistent copy.
+- `backup` runs `VACUUM INTO` into a hidden temp sibling, verifies
+  `integrity_check`, and atomically renames to the final path so a watcher never
+  sees a partial or unverified backup.
 - Config and update staging live under `DataDir` (`INVC_DATA_DIR` override):
   `config.json`, default `invc.db`, `updates/pending/` and `updates/stage-*`.
 

@@ -1,6 +1,6 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-29 · v0.3.0):**
+> **WHERE WE ARE (updated 2026-12-29 · v0.4.0):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
 > v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
@@ -8,15 +8,18 @@
 > v0.2.0 real fullscreen (hides OS bar) + Esc returns to normal 1024×640 window;
 > fake in-page titlebar/controls removed; codebase audit trimmed galaxy/bulk-edit
 > leftovers, middle dots from CLI/scan output, stripped `/app` `/info` routing;
-> SQLite-vs-Postgres decision documented; **v0.3.0 taste-guided item inspector
-> rail (selection preview, grouped item evidence/recent activity, take 1/stock 1/
+> SQLite-vs-Postgres decision documented; v0.3.0 taste-guided item inspector rail
+> (selection preview, grouped item evidence/recent activity, take 1/stock 1/
 > count/edit actions, close; hidden on narrow screens; v0.2.0 preserved as
-> `ui-baseline-v0.2.0`).** **Gated:** Phase 3 ML Scan Identifier (plan only; owner
-> approval needed). **Next up:** full-size-shop backend robustness (scale tests,
-> query/index/concurrency hardening, maintenance/observability); Phase 4 remaining
-> (native Windows service executable optional, signed builds blocked on owner
-> certificate, GitHub release publish). Detailed ordered phases, acceptance gates
-> and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
+> `ui-baseline-v0.2.0`); **v0.4.0 full-size-shop backend hardening (bulk import
+> fast path ~2.2-2.5x faster, sort/log/index fixes, 30s busy timeout + immediate
+> writes + capped pool, read snapshots, lightweight health, opt-in 100k scale
+> probe).** **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval
+> needed). **Next up:** Phase 4 remaining (native Windows service executable
+> optional, signed builds blocked on owner certificate, GitHub release publish);
+> further scale work (streaming export/labels, broader request/bulk-import limits)
+> only if a real dataset needs it. Detailed ordered phases, acceptance gates and
+> non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
@@ -172,6 +175,16 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
     real buttons with aria-labels and 44px coarse target
   - ADR 0015 + review; server test, Playwright inspector + existing keyboard/scan
     suites, refreshed screenshot, cross-build 6 targets
+
+- [x] **M19 — Full-size-shop backend hardening (v0.4.0)**
+  - BulkAdd transactional trigger fast path (set-based FTS + shelf merge, triggers
+    recreated before commit); 100k import ~57s -> ~23-27s
+  - schema indexes for shelf sort / qty / updated / log cid / log operator /
+    countlog cid; 100k sort qty/updated ~110ms -> ~5-8ms
+  - busy_timeout 30s + `_txlock=immediate` + pool cap 16; read snapshots for
+    Items/Log/Stats; `/api/v1/health` single meta lookup
+  - robust bulk/concurrency/health tests + opt-in `INVC_SCALE_TEST=1` 100k probe
+  - ADR 0016 + review; docs; cross-build; live v0.4.0 + Playwright suites
 
 ## Deferred / proposed next (owner decides)
 

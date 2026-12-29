@@ -9,7 +9,7 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-29 · v0.3.0)
+## Where we are now (updated 2026-12-29 · v0.4.0)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -25,6 +25,7 @@ future ADR.
 | 2.11 — Linux terminal window chrome | **Done** (v0.1.9) | GNOME-style dark titlebar (icon, invc, version, key, decorative min/max/close) + 13px black terminal pane; default 1024×640 window; ADR 0013 (titlebar later superseded by ADR 0014) |
 | 2.12 — Fullscreen UX + codebase audit trim | **Done** (v0.2.0) | Real fullscreen hides OS bar; Esc returns to normal 1024×640 window via station window endpoint/F11; fake titlebar/controls removed; unused galaxy/bulk-update code trimmed; middle dots removed from CLI/scan output; stripped `/app` `/info` routing fixed; ADR 0014 |
 | 2.13 — Taste-guided item inspector | **Done** (v0.3.0) | Quiet 310px item rail on wide screens: selection preview, pinned info, grouped location/stock/fields/recent activity, take 1/stock 1/count/edit actions, close; hidden <=900px; pure black terminal identity kept; ADR 0015 |
+| 2.14 — Full-size-shop backend hardening | **Done** (v0.4.0) | Transactional bulk-import trigger fast path, sort/log/count indexes, 30s busy timeout + immediate write tx + capped pool, read snapshots for Items/Log/Stats, lightweight health, opt-in 100k scale probe; ADR 0016 |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
 | 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, Windows Task Scheduler service wrapper. Remaining: native Windows service binary, signing (blocked), GitHub release publish |
 
@@ -225,6 +226,21 @@ assets; responsive; cache-safe HTML.
       fill prompt; real buttons with aria-labels; 44px coarse pointer height.
 - [x] Server HTML test, Playwright inspector test, existing keyboard/scan suites,
       refreshed screenshot, ADR 0015 + review, docs/changelog, cross-build 6 targets.
+
+## Phase 2.14 — Full-size-shop backend hardening (done, v0.4.0)
+
+- [x] Add idempotent schema indexes for shelf order `(bin,name)`, `qty`,
+  `updated_at`, log `(cid,id)`, log `(operator NOCASE,id)`, countlog `(cid,ts)`.
+- [x] `BulkAdd` transactional bulk fast path: drop INSERT triggers inside tx,
+  insert rows, set-based FTS insert + shelf counter merge over CID block, recreate
+  triggers before commit (DDL rollback safe); ~2.2-2.5x faster at 100k.
+- [x] DSN hardening: `busy_timeout(30000)`, `_txlock=immediate`, pool cap 16;
+  read snapshots (`view` with raw `BEGIN DEFERRED`) for `Items`/`Log`/`Stats`.
+- [x] Lightweight `/api/v1/health` (meta lookup; no full Stats aggregate).
+- [x] Tests: bulk fast-path trigger/search/shelf/undo/rollback, concurrent
+  writers+readers exact qty, lightweight health, opt-in 100k scale probe.
+- [x] ADR 0016 + review; architecture/development/known-issues/docs/changelog;
+  cross-build 6 targets; live station + Playwright suites.
 
 ## Phase 3 — ML Scan Identifier (gated; owner approval required)
 

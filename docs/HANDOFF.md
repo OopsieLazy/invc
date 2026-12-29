@@ -376,9 +376,42 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - Next phase per owner: full-size-shop backend robustness (scale tests,
   query/index/concurrency hardening, maintenance/observability).
 
+## v0.4.0 verification — full-size-shop backend hardening (2026-12-29)
+
+- `internal/store/sqlite.go`: DSN `busy_timeout(30000)`, `_txlock=immediate`,
+  pool capped 16; `view` helper runs `Items`/`Log`/`Stats` count+rows in one
+  `BEGIN DEFERRED` snapshot on a pinned conn; `BulkAdd` transactional fast path
+  drops only `items_fts_ai`/`shelf_ai`, inserts, batch-fills FTS + shelf_counts
+  over the CID block, recreates triggers before commit.
+- `internal/store/schema.sql`: new idempotent indexes `idx_items_bin_name`,
+  `idx_items_qty`, `idx_items_updated`, `idx_log_cid_id`, `idx_log_operator_id`,
+  `idx_countlog_cid_ts` (auto-created on existing DBs at open).
+- `internal/store/maintenance.go`: `Backup` writes VACUUM INTO to hidden temp
+  sibling, verifies integrity_check, renames to destination; refuses existing
+  dest; failed/canceled leaves no final/temp (fixes partial-backup watcher race).
+- `internal/server/handlers.go`: `/api/v1/health` reads `meta.schema_version`
+  instead of computing full `Stats`.
+- New tests: `robust_test.go` (bulk fast path FTS/shelf/undo/triggers/rollback,
+  atomic backup, concurrent writers+readers exact qty/log), `scale_test.go`
+  (opt-in `INVC_SCALE_TEST=1` 100k probe), lightweight health test.
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all pass.
+- `INVC_SCALE_TEST=1 go test ./internal/store -run TestFullSizeShopScale -v
+  -timeout 5m` PASS at 100k: BulkAdd 26.6s (was 57.4s), approx search 2-4ms,
+  sort qty 6ms (was 110.7ms), sort updated 5ms (was 110.4ms), list 7ms, Stats
+  13ms, exact all-match search 641ms (unchanged worst case), Log cid 0s.
+- `scripts/build.ps1 -Version v0.4.0` 6 targets + `SHA256SUMS`; root `invc.exe`
+  v0.4.0.
+- **Live station app** PID **36676**, Edge window title `INVC` (PID **33352**),
+  health `{"basePath":"/invc","ok":true,"service":"invc","version":"v0.4.0"}`;
+  UI `/invc/app`, scan `/invc/scan`; dev.db C-001 qty 50 bin 1101, C-002 qty 2
+  bin 1601 (2 items, 52 pcs, 1 low).
+- Playwright final suites PASS on v0.4.0: keyboard nav, `/scan`, inspector
+  (take/stock 49->50 restored; screenshot refreshed); no external/console errors.
+- ADR 0016 + review; ARCHITECTURE/development/known-issues/docs/changelog updated.
+
 ## Next step
 
-Owner review of v0.3 INVC, then decide whether to:
+Owner review of v0.4 INVC, then decide whether to:
 1. try the real binary on a shop dataset (`import` / `add` / `labels` / `serve`
    behind Tailscale with `tailscale cert` and phone `/scan`),
 2. approve or defer the ML Scan Identifier phases in `docs/scanning.md`,

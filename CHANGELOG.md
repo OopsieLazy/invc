@@ -1,5 +1,49 @@
 # Changelog
 
+## v0.4.0 — 2026-12-29
+
+Full-size-shop SQLite backend hardening.
+
+### Changed
+
+- **Bulk import fast path:** `BulkAdd` now drops only the two INSERT triggers
+  inside its single transaction, bulk-inserts rows, fills FTS and merges shelf
+  counters with set-based statements over the reserved CID block, then recreates
+  the triggers before commit (transactional DDL). 100k-row import falls from
+  ~57s to ~23-27s; search, shelf totals, undo, rollback and later writes verified.
+- **Indexes (auto-applied to existing DBs):** `items(bin, name)`, `items(qty)`,
+  `items(updated_at)`, `log(cid, id DESC)`, `log(operator COLLATE NOCASE, id
+  DESC)`, `countlog(cid, ts DESC)`. At 100k items `sort qty`/`sort updated` fall
+  from ~110ms to ~5-8ms; item history/operator log lookups become index reads.
+- **Connection/write hardening:** `busy_timeout` raised to 30s; DSN
+  `_txlock=immediate` so writers queue at BEGIN instead of failing on deferred
+  read-to-write upgrades; connection pool capped at 16 (min 4).
+- **Consistent read snapshots:** `Items`, `Log` and `Stats` run count + rows/
+  aggregates in one explicit `BEGIN DEFERRED` transaction on a pinned connection
+  (`SQLite.view`), so page totals can't disagree with rows while phones write.
+- **Lightweight health:** `GET /api/v1/health` does one meta lookup instead of
+  computing full `Stats` on every poll.
+- **Atomic verified backups:** `Backup` writes `VACUUM INTO` to a hidden temp
+  sibling, verifies `integrity_check`, then renames to the destination; existing
+  destinations are refused and failed/canceled backups leave no final or temp file.
+  Fixes the race where a watcher saw a partial `invc-backup-*.db` before
+  verification finished.
+- Added opt-in scale probe `TestFullSizeShopScale` (`INVC_SCALE_TEST=1`,
+  `INVC_SCALE_N`), bulk-trigger/undo regression and concurrent writer/reader
+  tests, plus lightweight health test. ADR 0016 + review; docs updated
+  (architecture/storage, development scale command, known limits).
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all pass.
+- `INVC_SCALE_TEST=1 go test ./internal/store -run TestFullSizeShopScale -v
+  -timeout 5m` PASS at 100,000 items: BulkAdd 26.6s; approx search 2.0-4.0ms;
+  sort qty 6.0ms; sort updated 5.0ms; list 7.0ms; Stats 13.0ms; exact broad
+  search 641ms (worst case all 100k matches, unchanged); Log cid 0s.
+- Cross-build `scripts/build.ps1 -Version v0.4.0` -> 6 targets + `SHA256SUMS`;
+  live station of v0.4.0 with all Playwright UI/keyboard/inspector/scan suites
+  passing; dev.db C-001 qty 50, C-002 qty 2.
+
 ## v0.3.0 — 2026-12-29
 
 Taste-guided item inspector beside the station terminal; baseline v0.2.0 preserved.

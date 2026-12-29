@@ -30,7 +30,15 @@ week" unless listed in `roadmap.md`.
 - **`import` expects a header row** with recognized column names (synonyms table in
   `internal/cli/data.go`); malformed rows reject the whole import (nothing partial).
 - **`labels` scans up to item query limits** for default all-bin mode (`allItems`
-  pages in 1000-row chunks); very large shops should pass a scope.
+  pages in 1000-row chunks); very large shops should pass a scope. `export`/`labels`
+  still hold matching rows in memory.
+- **Full-size scale limits:** 100k-item probe passes (bulk import ~23-27s, live
+  approx search 2-4ms, sort qty/updated ~5-8ms, health O(1)), but a bulk import
+  holds the single SQLite writer ~25s at 100k (other writers queue up to the 30s
+  `busy_timeout` while WAL readers proceed); an exact search whose term matches all
+  100k rows still sorts/counts ~0.6s (live search uses `Approx`); HTTP bulk import
+  stays capped at 64 MiB; scale above 100k and multi-writer HA are not tested or
+  supported (SQLite is one station).
 - **`doctor` only finds exact normalized duplicate names and messy names/bins** —
   no fuzzy merge suggestions beyond duplicates (unlike INV.OS's fuzzy pair report).
 - **`station` window lifecycle:** `invc station` opens a dedicated Chromium/Edge app
