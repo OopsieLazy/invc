@@ -21,6 +21,20 @@ func allItems(a *App, q store.ItemQuery) ([]store.Item, error) {
 			return nil, err
 		}
 		out = append(out, page.Rows...)
+		if page.NextCursor != "" && (q.Sort == "" || q.Sort == "bin") && !q.Approx && !q.Desc {
+			// Continue shelf-order exports with keyset pages and skip re-counting;
+			// deep OFFSET would rescan the index for every chunk on a full shop.
+			q.Cursor = page.NextCursor
+			q.Offset = 0
+			q.SkipCount = true
+			if q.Limit == 0 {
+				q.Limit = store.MaxLimit
+			}
+			continue
+		}
+		if q.SkipCount {
+			break
+		}
 		if len(page.Rows) == 0 || len(out) >= page.Total || page.Capped || q.Offset > 10_000_000 {
 			break
 		}

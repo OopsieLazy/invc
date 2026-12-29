@@ -46,6 +46,8 @@
   .line{white-space:pre; padding:0; min-height:1.38em}
   .line.idx{cursor:pointer}
   .line.idx:hover{background:rgba(131,148,150,.08)}
+  .line.actionline{cursor:pointer}
+  .line.actionline:hover{color:var(--bright)}
   .g{color:var(--fg)} .d{color:var(--dim)} .a{color:var(--yellow)} .w{color:var(--bright)}
   .c{color:var(--accent)} .r{color:var(--red)} .gr{color:var(--green)}
   .sel{background:var(--sel-bg) !important; color:var(--sel-fg) !important}
@@ -190,7 +192,8 @@
   var history=[], histIdx=0, busy=false, liveItems=[], liveSel=-1, liveTimer=null,
       menuItems=[], menuSel=-1, token='', currentBatch=0, browseSel=-1,
       pinnedCid=0, previewCid=0, inspectSeq=0, inspectTimer=null,
-      deptLabels={}, sectionLabels={}, sectionsLoaded=false;
+      deptLabels={}, deptMeta={}, sectionLabels={}, sectionsLoaded=false,
+      view={kind:'home'}, viewSeq=0, deptLoading=false, moreRow=null;
   try{ token=localStorage.getItem('invc.token')||''; }catch(e){}
 
   var apiBase=(function(){
@@ -519,11 +522,108 @@
   }
   inspectorClose.addEventListener('click',function(){ closeInspector(); cmd.focus(); });
 
+  function appendActionRow(text,cls,fn,title){
+    var d=appendLine(text,cls,{});
+    d.classList.add('actionline');
+    if(title) d.title=title;
+    d.addEventListener('click',fn);
+    return d;
+  }
+  function itemRowText(it){
+    var extra='';
+    if(it.value) extra+='  '+it.value;
+    if(it.pkg) extra+='  ['+it.pkg+']';
+    return fmtCID(it.cid).padEnd(8,' ')+' '+pad4(it.bin)+'  qty '+String(it.qty).padEnd(5,' ')+
+      ' min '+String(it.min).padEnd(4,' ')+' '+it.name+extra+(it.qty<=it.min?'  LOW':'');
+  }
+  function renderDeptRows(rows){
+    (rows||[]).forEach(function(it){
+      appendLine(itemRowText(it), it.qty<=it.min?'a':'g', {
+        idx:true, cid:it.cid, title:'click: info '+fmtCID(it.cid),
+        click:function(){ run('info '+fmtCID(it.cid)); }
+      });
+    });
+    if(view && view.kind==='dept') view.loaded += (rows||[]).length;
+  }
+  function addMoreRow(){
+    if(!view || view.kind!=='dept') return;
+    if(moreRow){ moreRow.remove(); moreRow=null; }
+    if(!view.nextCursor) return;
+    var row=appendLine('  more ('+view.loaded+' of '+view.total+')','d',{});
+    row.classList.add('actionline');
+    row.classList.add('idx');
+    row.dataset.batch=String(currentBatch);
+    row.title='load more items';
+    row._activate=function(){ loadDepartmentMore(); };
+    row.addEventListener('click',function(){ loadDepartmentMore(); });
+    moreRow=row;
+  }
+  async function loadDepartmentMore(){
+    if(deptLoading || !view || view.kind!=='dept' || !view.nextCursor) return;
+    deptLoading=true;
+    var seq=viewSeq;
+    try{
+      var url=apiBase+'items?dept='+view.n+'&sort=bin&limit=100&count=0&cursor='+encodeURIComponent(view.nextCursor);
+      var res=await fetch(url,{headers:headers()});
+      checkAuth(res);
+      var body=null; try{ body=await res.json(); }catch(e){}
+      if(!res.ok) throw new Error((body&&body.error)||('HTTP '+res.status));
+      if(seq!==viewSeq) return;
+      if(moreRow){ moreRow.remove(); moreRow=null; }
+      view.nextCursor=body.nextCursor||'';
+      renderDeptRows(body.rows||[]);
+      addMoreRow();
+    }catch(err){
+      if(seq===viewSeq) appendOutput('error: '+(err&&err.message?err.message:String(err)),true);
+    } finally {
+      if(seq===viewSeq) deptLoading=false;
+    }
+    if(seq===viewSeq){ scrollBottom(); cmd.focus(); }
+  }
+  /* Department click swaps the department index for that department's items. */
+  async function openDepartment(n, label){
+    if(busy || deptLoading) return;
+    deptLoading=true;
+    var seq=++viewSeq;
+    clearBrowseSelection(); closeMenu(); clearLive(); closeInspector();
+    var page=null, err=null;
+    try{
+      var res=await fetch(apiBase+'items?dept='+encodeURIComponent(n)+'&sort=bin&limit=100',{headers:headers()});
+      checkAuth(res);
+      var body=null; try{ body=await res.json(); }catch(e){}
+      if(!res.ok) throw new Error((body&&body.error)||('HTTP '+res.status));
+      page=body;
+    }catch(e){ err=e; }
+    if(seq!==viewSeq){ return; }
+    deptLoading=false;
+    out.textContent=''; live.textContent=''; menuItems=[]; menuSel=-1; liveItems=[]; liveSel=-1;
+    moreRow=null; currentBatch++;
+    view={kind:'dept', n:n, label:String(label||''), nextCursor:'', total:0, loaded:0};
+    if(err){
+      appendOutput('error: '+(err&&err.message?err.message:String(err)),true);
+      scrollBottom(); cmd.focus(); return;
+    }
+    view.total=Number(page.total)||0;
+    view.nextCursor=page.nextCursor||'';
+    appendActionRow('\u2039 DEPARTMENTS','d',function(){ if(!busy && !deptLoading) loadHome(); },'back to departments (Backspace)');
+    var meta=deptMeta[n]||{};
+    appendLine('  '+n+'  '+(label||('department '+n)),'w');
+    var counts=String(view.total)+' item'+(view.total===1?'':'s');
+    if(meta.qty!==undefined) counts+='  |  '+String(meta.qty)+' pcs';
+    appendLine('  '+counts,'d');
+    renderDeptRows(page.rows||[]);
+    if(!page.rows || !page.rows.length) appendLine('  no items in this department','d');
+    addMoreRow();
+    scrollBottom(); cmd.focus();
+  }
+
   /* Home screen: minimal department index like the original INVOS homepage. */
   async function loadHome(){
+    viewSeq++; deptLoading=false; moreRow=null;
+    view={kind:'home'};
     clearBrowseSelection();
     closeInspector();
-    deptLabels={}; sectionLabels={}; sectionsLoaded=false;
+    deptLabels={}; deptMeta={}; sectionLabels={}; sectionsLoaded=false;
     currentBatch=0;
     out.textContent='';
     try{
@@ -534,9 +634,10 @@
         appendLine('DEPARTMENTS','w');
         depts.forEach(function(d){
           deptLabels[d.n]=String(d.label||'');
+          deptMeta[d.n]={label:String(d.label||''), items:Number(d.items)||0, qty:Number(d.qty)||0};
           var label=String(d.label||''); if(label.length>34) label=label.slice(0,34);
           var text='  '+d.n+'  '+label.padEnd(34,' ')+' '+String(d.items).padStart(5,' ')+' items  '+String(d.qty).padStart(6,' ')+' pcs';
-          appendLine(text,'g',{idx:true,title:'list department '+d.n,click:function(){ run('list '+d.n); }});
+          appendLine(text,'g',{idx:true,title:'open department '+d.n,click:function(){ openDepartment(d.n,String(d.label||'')); }});
         });
       }
     }catch(e){}
@@ -550,6 +651,7 @@
     var low=line.toLowerCase();
     if(low==='clear'||low==='cls'){
       out.textContent=''; live.textContent=''; liveItems=[]; liveSel=-1; menuItems=[]; menuSel=-1;
+      viewSeq++; deptLoading=false; moreRow=null; view={kind:'home'};
       clearBrowseSelection(); closeInspector(); currentBatch=0;
       clearInput(); scrollBottom(); return;
     }
@@ -715,6 +817,11 @@
 
   cmd.addEventListener('input',onInput);
   cmd.addEventListener('keydown',function(e){
+    if(e.key==='Backspace' && cmd.value==='' && view && view.kind==='dept'){
+      e.preventDefault();
+      if(!busy && !deptLoading) loadHome();
+      return;
+    }
     if(e.key==='Enter'){
       e.preventDefault();
       submit(); return;
@@ -782,7 +889,7 @@
       if(isFullscreen()){ e.preventDefault(); requestWindowMode(false); }
       return;
     }
-    if(e.ctrlKey && (e.key==='l'||e.key==='L')){ e.preventDefault(); out.textContent=''; clearLive(); closeMenu(); clearBrowseSelection(); scrollBottom(); return; }
+    if(e.ctrlKey && (e.key==='l'||e.key==='L')){ e.preventDefault(); out.textContent=''; viewSeq++; deptLoading=false; moreRow=null; view={kind:'home'}; clearLive(); closeMenu(); clearBrowseSelection(); scrollBottom(); return; }
     if(e.ctrlKey && (e.key==='u'||e.key==='U')){ e.preventDefault(); clearInput(); updatePromptVisuals(); return; }
     if(e.ctrlKey && (e.key==='w'||e.key==='W')){
       e.preventDefault();

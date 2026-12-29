@@ -112,6 +112,14 @@ func (s *Server) listItems(w http.ResponseWriter, r *http.Request) {
 	iq := store.ItemQuery{
 		Search: q.Get("q"), Sort: q.Get("sort"), Desc: q.Get("desc") == "1",
 		LowSet: q.Get("low") == "1", Approx: q.Get("approx") == "1",
+		Cursor: q.Get("cursor"),
+	}
+	if iq.Cursor != "" && (iq.Desc || iq.Approx || (iq.Sort != "" && iq.Sort != "bin")) {
+		writeErr(w, http.StatusBadRequest, errors.New("cursor paging needs the default shelf order (sort=bin, no desc/approx)"))
+		return
+	}
+	if q.Get("count") == "0" {
+		iq.SkipCount = true
 	}
 	for _, p := range []struct {
 		key string

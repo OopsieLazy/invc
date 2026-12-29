@@ -157,6 +157,12 @@ func qFromItemQuery(q store.ItemQuery) url.Values {
 	if q.Approx {
 		v.Set("approx", "1")
 	}
+	if q.Cursor != "" {
+		v.Set("cursor", q.Cursor)
+	}
+	if q.SkipCount {
+		v.Set("count", "0")
+	}
 	return v
 }
 

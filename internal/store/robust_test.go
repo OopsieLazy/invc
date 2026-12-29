@@ -171,6 +171,70 @@ func TestBackupPublishesOnlyVerifiedFile(t *testing.T) {
 	}
 }
 
+func TestItemCursorPagingIsStable(t *testing.T) {
+	db, ctx := openTestDB(t)
+	items := make([]Item, 0, 37)
+	for i := 0; i < 37; i++ {
+		items = append(items, Item{
+			Name: fmt.Sprintf("widget %02d", i%5), // duplicate names exercise cid tiebreak
+			Bin:  1101 + (i % 4),
+			Qty:  i,
+		})
+	}
+	if _, err := db.BulkAdd(ctx, items, "cursor"); err != nil {
+		t.Fatal(err)
+	}
+	all, err := db.Items(ctx, ItemQuery{Sort: "bin", Limit: MaxLimit})
+	if err != nil || len(all.Rows) != 37 || all.NextCursor != "" {
+		t.Fatalf("all rows=%d next=%q err=%v", len(all.Rows), all.NextCursor, err)
+	}
+	var paged []Item
+	cursor := ""
+	for pages := 0; pages < 20; pages++ {
+		page, err := db.Items(ctx, ItemQuery{Sort: "bin", Limit: 7, Cursor: cursor})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if page.Total != 37 || len(page.Rows) > 7 {
+			t.Fatalf("page rows=%d total=%d", len(page.Rows), page.Total)
+		}
+		paged = append(paged, page.Rows...)
+		if page.NextCursor == "" {
+			break
+		}
+		if page.NextCursor == cursor {
+			t.Fatal("cursor did not advance")
+		}
+		cursor = page.NextCursor
+	}
+	if len(paged) != len(all.Rows) {
+		t.Fatalf("paged %d rows, want %d", len(paged), len(all.Rows))
+	}
+	for i := range all.Rows {
+		if paged[i].CID != all.Rows[i].CID {
+			t.Fatalf("row %d: paged cid=%d, full cid=%d", i, paged[i].CID, all.Rows[i].CID)
+		}
+	}
+	// Continuation pages can skip the count; cursor still finds the remaining rows.
+	first, _ := db.Items(ctx, ItemQuery{Sort: "bin", Limit: 7})
+	noCount, err := db.Items(ctx, ItemQuery{Sort: "bin", Limit: 7, Cursor: first.NextCursor, SkipCount: true})
+	if err != nil || noCount.Total != 0 || noCount.NextCursor == "" || len(noCount.Rows) == 0 {
+		t.Fatalf("skip-count page rows=%d total=%d next=%q err=%v", len(noCount.Rows), noCount.Total, noCount.NextCursor, err)
+	}
+
+	// Cursor paging is only valid for default shelf order (not desc/approx/other sort).
+	for _, q := range []ItemQuery{
+		{Cursor: "not-a-cursor"},
+		{Cursor: "x", Desc: true},
+		{Cursor: "x", Sort: "name"},
+		{Cursor: "x", Approx: true},
+	} {
+		if _, err := db.Items(ctx, q); err == nil {
+			t.Fatalf("Items(%+v) should reject cursor", q)
+		}
+	}
+}
+
 func TestConcurrentWritersQueueWithImmediateTransactions(t *testing.T) {
 	db, ctx := openTestDB(t)
 	it, err := db.AddItem(ctx, Item{Name: "shared stock", Bin: 1101, Qty: 0})

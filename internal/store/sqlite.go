@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -290,10 +291,39 @@ func buildFrom(q ItemQuery) (from string, match string, likeToks []string) {
 	return " FROM items JOIN items_fts ON items_fts.rowid = items.cid", match, likeToks
 }
 
+// shelfOrder is the default walk-the-room order: bin, then case-insensitive name,
+// then permanent CID as a stable tiebreaker so cursor paging cannot skip or repeat
+// equal-named rows.
+const shelfOrder = "bin, name COLLATE NOCASE, cid"
+
+type itemCursor struct {
+	Bin  int    `json:"b"`
+	Name string `json:"n"`
+	CID  int64  `json:"c"`
+}
+
+func encodeItemCursor(it Item) string {
+	data, _ := json.Marshal(itemCursor{Bin: it.Bin, Name: it.Name, CID: it.CID})
+	return base64.RawURLEncoding.EncodeToString(data)
+}
+
+func decodeItemCursor(s string) (itemCursor, error) {
+	var c itemCursor
+	data, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil {
+		return c, errors.New("invalid cursor")
+	}
+	if err := json.Unmarshal(data, &c); err != nil || c.CID <= 0 {
+		return c, errors.New("invalid cursor")
+	}
+	return c, nil
+}
+
 // buildQuery turns an ItemQuery into the FROM and WHERE halves of a statement plus
 // their arguments. Search tokens are AND-matched as substrings — the same semantics
 // as the HTML app, so results never change under a user's feet — but long fragments
-// are served by the trigram index rather than a table scan.
+// are served by the trigram index rather than a table scan. Cursor filtering is added
+// separately in Items so the total count still describes all matches.
 func buildQuery(q ItemQuery) (from, where string, args []any) {
 	var conds []string
 
@@ -338,21 +368,52 @@ func escapeLike(s string) string {
 
 var sortCols = map[string]string{
 	"name":    "name COLLATE NOCASE",
-	"bin":     "bin",
 	"qty":     "qty",
 	"updated": "updated_at",
 }
 
-// Items returns one page of matching items plus the full match count.
-func (s *SQLite) Items(ctx context.Context, q ItemQuery) (Page[Item], error) {
-	from, where, args := buildQuery(q)
+// shelfCursorOK reports whether this query is the default shelf order that
+// keyset pagination supports.
+func shelfCursorOK(q ItemQuery) bool {
+	return !q.Desc && !q.Approx && (q.Sort == "" || q.Sort == "bin")
+}
 
-	order, ok := sortCols[q.Sort]
-	if !ok {
-		order = "bin, name COLLATE NOCASE" // shelf order: how you walk the actual room
+// Items returns one page of matching items plus the full match count. Shelf-order
+// queries also return NextCursor when more rows exist; fetching limit+1 rows
+// detects the next page without needing a second query or trusting the count.
+func (s *SQLite) Items(ctx context.Context, q ItemQuery) (Page[Item], error) {
+	var page Page[Item]
+	if q.Cursor != "" && !shelfCursorOK(q) {
+		return page, errors.New("cursor paging needs the default shelf order (sort=bin, no desc/approx)")
+	}
+	from, where, args := buildQuery(q)
+	rowWhere, rowBaseArgs := where, args
+	if q.Cursor != "" {
+		cur, err := decodeItemCursor(q.Cursor)
+		if err != nil {
+			return page, err
+		}
+		cond := "(bin, name COLLATE NOCASE, cid) > (?, ?, ?)"
+		if rowWhere == "" {
+			rowWhere = " WHERE " + cond
+		} else {
+			rowWhere += " AND " + cond
+		}
+		rowBaseArgs = append(append([]any{}, args...), cur.Bin, cur.Name, cur.CID)
+	}
+
+	order := shelfOrder
+	if q.Sort != "" && q.Sort != "bin" {
+		if o, ok := sortCols[q.Sort]; ok {
+			order = o
+		}
 	}
 	if q.Desc {
-		order += " DESC"
+		if q.Sort == "" || q.Sort == "bin" {
+			order = "bin DESC, name COLLATE NOCASE DESC, cid DESC"
+		} else {
+			order += " DESC"
+		}
 	}
 	limit := q.Limit
 	if limit <= 0 {
@@ -361,11 +422,11 @@ func (s *SQLite) Items(ctx context.Context, q ItemQuery) (Page[Item], error) {
 	if limit > MaxLimit {
 		limit = MaxLimit
 	}
+	fetchLimit := limit + 1
 
-	var page Page[Item]
 	var countSQL, rowSQL string
 	countArgs := args
-	rowArgs := append(append([]any{}, args...), limit, q.Offset)
+	rowArgs := append(append([]any{}, rowBaseArgs...), fetchLimit, q.Offset)
 
 	if q.Approx {
 		// Stop after CountCap matches and sort only within that candidate set. Both the
@@ -374,35 +435,48 @@ func (s *SQLite) Items(ctx context.Context, q ItemQuery) (Page[Item], error) {
 		// handful of rows, so neither is worth paying for on every character typed.
 		countSQL = `SELECT COUNT(*) FROM (SELECT items.cid` + from + where + ` LIMIT ?)`
 		countArgs = append(append([]any{}, args...), CountCap+1)
-		rowSQL = `SELECT ` + itemCols + ` FROM (SELECT ` + itemCols + from + where +
+		rowSQL = `SELECT ` + itemCols + ` FROM (SELECT ` + itemCols + from + rowWhere +
 			` LIMIT ?) ORDER BY ` + order + ` LIMIT ? OFFSET ?`
-		rowArgs = append(append([]any{}, args...), CountCap, limit, q.Offset)
+		rowArgs = append(append([]any{}, rowBaseArgs...), CountCap, fetchLimit, q.Offset)
 	} else {
 		countSQL = `SELECT COUNT(*)` + from + where
-		rowSQL = `SELECT ` + itemCols + from + where + ` ORDER BY ` + order + ` LIMIT ? OFFSET ?`
+		rowSQL = `SELECT ` + itemCols + from + rowWhere + ` ORDER BY ` + order + ` LIMIT ? OFFSET ?`
 	}
 
 	err := s.view(ctx, func(qr queryer) error {
-		if err := qr.QueryRowContext(ctx, countSQL, countArgs...).Scan(&page.Total); err != nil {
-			return err
-		}
-		if q.Approx && page.Total > CountCap {
-			page.Total, page.Capped = CountCap, true
+		if !q.SkipCount {
+			if err := qr.QueryRowContext(ctx, countSQL, countArgs...).Scan(&page.Total); err != nil {
+				return err
+			}
+			if q.Approx && page.Total > CountCap {
+				page.Total, page.Capped = CountCap, true
+			}
 		}
 		rows, err := qr.QueryContext(ctx, rowSQL, rowArgs...)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
-		page.Rows = make([]Item, 0, limit)
+		all := make([]Item, 0, fetchLimit)
 		for rows.Next() {
 			it, err := scanItem(rows)
 			if err != nil {
 				return err
 			}
-			page.Rows = append(page.Rows, it)
+			all = append(all, it)
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if len(all) > limit {
+			page.Rows = all[:limit]
+			if shelfCursorOK(q) {
+				page.NextCursor = encodeItemCursor(page.Rows[len(page.Rows)-1])
+			}
+		} else {
+			page.Rows = all
+		}
+		return nil
 	})
 	return page, err
 }

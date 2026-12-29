@@ -51,6 +51,14 @@ type ItemQuery struct {
 	Desc   bool
 	Limit  int // 0 -> DefaultLimit
 	Offset int
+	// Cursor is an opaque continuation token from a previous Page.NextCursor. It
+	// keeps shelf-order listing stable and avoids deep OFFSET scans while phones
+	// are writing; supported for the default shelf order (Sort empty/"bin", not
+	// Desc, not Approx).
+	Cursor string
+	// SkipCount omits the exact total on continuation pages (Total stays 0), so a
+	// long list/export pays the count query once rather than on every cursor page.
+	SkipCount bool
 	// Approx marks a live-search keystroke, where the user is looking at the top few
 	// hits and does not need an exact total. It lets the store stop after CountCap
 	// matches instead of counting and sorting every one. Measured on 100k items:
@@ -77,6 +85,10 @@ type Page[T any] struct {
 	// Capped is true when Total is a floor rather than an exact figure, because the
 	// query was approximate and hit CountCap. The UI shows "200+" in that case.
 	Capped bool `json:"capped,omitempty"`
+	// NextCursor continues a shelf-order list when more rows exist. Empty means this
+	// is the last page (or the query used a sort/cursor combination that does not
+	// support keyset paging).
+	NextCursor string `json:"nextCursor,omitempty"`
 }
 
 // Dept is one of the ten top-level departments (the first bin digit).

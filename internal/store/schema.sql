@@ -48,6 +48,7 @@ CREATE INDEX IF NOT EXISTS idx_items_low  ON items(bin) WHERE qty <= min;
 -- Full-size shop list sorts: satisfy the default shelf order and sort by qty/updated
 -- from the index instead of sorting every matching row in a temp B-tree.
 CREATE INDEX IF NOT EXISTS idx_items_bin_name ON items(bin, name COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_items_bin_name_cid ON items(bin, name COLLATE NOCASE, cid);
 CREATE INDEX IF NOT EXISTS idx_items_qty ON items(qty);
 CREATE INDEX IF NOT EXISTS idx_items_updated ON items(updated_at);
 
