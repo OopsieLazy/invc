@@ -31,7 +31,9 @@
 
   /* The station window draws no in-page OS/title bar; the terminal pane fills
      the whole window in both fullscreen and 1024x640 normal mode. Terminal
-     scrollback + live results + prompt in flow. */
+     scrollback + live results + prompt in flow. A quiet item inspector sits
+     beside it on wide screens when an item is selected or opened. */
+  #stage{flex:1 1 auto; min-height:0; min-width:0; display:flex}
   #term{
     flex:1 1 auto; min-height:0; min-width:0; overflow-y:auto; overflow-x:auto;
     padding:10px 12px 10px; scrollbar-width:thin;
@@ -86,6 +88,46 @@
     font:11px/1 var(--mono); padding:3px 7px; border-radius:0; cursor:pointer; height:22px;
   }
   .tbtn:hover,.tbtn:focus-visible{color:#fff; border-color:#999; outline:none}
+  .tbtn:focus-visible{outline:1px solid #fff; outline-offset:1px}
+  @media (pointer:coarse){ .tbtn{min-height:44px; padding:8px 12px} }
+
+  /* Item inspector: one quiet column beside the terminal. Typographic hierarchy
+     and spacing do the grouping; no cards, badges, shadows or decorative rules. */
+  #inspector{
+    display:none; flex:0 0 310px; width:310px; min-height:0; overflow-y:auto;
+    padding:12px 14px 16px; border-left:1px solid #1b1b1b; background:var(--bg);
+    font-size:12px; line-height:1.45; color:var(--fg);
+    scrollbar-width:thin; scrollbar-color:#555 var(--bg);
+  }
+  #inspector.open{display:flex; flex-direction:column; gap:10px}
+  #inspector::-webkit-scrollbar{width:6px}
+  #inspector::-webkit-scrollbar-thumb{background:#555}
+  #inspector-head{display:flex; align-items:flex-start; justify-content:space-between; gap:10px}
+  #inspector-title{min-width:0}
+  #inspector-cid{display:block; color:var(--dim); font-size:11px}
+  #inspector-name{display:block; color:var(--bright); font-size:15px; line-height:1.25; overflow-wrap:anywhere}
+  #inspector-close{flex:0 0 auto}
+  #inspector-body{display:flex; flex-direction:column; gap:12px; min-height:0}
+  .insp-section{display:flex; flex-direction:column; gap:5px}
+  .insp-loc{color:var(--fg); overflow-wrap:anywhere}
+  .insp-loc .dim{color:var(--dim)}
+  .insp-stock{display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 10px}
+  .insp-stock b{color:var(--bright); font-size:20px; font-weight:600; line-height:1}
+  .insp-stock .unit{color:var(--dim)}
+  .insp-stock .state.low{color:var(--yellow)}
+  .insp-stock .state.out{color:var(--red)}
+  .insp-actions{display:flex; flex-wrap:wrap; gap:6px}
+  .insp-actions .tbtn{height:28px; padding:4px 9px; font-size:12px}
+  .insp-kv{display:grid; grid-template-columns:76px minmax(0,1fr); gap:3px 10px; margin:0}
+  .insp-kv dt{color:var(--dim)}
+  .insp-kv dd{margin:0; color:var(--fg); overflow-wrap:anywhere; white-space:pre-wrap}
+  .insp-label{color:var(--dim); font-size:11px}
+  .insp-notes{white-space:pre-wrap; overflow-wrap:anywhere}
+  .insp-recent{display:flex; flex-direction:column; gap:4px}
+  .insp-recent-row{display:grid; grid-template-columns:86px minmax(0,1fr); gap:8px}
+  .insp-recent-row time{color:var(--dim); font-size:11px; white-space:nowrap}
+  .insp-meta{color:var(--dim); font-size:11px; display:flex; flex-direction:column; gap:2px}
+  @media (max-width:900px){ #inspector.open{display:none} }
   #tokenbar input{
     flex:1; min-width:120px; max-width:380px; background:var(--bg); color:var(--bright);
     border:1px solid var(--line); border-radius:0; padding:3px 6px; font:inherit;
@@ -101,13 +143,25 @@
 </style>
 </head>
 <body>
-<div id="term">
-  <div id="out" role="log" aria-live="polite" aria-label="terminal output"></div>
-  <div id="live" aria-label="live results"></div>
-  <div id="promptrow">
-    <span id="ps1">&rsaquo; </span>
-    <span id="inwrap"><span id="idle" class="blink">&#9608;</span><span id="ghost"></span><input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="terminal input" autofocus></span>
+<div id="stage">
+  <div id="term">
+    <div id="out" role="log" aria-live="polite" aria-label="terminal output"></div>
+    <div id="live" aria-label="live results"></div>
+    <div id="promptrow">
+      <span id="ps1">&rsaquo; </span>
+      <span id="inwrap"><span id="idle" class="blink">&#9608;</span><span id="ghost"></span><input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="terminal input" autofocus></span>
+    </div>
   </div>
+  <aside id="inspector" aria-label="Item details">
+    <div id="inspector-head">
+      <div id="inspector-title">
+        <span id="inspector-cid"></span>
+        <span id="inspector-name"></span>
+      </div>
+      <button class="tbtn" id="inspector-close" type="button" aria-label="Close item details">close</button>
+    </div>
+    <div id="inspector-body"></div>
+  </aside>
 </div>
 <div id="tokenbar">
   <span>access token</span>
@@ -129,9 +183,14 @@
       live=document.getElementById('live'), cmd=document.getElementById('cmd'),
       idle=document.getElementById('idle'), ghost=document.getElementById('ghost'),
       tokenbar=document.getElementById('tokenbar'), tokenInput=document.getElementById('token'),
-      promptrow=document.getElementById('promptrow');
+      promptrow=document.getElementById('promptrow'),
+      inspector=document.getElementById('inspector'), inspectorCid=document.getElementById('inspector-cid'),
+      inspectorName=document.getElementById('inspector-name'), inspectorBody=document.getElementById('inspector-body'),
+      inspectorClose=document.getElementById('inspector-close');
   var history=[], histIdx=0, busy=false, liveItems=[], liveSel=-1, liveTimer=null,
-      menuItems=[], menuSel=-1, token='', currentBatch=0, browseSel=-1;
+      menuItems=[], menuSel=-1, token='', currentBatch=0, browseSel=-1,
+      pinnedCid=0, previewCid=0, inspectSeq=0, inspectTimer=null,
+      deptLabels={}, sectionLabels={}, sectionsLoaded=false;
   try{ token=localStorage.getItem('invc.token')||''; }catch(e){}
 
   var apiBase=(function(){
@@ -251,6 +310,7 @@
     }
     if(opts.click){ d._activate=opts.click; d.addEventListener('click',opts.click); }
     if(opts.idx || opts.click) d.dataset.batch=String(currentBatch);
+    if(opts.cid) d.dataset.cid=String(opts.cid);
     if(opts.title) d.title=opts.title;
     (opts.parent||out).appendChild(d);
     return d;
@@ -259,6 +319,7 @@
     browseSel=-1;
     var sels=out.querySelectorAll('.line.sel');
     for(var i=0;i<sels.length;i++) sels[i].classList.remove('sel');
+    setPreview(0);
   }
   function browseRows(){
     var all=out.querySelectorAll('.line.idx'), rows=[];
@@ -269,7 +330,12 @@
     var all=out.querySelectorAll('.line.idx');
     for(var j=0;j<all.length;j++) all[j].classList.remove('sel');
     var row=rows[browseSel];
-    if(row){ row.classList.add('sel'); row.scrollIntoView({block:'nearest'}); }
+    if(row){
+      row.classList.add('sel'); row.scrollIntoView({block:'nearest'});
+      setPreview(parseInt(row.dataset.cid||'0',10));
+    } else {
+      setPreview(0);
+    }
   }
   function appendOutput(text,isErr){
     var str=String(text==null?'':text).replace(/\r\n/g,'\n').replace(/\n+$/,'');
@@ -279,8 +345,8 @@
       if(isErr || /^error:/i.test(line)) cls='r';
       else if(/\b(LOW|SHORT)\b/.test(line)) cls='a';
       else if(/^\(|^type |^source |^AGPL|^invc v|^who:/i.test(line)) cls='d';
-      var m=line.match(/C-\d{3,}/); if(m) cid=m[0];
-      appendLine(line,cls,cid?{idx:true,title:'click: info '+cid,click:function(){ run('info '+cid); }}:{});
+      var m=line.match(/C-(\d{3,})/); if(m) cid=m[0];
+      appendLine(line,cls,cid?{idx:true,cid:parseInt(m[1],10),title:'click: info '+cid,click:function(){ run('info '+cid); }}:{});
     });
   }
   function echoCommand(line,cls){
@@ -307,9 +373,151 @@
       }).catch(function(){});
   }
 
+  function parseCidNum(ref){
+    var m=String(ref==null?'':ref).match(/^(?:C-?)?(\d+)$/i);
+    return m?parseInt(m[1],10):0;
+  }
+  function fmtStamp(ms){
+    var d=new Date(Number(ms)||0);
+    function p(n){ return (n<10?'0':'')+n; }
+    return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
+  }
+  function hideInspector(){
+    inspector.classList.remove('open');
+    inspectorCid.textContent=''; inspectorName.textContent=''; inspectorBody.textContent='';
+  }
+  function closeInspector(){
+    pinnedCid=0; previewCid=0; inspectSeq++;
+    if(inspectTimer){ clearTimeout(inspectTimer); inspectTimer=null; }
+    hideInspector();
+  }
+  function setPreview(cid){
+    cid=parseCidNum(cid)||0;
+    if(cid===previewCid) return;
+    previewCid=cid;
+    scheduleInspector();
+  }
+  function pinItem(cid){
+    cid=parseCidNum(cid)||0;
+    if(!cid) return;
+    pinnedCid=cid; previewCid=0;
+    scheduleInspector();
+  }
+  function scheduleInspector(){
+    if(inspectTimer){ clearTimeout(inspectTimer); inspectTimer=null; }
+    var target=previewCid||pinnedCid;
+    if(!target){ hideInspector(); return; }
+    inspectTimer=setTimeout(function(){ inspectTimer=null; loadInspector(target); },70);
+  }
+  async function ensureSections(){
+    if(sectionsLoaded) return;
+    try{
+      var r=await fetch(apiBase+'sections',{headers:headers()});
+      if(r.ok){
+        var arr=await r.json();
+        arr.forEach(function(s){ sectionLabels[String(s.code)]=String(s.label||''); });
+        sectionsLoaded=true;
+      }
+    }catch(e){}
+  }
+  async function loadInspector(cid){
+    var seq=++inspectSeq;
+    try{
+      var r=await fetch(apiBase+'items/'+cid,{headers:headers()});
+      checkAuth(r);
+      if(seq!==inspectSeq) return;
+      if(!r.ok){
+        if(previewCid===cid) setPreview(0);
+        else if(pinnedCid===cid) closeInspector();
+        return;
+      }
+      var item=await r.json();
+      await ensureSections();
+      if(seq!==inspectSeq) return;
+      var rows=[];
+      try{
+        var lr=await fetch(apiBase+'log?cid='+cid+'&limit=4',{headers:headers()});
+        if(lr.ok){ var page=await lr.json(); rows=(page.rows||[]); }
+      }catch(e){}
+      if(seq!==inspectSeq) return;
+      renderInspector(item,rows);
+    }catch(e){}
+  }
+  function renderInspector(item,rows){
+    inspectorCid.textContent=fmtCID(item.cid);
+    inspectorName.textContent=item.name;
+    inspectorBody.textContent='';
+    function section(label){
+      var sec=el('div',undefined,'insp-section');
+      if(label) sec.appendChild(el('div',label,'insp-label'));
+      inspectorBody.appendChild(sec);
+      return sec;
+    }
+    var top=section(null);
+    var dept=Math.floor(item.bin/1000), secDigit=Math.floor(item.bin/100)%10;
+    var dlabel=deptLabels[dept]||'';
+    var slabel=sectionLabels[String(dept)+String(secDigit)]||'';
+    var where=[dlabel,slabel].filter(function(x){return x;}).join(' / ');
+    top.appendChild(el('div','bin '+pad4(item.bin)+(where?'  '+where:''),'insp-loc'));
+    var stock=el('div',undefined,'insp-stock');
+    stock.appendChild(el('b',String(item.qty)));
+    stock.appendChild(el('span','pcs in stock','unit'));
+    stock.appendChild(el('span','minimum '+item.min,'unit'));
+    if(item.qty<=item.min){
+      var out=item.qty===0;
+      stock.appendChild(el('span',out?'out of stock':'low stock','state '+(out?'out':'low')));
+    }
+    top.appendChild(stock);
+    var acts=el('div',undefined,'insp-actions');
+    function action(label,fn){
+      var b=el('button',label,'tbtn'); b.type='button';
+      b.setAttribute('aria-label',label+' '+fmtCID(item.cid));
+      b.addEventListener('click',function(){ pinnedCid=item.cid; previewCid=0; fn(); });
+      acts.appendChild(b);
+    }
+    action('take 1',function(){ run('take '+fmtCID(item.cid)+' 1'); });
+    action('stock 1',function(){ run('stock '+fmtCID(item.cid)+' 1'); });
+    action('count',function(){ cmd.value='count '+fmtCID(item.cid)+' '; onInput(); cmd.focus(); });
+    action('edit',function(){ cmd.value='edit '+fmtCID(item.cid)+' '; onInput(); cmd.focus(); });
+    top.appendChild(acts);
+    var fields=[['value',item.value],['package',item.pkg],['part',item.part],
+                ['supplier',item.supplier],['source',item.source],['link',item.link]];
+    fields=fields.filter(function(f){ return String(f[1]||'').trim()!==''; });
+    if(fields.length){
+      var sec=section(null), dl=el('dl',undefined,'insp-kv');
+      fields.forEach(function(f){ dl.appendChild(el('dt',f[0])); dl.appendChild(el('dd',String(f[1]))); });
+      sec.appendChild(dl);
+    }
+    if(String(item.notes||'').trim()!==''){
+      section('notes').appendChild(el('div',item.notes,'insp-notes'));
+    }
+    if(rows && rows.length){
+      var rsec=section('recent activity'), list=el('div',undefined,'insp-recent');
+      rows.slice(0,4).forEach(function(e){
+        var row=el('div',undefined,'insp-recent-row');
+        row.appendChild(el('time',fmtStamp(e.ts)));
+        var text=String(e.text||'');
+        if(e.operator) text+='  by '+e.operator;
+        if(e.undone) text+='  [undone]';
+        row.appendChild(el('span',text));
+        list.appendChild(row);
+      });
+      rsec.appendChild(list);
+    }
+    var meta=el('div',undefined,'insp-meta');
+    meta.appendChild(el('div','added '+fmtStamp(item.created)));
+    meta.appendChild(el('div','updated '+fmtStamp(item.updated)));
+    if(item.counted) meta.appendChild(el('div','counted '+fmtStamp(item.counted)));
+    inspectorBody.appendChild(meta);
+    inspector.classList.add('open');
+  }
+  inspectorClose.addEventListener('click',function(){ closeInspector(); cmd.focus(); });
+
   /* Home screen: minimal department index like the original INVOS homepage. */
   async function loadHome(){
     clearBrowseSelection();
+    closeInspector();
+    deptLabels={}; sectionLabels={}; sectionsLoaded=false;
     currentBatch=0;
     out.textContent='';
     try{
@@ -319,6 +527,7 @@
         var depts=await dr.json();
         appendLine('DEPARTMENTS','w');
         depts.forEach(function(d){
+          deptLabels[d.n]=String(d.label||'');
           var label=String(d.label||''); if(label.length>34) label=label.slice(0,34);
           var text='  '+d.n+'  '+label.padEnd(34,' ')+' '+String(d.items).padStart(5,' ')+' items  '+String(d.qty).padStart(6,' ')+' pcs';
           appendLine(text,'g',{idx:true,title:'list department '+d.n,click:function(){ run('list '+d.n); }});
@@ -335,7 +544,7 @@
     var low=line.toLowerCase();
     if(low==='clear'||low==='cls'){
       out.textContent=''; live.textContent=''; liveItems=[]; liveSel=-1; menuItems=[]; menuSel=-1;
-      clearBrowseSelection(); currentBatch=0;
+      clearBrowseSelection(); closeInspector(); currentBatch=0;
       clearInput(); scrollBottom(); return;
     }
     if(low==='key'){
@@ -346,6 +555,8 @@
     clearBrowseSelection();
     currentBatch++;
     clearLive(); closeMenu();
+    var infoMatch=line.match(/^info\s+C-?(\d+)\s*$/i);
+    if(infoMatch) pinItem(parseInt(infoMatch[1],10));
     if(history[history.length-1]!==line) history.push(line);
     if(history.length>300) history.shift();
     histIdx=history.length;
@@ -362,6 +573,7 @@
       appendOutput('error: '+(err&&err.message?err.message:String(err)),true);
     }
     busy=false; scrollBottom(); cmd.focus();
+    scheduleInspector();
   }
 
   function clearInput(){
@@ -383,12 +595,13 @@
 
   /* Live item search (like original INVOS): typing a non-command fragment shows
      up to 8 matching items below the scrollback, clickable/selectable. */
-  function clearLive(){ live.textContent=''; liveItems=[]; liveSel=-1; }
+  function clearLive(){ live.textContent=''; liveItems=[]; liveSel=-1; setPreview(0); }
   function renderLive(){
     live.textContent='';
     if(!liveItems.length) return;
     liveItems.forEach(function(it,i){
       var d=el('div','','line idx'+(i===liveSel?' sel':''));
+      d.dataset.cid=String(it.cid);
       d.appendChild(el('span',fmtCID(it.cid),'c'));
       d.appendChild(document.createTextNode('  '+pad4(it.bin)+'  qty '+String(it.qty).padStart(4,' ')+'  '));
       d.appendChild(el('span',it.name,it.qty<=it.min?'a':'g'));
@@ -396,6 +609,7 @@
       d.addEventListener('click',function(){ run('info '+fmtCID(it.cid)); });
       live.appendChild(d);
     });
+    setPreview(liveSel>=0 && liveItems[liveSel] ? liveItems[liveSel].cid : 0);
     var hint=el('div','click or \u2193 then \u21b5 opens info','livehint'); live.appendChild(hint);
     var sel=live.querySelector('.line.sel'); if(sel) sel.scrollIntoView({block:'nearest'});
   }
@@ -455,7 +669,7 @@
     live.appendChild(hint);
     var sel=live.querySelector('.line.sel'); if(sel) sel.scrollIntoView({block:'nearest'});
   }
-  function closeMenu(){ live.textContent=''; menuItems=[]; menuSel=-1; liveItems=[]; liveSel=-1; }
+  function closeMenu(){ live.textContent=''; menuItems=[]; menuSel=-1; liveItems=[]; liveSel=-1; setPreview(0); }
   function pickMenu(i){
     var c=menuItems[i]; if(!c) return;
     closeMenu();
