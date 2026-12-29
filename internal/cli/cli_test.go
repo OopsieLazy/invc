@@ -446,6 +446,76 @@ func TestPhotoAttachReplaceRemoveUndo(t *testing.T) {
 	}
 }
 
+func TestSettingsListGetSet(t *testing.T) {
+	a, db := testApp(t)
+	ctx := a.ctx()
+	out, err := a.runLine(t, "settings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"shop_name =", "operator = tester", "ui.prompt = \u203a", "ui.page_size = 100",
+		"ui.title = Command Prompt - INVC", "ui.color.bg = #000000",
+		"dept.0 = GENERAL / CONSUMABLES", "dept.9 = TOOLS / MACHINES",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("settings output missing %q:\n%s", want, out)
+		}
+	}
+	if out, err := a.runLine(t, "settings set shop_name Corner Shop"); err != nil || !strings.Contains(out, "shop_name = Corner Shop") {
+		t.Fatalf("set shop_name out=%q err=%v", out, err)
+	}
+	if v, _ := db.Meta(ctx, "shop_name"); v != "Corner Shop" {
+		t.Fatalf("meta shop_name = %q", v)
+	}
+	if out, err := a.runLine(t, `settings set dept.0 "SHOP CONSUMABLES"`); err != nil || !strings.Contains(out, "dept.0 = SHOP CONSUMABLES") {
+		t.Fatalf("set dept.0 out=%q err=%v", out, err)
+	}
+	if v, err := a.runLine(t, "settings get dept.0"); err != nil || strings.TrimSpace(v) != "SHOP CONSUMABLES" {
+		t.Fatalf("get dept.0 out=%q err=%v", v, err)
+	}
+	depts, _ := db.Depts(ctx)
+	found := false
+	for _, d := range depts {
+		if d.N == 0 && d.Label == "SHOP CONSUMABLES" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("settings set dept.0 did not rename department in store")
+	}
+	if _, err := a.runLine(t, "settings set operator dave"); err != nil || a.Cfg.Operator != "dave" {
+		t.Fatalf("operator=%q err=%v", a.Cfg.Operator, err)
+	}
+	for key, val := range map[string]string{
+		"ui.page_size": "250", "ui.prompt": "$", "ui.title": "Shop CMD",
+		"ui.color.bg": "#111111", "ui.color.green": "#abc",
+	} {
+		if _, err := a.runLine(t, "settings set "+key+" "+val); err != nil {
+			t.Fatalf("set %s=%s: %v", key, val, err)
+		}
+		if got, err := a.runLine(t, "settings get "+key); err != nil || strings.TrimSpace(got) != val {
+			t.Fatalf("get %s = %q err=%v, want %q", key, got, err, val)
+		}
+	}
+	for _, line := range []string{
+		"settings set ui.page_size 5",
+		"settings set ui.color.bg blue",
+		"settings set ui.prompt",
+		"settings set dept.10 NOPE",
+		"settings set dept.1",
+		"settings set unknown.key value",
+		"settings get unknown.key",
+	} {
+		if _, err := a.runLine(t, line); err == nil {
+			t.Errorf("%q should fail", line)
+		}
+	}
+	if out, err := a.runLine(t, "settings show"); err != nil || !strings.Contains(out, "shop_name = Corner Shop") || !strings.Contains(out, "ui.color.bg = #111111") {
+		t.Fatalf("settings show out=%q err=%v", out, err)
+	}
+}
+
 func TestQRMatrix(t *testing.T) {
 	if qrMatrix("this payload is much too long") != nil {
 		t.Fatal("payload >14 bytes should be rejected")

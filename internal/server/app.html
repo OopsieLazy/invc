@@ -16,32 +16,58 @@
     --accent:#f2f2f2; --green:#9ccc65; --yellow:#f9f1a5; --red:#f14c4c;
     --panel:#0a0a0a; --line:#333333;
     --sel-bg:#d0d0d0; --sel-fg:#000000;
+    --title-bg:#0c0c0c; --title-fg:#cccccc; --title-border:#333333;
+    --scroll-track:#1f1f1f; --scroll-thumb:#7a7a7a;
     --mono:"Cascadia Mono",Consolas,"Lucida Console","DejaVu Sans Mono",monospace;
   }
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%}
   body{
     background:var(--bg); color:var(--fg); font:13px/1.38 var(--mono);
-    overflow:hidden; display:flex; flex-direction:column;
+    overflow:hidden; display:flex; flex-direction:column; position:relative;
     font-variant-ligatures:none; font-synthesis:none;
     -webkit-font-smoothing:none; text-rendering:optimizeSpeed;
     outline:1px solid #1b1b1b; outline-offset:-1px;
   }
   @media (prefers-reduced-motion:reduce){ .blink{animation:none !important; opacity:1 !important} }
 
-  /* The station window draws no in-page OS/title bar; the terminal pane fills
-     the whole window in both fullscreen and 1024x640 normal mode. Terminal
-     scrollback + live results + prompt in flow. A quiet item inspector sits
-     beside it on wide screens when an item is selected or opened. */
+  /* Classic Command Prompt style OS bar (black/grey, sharp buttons). Hidden in
+     fullscreen so the terminal fills the screen. */
+  #winbar{
+    flex:0 0 auto; height:26px; min-height:26px; display:flex; align-items:center;
+    background:var(--title-bg); color:var(--title-fg); border-bottom:1px solid var(--title-border);
+    font:12px/1 var(--mono); user-select:none; padding-left:6px; gap:6px;
+  }
+  body.isfullscreen #winbar{display:none}
+  .winicon{
+    display:inline-flex; align-items:center; justify-content:center; width:24px; height:18px;
+    border:1px solid #555; background:#111; color:var(--title-fg); font:9px/1 var(--mono); flex:0 0 auto;
+    letter-spacing:-.04em;
+  }
+  #wintitle{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+  .winspacer{flex:1 1 auto}
+  .winbtn{
+    width:42px; height:25px; border:0; background:transparent; color:var(--title-fg);
+    font:14px/1 var(--mono); cursor:pointer; padding:0;
+  }
+  .winbtn:hover,.winbtn:focus-visible{background:#2a2a2a; color:#fff; outline:none}
+  .winbtn.winclose:hover,.winbtn.winclose:focus-visible{background:#c42b1c; color:#fff}
+
+  /* The terminal pane fills the remaining window; fullscreen removes the bar.
+     Scrollbar styled like the classic grey/dark cmd scrollbar. */
   #stage{flex:1 1 auto; min-height:0; min-width:0; display:flex}
   #term{
     flex:1 1 auto; min-height:0; min-width:0; overflow-y:auto; overflow-x:auto;
-    padding:10px 12px 10px; scrollbar-width:thin;
-    scrollbar-color:#555 var(--bg);
+    padding:10px 12px 10px; scrollbar-width:auto;
+    scrollbar-color:var(--scroll-thumb) var(--scroll-track);
     display:flex; flex-direction:column;
   }
-  #term::-webkit-scrollbar{width:6px;height:6px}
-  #term::-webkit-scrollbar-thumb{background:#555}
+  #term::-webkit-scrollbar{width:16px;height:16px}
+  #term::-webkit-scrollbar-track{background:var(--scroll-track); border-left:1px solid #333}
+  #term::-webkit-scrollbar-thumb{background:var(--scroll-thumb); border:2px solid var(--scroll-track)}
+  #term::-webkit-scrollbar-thumb:hover{background:#9a9a9a}
+  #term::-webkit-scrollbar-corner{background:var(--scroll-track)}
+  #term::-webkit-scrollbar-button:single-button{display:block;height:16px;width:16px;background:var(--scroll-track);border:1px solid #4a4a4a}
   #out{flex:0 0 auto}
   .line{white-space:pre; padding:0; min-height:1.38em}
   .line.idx{cursor:pointer}
@@ -122,22 +148,30 @@
   .insp-corner.bl{bottom:-1px; left:-1px; border-right:0; border-top:0}
   .insp-corner.br{bottom:-1px; right:-1px; border-left:0; border-top:0}
   #inspector-body{display:flex; flex-direction:column; gap:12px; min-height:0}
-  /* Fallout-computer style department table: labelled columns, crisp edges. */
+  /* Fallout-computer style department table: labelled columns, Excel-like grid. */
+  .deptbanner{display:flex; flex-direction:column; align-items:center; text-align:center; padding:4px 0 8px; border-bottom:1px solid var(--line); margin-bottom:4px}
+  .deptkicker{color:var(--green); font-size:11px; letter-spacing:.18em}
+  .depttitle{color:var(--bright); font-size:22px; line-height:1.15; letter-spacing:.04em; margin:2px 0 3px; overflow-wrap:anywhere}
+  .deptstats{color:var(--fg); font-size:15px; letter-spacing:.03em}
   .depthead,.deptrow{
-    display:grid; grid-template-columns:7ch 5ch 15ch 9ch 5ch 4ch 9ch 4ch minmax(0,1fr);
-    column-gap:2ch; white-space:nowrap; align-items:baseline; padding:0 0;
+    display:grid; grid-template-columns:9ch 6ch 22ch 10ch 6ch 5ch 10ch 7ch minmax(0,1fr);
+    column-gap:0; white-space:nowrap; align-items:baseline; padding:0 0;
+    font-size:13px;
   }
-  .depthead{color:var(--green); font-size:11px; letter-spacing:.12em; border-bottom:1px solid var(--line); padding-bottom:2px; margin-bottom:2px}
+  .depthead span,.deptrow span{padding:1px 1ch 1px 0; border-right:1px solid #1f1f1f; overflow:hidden; text-overflow:ellipsis; min-width:0}
+  .depthead span:last-child,.deptrow span:last-child{border-right:0}
+  .depthead{color:var(--green); background:#080808; border-bottom:1px solid var(--green); padding-bottom:1px; margin-bottom:1px}
+  .depthead span{font-size:11px; letter-spacing:.12em}
+  .deptrow{border-bottom:1px solid #141414}
   .deptrow .c-cid{color:var(--accent)}
   .deptrow .c-bin{color:var(--fg)}
-  .deptrow .c-cat,.deptrow .c-type,.deptrow .c-val{color:var(--dim); overflow:hidden; text-overflow:ellipsis}
+  .deptrow .c-cat,.deptrow .c-type,.deptrow .c-val{color:var(--dim)}
   .deptrow .c-qty{color:var(--bright)}
   .deptrow .c-min{color:var(--dim)}
   .deptrow .c-state{color:var(--yellow)}
-  .deptrow .c-name{overflow:hidden; text-overflow:ellipsis}
   .deptrow.low .c-cid,.deptrow.low .c-bin,.deptrow.low .c-qty,.deptrow.low .c-name{color:var(--yellow)}
   @media (max-width:760px){
-    .depthead,.deptrow{grid-template-columns:7ch 5ch 5ch minmax(0,1fr); column-gap:1.5ch}
+    .depthead,.deptrow{grid-template-columns:9ch 6ch 6ch minmax(0,1fr); column-gap:0}
     .depthead .c-cat,.depthead .c-type,.depthead .c-min,.depthead .c-val,.depthead .c-state,
     .deptrow .c-cat,.deptrow .c-type,.deptrow .c-min,.deptrow .c-val,.deptrow .c-state{display:none}
   }
@@ -157,10 +191,37 @@
   .insp-label{color:var(--dim); font-size:11px}
   .insp-notes{white-space:pre-wrap; overflow-wrap:anywhere}
   .insp-recent{display:flex; flex-direction:column; gap:4px}
-  .insp-recent-row{display:grid; grid-template-columns:86px minmax(0,1fr); gap:8px}
+  .insp-recent-row{display:grid; grid-template-columns:max-content minmax(0,1fr); gap:8px; align-items:baseline}
   .insp-recent-row time{color:var(--dim); font-size:11px; white-space:nowrap}
   .insp-meta{color:var(--dim); font-size:11px; display:flex; flex-direction:column; gap:2px}
   @media (max-width:900px){ #inspector.open{display:none} }
+  /* vim/nano-like settings text editor overlay. */
+  #editor{position:fixed; inset:0; z-index:50; display:none; flex-direction:column; background:var(--bg); color:var(--fg)}
+  #editor.open{display:flex}
+  #editor-top{
+    flex:0 0 auto; height:28px; display:flex; align-items:center; gap:12px; padding:0 10px;
+    background:var(--title-bg); color:var(--title-fg); border-bottom:1px solid var(--title-border);
+    font-size:12px; user-select:none;
+  }
+  #editor-top b{color:var(--green); font-weight:600; letter-spacing:.06em}
+  #editor-hint{margin-left:auto; color:var(--dim); font-size:11px}
+  #editor-main{flex:1 1 auto; min-height:0; display:flex}
+  #editor-gutter{
+    flex:0 0 5ch; width:5ch; margin:0; padding:10px 6px 10px 4px; overflow:hidden;
+    background:#050505; color:var(--dim); border-right:1px solid #222;
+    text-align:right; white-space:pre; font:inherit; line-height:1.4; user-select:none;
+  }
+  #editor-text{
+    flex:1 1 auto; min-width:0; resize:none; border:0; outline:0; padding:10px 12px;
+    background:var(--bg); color:var(--fg); font:inherit; line-height:1.4;
+    white-space:pre; overflow:auto; tab-size:2; caret-color:var(--fg);
+  }
+  #editor-status{
+    flex:0 0 auto; padding:3px 10px; border-top:1px solid #222; background:#080808;
+    color:var(--dim); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #editor-status.ok{color:var(--green)}
+  #editor-status.err{color:var(--red)}
   #tokenbar input{
     flex:1; min-width:120px; max-width:380px; background:var(--bg); color:var(--bright);
     border:1px solid var(--line); border-radius:0; padding:3px 6px; font:inherit;
@@ -168,6 +229,7 @@
   #tokenbar input:focus{outline:1px solid var(--accent); outline-offset:-1px}
 
   @media (max-width:760px){
+    #editor-hint{display:none}
     .line{white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word}
     #term{overflow-x:hidden; padding:8px 10px 8px; font-size:clamp(12px, 3vw, 13px)}
     #cmd{font-size:16px}
@@ -176,6 +238,14 @@
 </style>
 </head>
 <body>
+<div id="winbar" aria-label="Window title bar">
+  <span class="winicon" aria-hidden="true">C:\_</span>
+  <span id="wintitle">Command Prompt - INVC</span>
+  <span class="winspacer"></span>
+  <button class="winbtn" id="winmin" type="button" aria-label="Minimize window" title="Minimize">&#8211;</button>
+  <button class="winbtn" id="winmax" type="button" aria-label="Maximize or restore window" title="Maximize">&#9633;</button>
+  <button class="winbtn winclose" id="winclose" type="button" aria-label="Close station window" title="Close">&#10005;</button>
+</div>
 <div id="stage">
   <div id="term">
     <div id="out" role="log" aria-live="polite" aria-label="terminal output"></div>
@@ -205,6 +275,18 @@
   <button class="tbtn" id="tokencancel" type="button">cancel</button>
 </div>
 <input id="photoinput" type="file" accept="image/*" capture="environment" style="display:none">
+<div id="editor" aria-hidden="true">
+  <div id="editor-top">
+    <b>settings.cfg</b>
+    <span>INVC settings</span>
+    <span id="editor-hint">Ctrl+S save &nbsp; Esc close &nbsp; key = value lines</span>
+  </div>
+  <div id="editor-main">
+    <pre id="editor-gutter" aria-hidden="true">1</pre>
+    <textarea id="editor-text" spellcheck="false" wrap="off" aria-label="Settings text editor" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
+  </div>
+  <div id="editor-status">-- INSERT --</div>
+</div>
 <script>
 "use strict";
 (function(){
@@ -223,13 +305,19 @@
       inspector=document.getElementById('inspector'), inspectorCid=document.getElementById('inspector-cid'),
       inspectorName=document.getElementById('inspector-name'), inspectorBody=document.getElementById('inspector-body'),
       inspectorPhoto=document.getElementById('inspector-photo'),
-      inspectorClose=document.getElementById('inspector-close'), photoInput=document.getElementById('photoinput');
+      inspectorClose=document.getElementById('inspector-close'), photoInput=document.getElementById('photoinput'),
+      winTitle=document.getElementById('wintitle'), winMin=document.getElementById('winmin'),
+      winMax=document.getElementById('winmax'), winClose=document.getElementById('winclose'),
+      ps1=document.getElementById('ps1'), editor=document.getElementById('editor'),
+      editorText=document.getElementById('editor-text'), editorGutter=document.getElementById('editor-gutter'),
+      editorStatus=document.getElementById('editor-status');
   var history=[], histIdx=0, busy=false, liveItems=[], liveSel=-1, liveTimer=null,
       menuItems=[], menuSel=-1, token='', currentBatch=0, browseSel=-1,
       pinnedCid=0, previewCid=0, inspectSeq=0, inspectTimer=null,
       deptLabels={}, deptMeta={}, sectionLabels={}, sectionsLoaded=false,
       view={kind:'home'}, viewSeq=0, deptLoading=false, moreRow=null,
-      photoTargetCid=0, currentPhotoUrl='', photoIds={}, photoIdsLoaded=false, photoIdsLoading=null;
+      photoTargetCid=0, currentPhotoUrl='', photoIds={}, photoIdsLoaded=false, photoIdsLoading=null,
+      settingsMap={}, pageSize=100, editorOpen=false, editorOriginal='', editorEscArmed=false, settingsChanged=false;
   try{ token=localStorage.getItem('invc.token')||''; }catch(e){}
 
   var apiBase=(function(){
@@ -281,6 +369,9 @@
     {k:'license',   d:'print licence'},
     {k:'key',       d:'set access token for this window'},
     {k:'fullscreen', d:'enter fullscreen (Esc returns to window)'},
+    {k:'settings',  d:'settings menu: names, departments, prompt, window, colours'},
+    {k:'vim',       d:'edit settings.cfg in a vim-style text editor'},
+    {k:'nano',      d:'edit settings.cfg in a nano-style text editor'},
     {k:'clear',     d:'clear the terminal output'}
   ];
   var COMMAND_WORDS={}; COMMANDS.forEach(function(c){ COMMAND_WORDS[c.k]=true; });
@@ -290,6 +381,7 @@
   COMMAND_WORDS['projects']=true; COMMAND_WORDS['add-stock']=true; COMMAND_WORDS['cls']=true;
   COMMAND_WORDS['countlog']=true; COMMAND_WORDS['examine']=true; COMMAND_WORDS['inspect']=true;
   COMMAND_WORDS['x']=true; COMMAND_WORDS['verify']=true;
+  COMMAND_WORDS['settings']=true; COMMAND_WORDS['vim']=true; COMMAND_WORDS['nano']=true;
 
   var GHOST_EXAMPLES=[
     'add "10k resistor" x50 @1101',
@@ -411,12 +503,188 @@
   function requestWindowMode(fullscreen){
     fetch(apiBase+'window/fullscreen',{method:'POST',headers:headers(),body:JSON.stringify({fullscreen:!!fullscreen})})
       .then(function(res){
+        if(res.ok){ setTimeout(syncFullscreenClass,250); return null; }
+        return res.json().catch(function(){return null;}).then(function(body){
+          appendLine('window: '+((body&&body.error)||('HTTP '+res.status)),'d');
+          scrollBottom();
+        });
+      }).catch(function(){});
+  }
+  function syncFullscreenClass(){
+    var full=isFullscreen();
+    document.body.classList.toggle('isfullscreen',full);
+    winMax.title=full?'Restore':'Maximize';
+    winMax.setAttribute('aria-label',full?'Restore window':'Maximize window');
+  }
+  function windowAction(action){
+    fetch(apiBase+'window/control',{method:'POST',headers:headers(),body:JSON.stringify({action:action})})
+      .then(function(res){
         if(res.ok) return null;
         return res.json().catch(function(){return null;}).then(function(body){
           appendLine('window: '+((body&&body.error)||('HTTP '+res.status)),'d');
           scrollBottom();
         });
       }).catch(function(){});
+  }
+  winMin.addEventListener('click',function(){ windowAction('minimize'); });
+  winMax.addEventListener('click',function(){ requestWindowMode(!isFullscreen()); });
+  winClose.addEventListener('click',function(){ windowAction('close'); });
+  window.addEventListener('resize',syncFullscreenClass);
+  document.addEventListener('fullscreenchange',syncFullscreenClass);
+
+  function postCommand(line){
+    return fetch(apiBase+'command',{method:'POST',headers:headers(),body:JSON.stringify({input:line})})
+      .then(async function(res){
+        checkAuth(res);
+        var body=null; try{ body=await res.json(); }catch(e){}
+        if(!res.ok) throw new Error((body&&body.error)||('HTTP '+res.status));
+        if(body && body.error) throw new Error(body.error);
+        return String((body&&body.output)||'');
+      });
+  }
+  function parseSettingsText(text){
+    var map={};
+    String(text||'').split(/\r?\n/).forEach(function(line){
+      var t=line.trim(); if(!t||t.charAt(0)==='#') return;
+      var i=t.indexOf('='); if(i<0) return;
+      map[t.slice(0,i).trim()]=t.slice(i+1).trim();
+    });
+    return map;
+  }
+  function applySettingsFromMap(map){
+    settingsMap=map||{};
+    var css={
+      'ui.color.bg':'--bg','ui.color.fg':'--fg','ui.color.dim':'--dim',
+      'ui.color.bright':'--bright','ui.color.accent':'--accent','ui.color.green':'--green',
+      'ui.color.yellow':'--yellow','ui.color.red':'--red',
+      'ui.color.title_bg':'--title-bg','ui.color.title_fg':'--title-fg',
+      'ui.color.title_border':'--title-border','ui.color.scroll_track':'--scroll-track',
+      'ui.color.scroll_thumb':'--scroll-thumb'
+    };
+    Object.keys(css).forEach(function(k){
+      var v=settingsMap[k];
+      if(v && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v)) document.documentElement.style.setProperty(css[k],v);
+    });
+    var pg=parseInt(settingsMap['ui.page_size']||'100',10);
+    pageSize=Math.max(10,Math.min(500,isNaN(pg)?100:pg));
+    ps1.textContent=(settingsMap['ui.prompt']||'\u203a')+' ';
+    var title=settingsMap['ui.title']||'Command Prompt - INVC';
+    if(settingsMap['shop_name']) title=settingsMap['shop_name']+' - '+title;
+    winTitle.textContent=title;
+  }
+  async function loadSettings(){
+    try{
+      var doc=await postCommand('settings');
+      applySettingsFromMap(parseSettingsText(doc));
+    }catch(e){}
+  }
+  function updateEditorGutter(){
+    var n=editorText.value.split('\n').length, out=[]; for(var i=1;i<=n;i++) out.push(String(i));
+    editorGutter.textContent=out.join('\n');
+  }
+  function setEditorStatus(msg,cls){ editorStatus.textContent=msg; editorStatus.className=cls||''; }
+  async function openSettingsEditor(){
+    if(busy||editorOpen) return;
+    try{
+      var doc=await postCommand('settings');
+      editorText.value=doc; editorOriginal=doc; editorEscArmed=false; settingsChanged=false;
+      updateEditorGutter(); editorText.scrollTop=0; editorGutter.scrollTop=0;
+      editor.classList.add('open'); editor.setAttribute('aria-hidden','false'); editorOpen=true;
+      setEditorStatus('-- INSERT --   Ctrl+S save   Esc close');
+      editorText.focus(); editorText.setSelectionRange(0,0);
+    }catch(e){
+      appendLine('settings: '+(e&&e.message?e.message:String(e)),'d'); scrollBottom();
+    }
+  }
+  function closeSettingsEditor(){
+    editorOpen=false; editor.classList.remove('open'); editor.setAttribute('aria-hidden','true');
+    editorText.blur();
+    if(settingsChanged){ settingsChanged=false; loadHome(); }
+    else { cmd.focus(); }
+  }
+  async function saveSettingsEditor(){
+    setEditorStatus('saving...');
+    var entries=[], errors=[];
+    String(editorText.value).split(/\r?\n/).forEach(function(line, idx){
+      var t=line.trim(); if(!t||t.charAt(0)==='#') return;
+      var i=t.indexOf('=');
+      if(i<0){ errors.push('line '+(idx+1)+': expected key = value'); return; }
+      var key=t.slice(0,i).trim(), val=t.slice(i+1).trim();
+      if(!key){ errors.push('line '+(idx+1)+': empty key'); return; }
+      for(var j=0;j<entries.length;j++){ if(entries[j][0]===key){ entries[j][1]=val; return; } }
+      entries.push([key,val]);
+    });
+    if(errors.length){ setEditorStatus(errors[0],'err'); return; }
+    var before=parseSettingsText(editorOriginal), changed=0;
+    for(var k=0;k<entries.length;k++){
+      var key=entries[k][0], val=entries[k][1];
+      if(before[key]===val) continue;
+      try{ await postCommand('settings set '+key+' '+val); changed++; }
+      catch(e){ setEditorStatus('error setting '+key+': '+(e&&e.message?e.message:String(e)),'err'); return; }
+    }
+    try{ await loadSettings(); }catch(e){}
+    try{
+      var canonical=await postCommand('settings');
+      editorText.value=canonical; editorOriginal=canonical; updateEditorGutter();
+    }catch(e){ editorOriginal=editorText.value; }
+    if(changed>0) settingsChanged=true;
+    editorEscArmed=false;
+    setEditorStatus(changed?('saved '+changed+' change'+(changed===1?'':'s')):'no changes','ok');
+  }
+  editorText.addEventListener('input',function(){ editorEscArmed=false; updateEditorGutter(); });
+  editorText.addEventListener('scroll',function(){ editorGutter.scrollTop=editorText.scrollTop; });
+  editorText.addEventListener('keydown',function(e){
+    if((e.ctrlKey||e.metaKey) && (e.key==='s'||e.key==='S')){ e.preventDefault(); saveSettingsEditor(); return; }
+    if(e.key==='Escape'){
+      e.preventDefault();
+      if(editorText.value!==editorOriginal && !editorEscArmed){
+        editorEscArmed=true; setEditorStatus('unsaved changes — Ctrl+S save, Esc again discard','err'); return;
+      }
+      closeSettingsEditor(); return;
+    }
+    if(e.key==='Tab'){
+      e.preventDefault();
+      var s=editorText.selectionStart, t2=editorText.selectionEnd, v=editorText.value;
+      editorText.value=v.slice(0,s)+'  '+v.slice(t2);
+      editorText.selectionStart=editorText.selectionEnd=s+2; updateEditorGutter(); editorEscArmed=false;
+    }
+  });
+  function editSetting(key){
+    clearBrowseSelection();
+    cmd.value='settings set '+key+' '; onInput(); cmd.focus(); scrollBottom();
+  }
+  async function openSettingsMenu(){
+    if(busy||deptLoading) return;
+    deptLoading=true; var seq=++viewSeq;
+    clearBrowseSelection(); closeMenu(); clearLive(); closeInspector();
+    var doc='';
+    try{ doc=await postCommand('settings'); }catch(e){}
+    if(seq!==viewSeq){ return; }
+    deptLoading=false;
+    out.textContent=''; live.textContent=''; menuItems=[]; menuSel=-1; liveItems=[]; liveSel=-1; moreRow=null;
+    currentBatch++; view={kind:'settings'};
+    appendActionRow('\u2039 DEPARTMENTS','d',function(){ if(!busy&&!deptLoading) loadHome(); },'back to departments (Backspace)');
+    appendLine('SETTINGS','w');
+    appendLine('  select a value to edit in the prompt, or open the text editor','d');
+    appendLine('');
+    String(doc).split(/\r?\n/).forEach(function(line){
+      var t=line.trim(); if(!t||t.charAt(0)==='#') return;
+      var i=t.indexOf('='); if(i<0) return;
+      var key=t.slice(0,i).trim(), val=t.slice(i+1).trim();
+      var d=el('div',undefined,'line idx settingsrow');
+      d.dataset.batch=String(currentBatch);
+      d.appendChild(el('span',('  '+key).padEnd(24,' '),'c'));
+      d.appendChild(el('span',val,'g'));
+      d._activate=function(){ editSetting(key); };
+      d.addEventListener('click',d._activate);
+      out.appendChild(d);
+    });
+    appendLine('', 'd');
+    var editRow=appendLine('  edit settings file  (vim / nano)','d',{idx:true,click:function(){ openSettingsEditor(); }});
+    editRow.title='open settings.cfg in the text editor';
+    var tokenRow=appendLine('  access token  (key)','d',{idx:true,click:function(){ clearBrowseSelection(); showTokenBar(true); }});
+    tokenRow.title='set the station access token for this window';
+    scrollBottom(); cmd.focus();
   }
 
   function parseCidNum(ref){
@@ -729,7 +997,7 @@
     deptLoading=true;
     var seq=viewSeq;
     try{
-      var url=apiBase+'items?dept='+view.n+'&sort=bin&limit=100&count=0&cursor='+encodeURIComponent(view.nextCursor);
+      var url=apiBase+'items?dept='+view.n+'&sort=bin&limit='+encodeURIComponent(view.limit||pageSize)+'&count=0&cursor='+encodeURIComponent(view.nextCursor);
       var res=await fetch(url,{headers:headers()});
       checkAuth(res);
       var body=null; try{ body=await res.json(); }catch(e){}
@@ -752,9 +1020,9 @@
     deptLoading=true;
     var seq=++viewSeq;
     clearBrowseSelection(); closeMenu(); clearLive(); closeInspector();
-    var page=null, err=null;
+    var page=null, err=null, limit=pageSize;
     try{
-      var res=await fetch(apiBase+'items?dept='+encodeURIComponent(n)+'&sort=bin&limit=100',{headers:headers()});
+      var res=await fetch(apiBase+'items?dept='+encodeURIComponent(n)+'&sort=bin&limit='+encodeURIComponent(limit),{headers:headers()});
       checkAuth(res);
       var body=null; try{ body=await res.json(); }catch(e){}
       if(!res.ok) throw new Error((body&&body.error)||('HTTP '+res.status));
@@ -766,7 +1034,7 @@
     deptLoading=false;
     out.textContent=''; live.textContent=''; menuItems=[]; menuSel=-1; liveItems=[]; liveSel=-1;
     moreRow=null; currentBatch++;
-    view={kind:'dept', n:n, label:String(label||''), nextCursor:'', total:0, loaded:0};
+    view={kind:'dept', n:n, label:String(label||''), nextCursor:'', total:0, loaded:0, limit:limit};
     if(err){
       appendOutput('error: '+(err&&err.message?err.message:String(err)),true);
       scrollBottom(); cmd.focus(); return;
@@ -775,10 +1043,13 @@
     view.nextCursor=page.nextCursor||'';
     appendActionRow('\u2039 DEPARTMENTS','d',function(){ if(!busy && !deptLoading) loadHome(); },'back to departments (Backspace)');
     var meta=deptMeta[n]||{};
-    appendLine('  '+n+'  '+(label||('department '+n)),'w');
+    var banner=el('div',undefined,'deptbanner');
+    banner.appendChild(el('div','DEPARTMENT '+n,'deptkicker'));
+    banner.appendChild(el('div',label||('Department '+n),'depttitle'));
     var counts=String(view.total)+' item'+(view.total===1?'':'s');
-    if(meta.qty!==undefined) counts+='  |  '+String(meta.qty)+' pcs';
-    appendLine('  '+counts,'d');
+    if(meta.qty!==undefined) counts+='  |  '+String(meta.qty)+' piece'+(Number(meta.qty)===1?'':'s');
+    banner.appendChild(el('div',counts,'deptstats'));
+    out.appendChild(banner);
     renderDeptHeader();
     renderDeptRows(page.rows||[]);
     if(!page.rows || !page.rows.length) appendLine('  no items in this department','d');
@@ -832,6 +1103,14 @@
       clearBrowseSelection(); closeMenu(); clearLive(); clearInput();
       requestWindowMode(true); return;
     }
+    if(low==='settings'||low==='/settings'){
+      clearBrowseSelection(); closeMenu(); clearLive(); clearInput();
+      openSettingsMenu(); return;
+    }
+    if(low==='vim'||low==='nano'||low==='/vim'||low==='/nano'||low==='settings edit'||low==='settings vim'||low==='settings nano'){
+      clearBrowseSelection(); closeMenu(); clearLive(); clearInput();
+      openSettingsEditor(); return;
+    }
     busy=true;
     clearBrowseSelection();
     currentBatch++;
@@ -854,6 +1133,7 @@
       appendOutput('error: '+(err&&err.message?err.message:String(err)),true);
     }
     busy=false; scrollBottom(); cmd.focus();
+    if(/^settings\s+set\b/i.test(line)) loadSettings();
     scheduleInspector();
   }
 
@@ -928,9 +1208,12 @@
   /* / command menu (original INVOS palette): filter, arrows/tab, enter runs or fills. */
   function showMenu(filterWord){
     var f=String(filterWord||'').toLowerCase();
-    menuItems=COMMANDS.filter(function(c){
-      return !f || c.k.indexOf(f)===0 || c.d.toLowerCase().indexOf(f)>=0;
+    var starts=[], mentions=[];
+    COMMANDS.forEach(function(c){
+      if(!f || c.k.indexOf(f)===0) starts.push(c);
+      else if(c.d.toLowerCase().indexOf(f)>=0) mentions.push(c);
     });
+    menuItems=starts.concat(mentions);
     if(menuSel>=menuItems.length) menuSel=menuItems.length-1;
     if(menuSel<0 && menuItems.length) menuSel=0;
     renderMenu();
@@ -986,7 +1269,7 @@
 
   cmd.addEventListener('input',onInput);
   cmd.addEventListener('keydown',function(e){
-    if(e.key==='Backspace' && cmd.value==='' && view && view.kind==='dept'){
+    if(e.key==='Backspace' && cmd.value==='' && view && (view.kind==='dept'||view.kind==='settings')){
       e.preventDefault();
       if(!busy && !deptLoading) loadHome();
       return;
@@ -1073,6 +1356,8 @@
     if(e.target===term || e.target.id==='out'){ scrollBottom(); cmd.focus(); }
   });
 
+  syncFullscreenClass();
+  loadSettings();
   clearInput(); updatePromptVisuals();
   loadHome();
   cmd.focus();

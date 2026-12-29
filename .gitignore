@@ -13,6 +13,7 @@
 *.db-shm
 backup*.db
 *.csv
+!scripts/demo-parts.csv
 *.tsv
 labels*.html
 

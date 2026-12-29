@@ -4,9 +4,27 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"os/exec"
 	"runtime"
 )
+
+func controlAppWindow(_ *appWindow, action string) error {
+	if action != "minimize" && action != "close" {
+		return errors.New("unknown window action")
+	}
+	if runtime.GOOS != "linux" {
+		return errors.New("titlebar window controls are best effort on this platform (use the OS window controls)")
+	}
+	path, err := exec.LookPath("xdotool")
+	if err != nil {
+		return errors.New("titlebar window controls need xdotool on Linux")
+	}
+	if err := exec.Command(path, "getactivewindow", "window"+action).Run(); err != nil {
+		return fmt.Errorf("window %s failed (install xdotool on X11/XWayland)", action)
+	}
+	return nil
+}
 
 // Chromium needs its own fullscreen shortcut to leave --start-fullscreen on
 // Linux and macOS too. This is best effort because synthetic key presses depend

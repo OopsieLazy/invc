@@ -121,6 +121,14 @@ func (w *appWindow) SetFullscreen(fullscreen bool) error {
 	return setAppWindowFullscreen(w, fullscreen)
 }
 
+// Control handles titlebar minimize/close actions on the dedicated app window.
+func (w *appWindow) Control(action string) error {
+	if w == nil || !w.appMode || w.cmd == nil || w.cmd.Process == nil {
+		return fmt.Errorf("window control needs a dedicated station window")
+	}
+	return controlAppWindow(w, action)
+}
+
 // Close stops the browser process we launched (best effort). Child browser
 // helpers may outlive it; the dedicated --user-data-dir profile isolates them.
 func (w *appWindow) Close() {

@@ -156,8 +156,10 @@ func (a *App) Exec(args []string) error {
 		return a.cmdLabels(rest)
 	case "scan":
 		return a.cmdScan(rest)
-	case "config", "settings":
+	case "config":
 		return a.cmdConfig(rest)
+	case "settings":
+		return a.cmdSettings(rest)
 	case "update":
 		return a.cmdUpdate(rest)
 	case "push-update":
@@ -504,6 +506,7 @@ func (a *App) help() {
 	a.println("  import <file.csv|tsv> | export [file.csv] | template | backup <file>")
 	a.println("  labels [scope] [-o file.html] | scan <code>")
 	a.println("  db | who <name|-> | config server <url>")
+	a.println("  settings [list|get <key>|set <key> <value>]  names, departments, UI tokens")
 	a.println("")
 	a.println("Updates and hosting:")
 	a.println("  station [serve flags]    station app: DB + server + embedded cmd window (default)")

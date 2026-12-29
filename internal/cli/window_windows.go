@@ -24,6 +24,8 @@ var (
 	procIsWindowVisible          = user32.NewProc("IsWindowVisible")
 	procGetForegroundWindow      = user32.NewProc("GetForegroundWindow")
 	procSetForegroundWindow      = user32.NewProc("SetForegroundWindow")
+	procShowWindow               = user32.NewProc("ShowWindow")
+	procPostMessageW             = user32.NewProc("PostMessageW")
 	procGetWindowRect            = user32.NewProc("GetWindowRect")
 	procMonitorFromWindow        = user32.NewProc("MonitorFromWindow")
 	procGetMonitorInfoW          = user32.NewProc("GetMonitorInfoW")
@@ -95,6 +97,27 @@ func windowIsFullscreen(hwnd uintptr) bool {
 	}
 	return rc.Left <= mi.Monitor.Left && rc.Top <= mi.Monitor.Top &&
 		rc.Right >= mi.Monitor.Right && rc.Bottom >= mi.Monitor.Bottom
+}
+
+func controlAppWindow(w *appWindow, action string) error {
+	if w == nil || w.cmd == nil || w.cmd.Process == nil {
+		return errors.New("no station window process")
+	}
+	hwnd := findProcessWindow(w.cmd.Process.Pid)
+	if hwnd == 0 {
+		return errors.New("station window is not open")
+	}
+	switch action {
+	case "minimize":
+		procShowWindow.Call(hwnd, 6) // SW_MINIMIZE
+		return nil
+	case "close":
+		if ok, _, _ := procPostMessageW.Call(hwnd, 0x0010, 0, 0); ok == 0 { // WM_CLOSE
+			return errors.New("could not close the station window")
+		}
+		return nil
+	}
+	return errors.New("unknown window action")
 }
 
 func setAppWindowFullscreen(w *appWindow, fullscreen bool) error {

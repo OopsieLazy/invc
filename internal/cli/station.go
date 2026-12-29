@@ -55,6 +55,7 @@ func (a *App) cmdStation(args []string) error {
 		return winErr
 	}
 	ls.srv.SetWindowControl(win.SetFullscreen)
+	ls.srv.SetWindowAction(win.Control)
 	return a.runStationWindowLoop(ls, o, win, windowURL, activateCh, runCtx, stopUpdater)
 }
 

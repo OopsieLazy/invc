@@ -43,6 +43,7 @@ type Server struct {
 	// browser-level fullscreen window started with --start-fullscreen).
 	windowMu      sync.RWMutex
 	windowControl func(fullscreen bool) error
+	windowAction  func(action string) error
 }
 
 // New builds a Server with the given store.
@@ -60,6 +61,20 @@ func (s *Server) getWindowControl() func(fullscreen bool) error {
 	s.windowMu.RLock()
 	defer s.windowMu.RUnlock()
 	return s.windowControl
+}
+
+// SetWindowAction installs the minimize/close callback for the in-page cmd
+// titlebar; same dedicated-window-only constraint as SetWindowControl.
+func (s *Server) SetWindowAction(fn func(action string) error) {
+	s.windowMu.Lock()
+	s.windowAction = fn
+	s.windowMu.Unlock()
+}
+
+func (s *Server) getWindowAction() func(action string) error {
+	s.windowMu.RLock()
+	defer s.windowMu.RUnlock()
+	return s.windowAction
 }
 
 // NormalizeBasePath turns "", "/", "/invc/" into "" or "/invc".
