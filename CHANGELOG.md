@@ -1,5 +1,58 @@
 # Changelog
 
+## v0.9.0 — 2026-12-29
+
+Phase 6 refinement: Excel-style department grid + classic cmd chrome + settings
+tokens, menu and editor.
+
+### Added / changed
+
+- **Department view:** centered banner with `DEPARTMENT n` kicker, large
+  department name and `N items | M pieces` (spelled out); header and rows now share
+  a 13px base so `ch` grid tracks align exactly, with 1px cell borders (Excel-like
+  grid), wider category/state columns and STATE no longer clipped. Responsive
+  <=760px keeps C-ID/BIN/QTY/NAME. `scripts/demo-parts.csv` adds 72 tracked dummy
+  parts across every department; `dev.db` seeded from it in one undoable import
+  (C-001/C-002 preserved).
+- **Classic cmd window bar + scrollbar:** in-page `#winbar` (26px dark bar, bordered
+  `C:\_` icon, title `Command Prompt - INVC`, real minimize/maximize/close
+  buttons), hidden in fullscreen; `#term` classic 16px track/thumb scrollbar via
+  CSS variables. New `POST /api/v1/window/control {action:"minimize"|"close"}`
+  drives the dedicated window (Win32 ShowWindow/PostMessage; Linux xdotool;
+  headless/fallback 501); maximize toggles fullscreen/restore via the existing
+  endpoint.
+- **Settings tokens:** new CLI `settings [list|show]`, `settings get <key>`,
+  `settings set <key> <value>` for `shop_name`, `operator`, `dept.0..9`,
+  `ui.prompt`, `ui.page_size`, `ui.title` and hex colour tokens
+  `ui.color.bg/fg/dim/bright/accent/green/yellow/red/title_bg/title_fg/title_border/scroll_track/scroll_thumb`.
+  UI tokens live in meta `settings.<key>`; departments use `SetDept`; operator
+  uses the local `who` config. Validation is centralized in the CLI.
+- **Settings menu + editor:** `/settings` opens a selectable token menu; rows fill
+  `settings set <key> `; Backspace returns home; palette ranks prefix matches
+  first. `/vim`, `/nano` (or `vim`/`nano`, `settings edit`) open a full-screen
+  `settings.cfg` editor (line-number gutter, status bar); Ctrl+S saves changed keys
+  and applies CSS variables/prompt/title/page size, Esc warns on unsaved changes
+  and discards/closes, home refreshes after save.
+- Docs: ADR 0021 + review; README/MANUAL/hosting/ARCHITECTURE/known-issues/roadmap/
+  BUILDPLAN/CHANGELOG/HANDOFF/api updated.
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` pass. New
+  `TestSettingsListGetSet` covers list/get/set and validation for every token kind;
+  server tests cover `/api/v1/window/control` validation/501/callback order and new
+  page elements (`winbar`, `editor`, `settings.cfg`, `deptbanner`).
+- Playwright v0.9.0 settings/titlebar/dept-grid test PASS: cmd bar + mocked
+  min/max/close calls + scrollbar style, centered banner/pieces, aligned grid
+  columns, `/settings` menu edits shop name/titlebar, vim editor changes
+  operator/dept/page size/colour/prompt/title and Ctrl+S persists/applies, Esc
+  refresh/nano/vim open; 390px no overflow.
+- Existing Playwright suites PASS on a clean C-001/C-002 database (keys, inspector,
+  look/check, fullscreen command, `/scan`, bibliography/photo); seeded 155-item
+  dept paging test updated for `pieces` PASS.
+- `scripts/build.ps1 -Version v0.9.0`: 6 binaries + 6 zips + 12-entry
+  `SHA256SUMS`; dev.db C-001 qty 50, C-002 qty 2, 74 items / 2054 pieces.
+
 ## v0.8.0 — 2026-12-29
 
 Phase 6: Fallout-style department table + item bibliography with stored component

@@ -103,16 +103,21 @@ Use HTTPS on the public side. The scan page needs a secure context for the camer
 embedded HTTP/scan/update server in-process, and opens the embedded command window
 (`<base>/app`) in Chromium/Edge app mode — a dedicated `INVC` window with the
 original INV.OS terminal-shell interactions on a pure-black pane (no graph/browser
-dashboard, no in-page titlebar or decorative window controls, no Qt or CGO
-dependency). The window has a department-index home with a COMMANDS row, scrolling
+dashboard, no Qt or CGO dependency). The page draws a classic Command Prompt
+style title bar (icon, title, minimize/maximize-restore/close; hidden in
+fullscreen) and a classic 16px grey/dark scrollbar, plus `/settings` token menu
+and `/vim`/`/nano` `settings.cfg` editor (shop name, operator, department names,
+prompt/title/page size and UI colours). The window has a department-index home with a COMMANDS row, scrolling
 output with clickable C-ID rows, live search, `/` command palette, ghost examples,
 block cursor, prompt in flow, Up/Down list navigation, Enter/Space activation,
 PageUp/PageDown scrolling, history/Tab/Ctrl keys, and a `key` command/token bar.
 Clicking a home department row (or Space/Enter) swaps the department index for a
 Fallout-style terminal table: a `‹ DEPARTMENTS` back row (or Backspace on an empty
-prompt), department header/counts, header row `C-ID BIN CATEGORY TYPE QTY MIN
-VALUE STATE NAME`, the first 100 items in aligned grid rows, and a clickable
-`more (shown of total)` row that uses keyset cursor paging. On wide screens a
+prompt), a centered department banner (department name + `N items | M pieces`
+spelled out, large title), header row `C-ID BIN CATEGORY TYPE QTY MIN VALUE
+STATE NAME`, the first `ui.page_size` (default 100) items in aligned Excel-like
+grid rows with 1px cell borders, and a clickable `more (shown of total)` row that
+uses keyset cursor paging. On wide screens a
 310px **ITEM BIBLIOGRAPHY** panel beside the terminal previews the selected row
 and pins on open, showing a HUD-framed stored component photo (upload/replace/
 remove, downscaled to 640px JPEG), location, stock/minimum, fields, description,

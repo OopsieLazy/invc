@@ -50,10 +50,19 @@ week" unless listed in `roadmap.md`.
 - **Window UI scope:** the embedded terminal copies original INV.OS shell/card
   behaviours in a pure-black cmd palette (no blue, square corners, crisp
   monospace, restrained green headers/HUD brackets): Fallout-style department
-  table, item bibliography with stored component photos, inspector, live search,
-  palette, ghosts, keyboard nav. It still deliberately omits the node graph,
-  glow/scanline effects, theme picker/settings screens, PWA/service worker and
-  legacy import wizard.
+  table/grid, item bibliography with stored component photos, inspector, live
+  search, palette, ghosts, keyboard nav, classic cmd titlebar/scrollbar,
+  `/settings` token menu and `/vim`/`/nano` `settings.cfg` editor. It still
+  deliberately omits the node graph, glow/scanline effects, a multi-theme picker,
+  PWA/service worker and legacy import wizard. Settings are validated `key = value`
+  tokens (`shop_name`, `operator`, `dept.0..9`, `ui.*`): the editor saves changed
+  keys sequentially (no multi-key transaction; a bad value stops at that key),
+  `ui.page_size` only affects department paging, and titlebar minimize/close/maximize
+  only work for the dedicated station window (headless serve/fallback browser
+  reports a readable error; Linux minimize/close needs `xdotool`; macOS titlebar
+  actions are not implemented). The in-page titlebar is additional content-level
+  chrome below the OS app window's native titlebar when windowed, and hides in
+  fullscreen.
 - **Photos:** stored as blobs in SQLite (jpeg/png/webp/gif, max 8 MiB; browser
   upload downscales to 640px JPEG), not in CSV export; SVG/external URLs refused;
   photo set/replace/remove are logged/undoable with prior bytes kept in undo
@@ -63,15 +72,18 @@ week" unless listed in `roadmap.md`.
 - **Windows background wrapper:** `install-windows-service.ps1` is a Task Scheduler
   at-logon wrapper, not a native Windows service executable; it was syntax-checked
   but not executed on a real Task Scheduler here.
-- **Station window chrome and fullscreen:** the embedded page draws no titlebar or
-  window-control glyphs; OS decoration comes from the Chromium/Edge app window
-  (default 1024×640), and `--fullscreen` hides the OS taskbar/title bar.
-  Leaving fullscreen with Esc uses a synthetic F11 to the station window on
-  Windows; on Linux it requires `xdotool` (X11/XWayland; native Wayland may
-  refuse it) and on macOS Accessibility permission for System Events. The
-  browser's own F11 (Linux/Windows) or Ctrl+Cmd+F (macOS) always works. Without a
-  dedicated Chromium/Edge window (default-browser fallback), the Esc endpoint
-  returns an error message and native fullscreen keys must be used.
+- **Station window chrome and fullscreen:** the page draws a classic Command
+  Prompt style title bar (icon/title/minimize/maximize-restore/close) and classic
+  scrollbar; it hides in fullscreen. OS window decoration still comes from the
+  Chromium/Edge app window (default 1024×640), and `--fullscreen` hides the OS
+  taskbar/title bar. Leaving fullscreen with Esc uses a synthetic F11 to the
+  station window on Windows; on Linux it requires `xdotool` (X11/XWayland; native
+  Wayland may refuse it) and on macOS Accessibility permission for System Events.
+  The in-page minimize/close controls use Win32 on Windows, `xdotool` on Linux,
+  and are unavailable on macOS. The browser's own F11 (Linux/Windows) or
+  Ctrl+Cmd+F (macOS) always works. Without a dedicated Chromium/Edge window
+  (default-browser fallback) or in headless `serve`, window-control endpoints
+  return an error message and native window/fullscreen keys must be used.
 - **Platform scripts/CI:** Linux shell helpers (`install-linux.sh`,
   `invc-station.sh`) could not be executed on this Windows-only test host (no WSL
   distro); PowerShell installer syntax was parsed, not run against a user profile.

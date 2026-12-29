@@ -95,8 +95,13 @@ page, other CLI devices, and verified software updates.
   `POST /api/v1/window/fullscreen {fullscreen:false}`, which asks the launcher's
   platform helper (`window_windows.go` / `window_other.go`) to send the browser's
   own fullscreen key (F11) to the window; the page only calls it from Esc when no
-  selection/menu/input remains to clear. No in-page titlebar or fake window
-  controls exist.
+  selection/menu/input remains to clear. The page also draws a classic Command
+  Prompt style 26px titlebar (`#winbar`) with real buttons: maximize/restore uses
+  the same fullscreen endpoint, while minimize/close call
+  `POST /api/v1/window/control {action:"minimize"|"close"}` (Win32 ShowWindow/
+  PostMessage on the station-owned window; Linux `xdotool`; 501 when headless or
+  no dedicated window). The bar hides in fullscreen, and `#term` uses a classic
+  16px scrollbar driven by CSS variables.
 
 ## Data flow and storage
 
@@ -116,6 +121,15 @@ page, other CLI devices, and verified software updates.
   and `allItems` (labels/export/bins/doctor) follows the cursor. The station
   department view swaps the home index for the clicked department and loads
   100-row pages via the same API.
+- **Settings tokens:** `internal/cli/settings.go` exposes
+  `settings [list|get|set]` over existing store/config seams: `shop_name` and
+  `ui.*` tokens live in meta (`settings.<key>` for UI tokens), `operator` is the
+  local `who` config value, and `dept.0..9` calls `Store.SetDept` (logged
+  transaction). UI colour tokens are `#rgb`/`#rrggbb`; `ui.page_size` (10–500)
+  controls department-view paging. The station `/settings` menu and the
+  `/vim`/`/nano` `settings.cfg` editor are thin front ends that send
+  `POST /api/v1/command` `settings set` lines, then reload tokens and apply CSS
+  variables, prompt, title and page size.
 - **Component photos:** `photos(cid PK, mime, data BLOB, added_at)` keeps image
   bytes out of item rows, with no FK cascade so item delete/merge undo restores the
   photo by permanent CID. `SetPhoto`/`DeletePhoto` are transactional and logged

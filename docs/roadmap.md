@@ -1,6 +1,6 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-29 · v0.8.0):**
+> **WHERE WE ARE (updated 2026-12-29 · v0.9.0):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
 > v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
@@ -26,12 +26,17 @@
 > department table with labelled BIN/CATEGORY/TYPE/QTY/MIN/VALUE/STATE/NAME
 > headers + ITEM BIBLIOGRAPHY panel with HUD-framed stored component image
 > (upload/replace/remove), undoable SQLite photo storage, `/api/v1/photos` and
-> photo endpoints, CLI `photo`; node graph still excluded.** Native Windows
-> service/code signing deferred by owner. **Gated:** Phase 3 ML Scan Identifier
-> (plan only; owner approval needed). **Next up:** Phase 6 optional polish (merge
-> photo transfer, photo export/indicator, mobile bibliography); Phase 5 optional
-> listing improvements (SQL aggregate Bins, streaming export/labels, page-size,
-> gzip) only if a real dataset needs them; Phase 4 owner ops later. Detailed
+> photo endpoints, CLI `photo`; **v0.9.0 Phase 6 refinement: centered/large
+> department banner with spelled-out `pieces`, aligned Excel-like grid columns,
+> tracked `scripts/demo-parts.csv` dummy-parts fixture, classic Command Prompt
+> `#winbar` titlebar (min/max/close via window control endpoint) and classic
+> scrollbar; `settings` token command/menu (`shop_name`, `operator`, `dept.0..9`,
+> prompt/page size/title/colours) and `/vim`/`/nano` `settings.cfg` editor.** Node
+> graph still excluded.** Native Windows service/code signing deferred by owner.
+> **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval needed).
+> **Next up:** Phase 6 optional polish (merge photo transfer, photo export/
+> indicator, mobile bibliography, SQL aggregate Bins/streaming export, response
+> gzip) only if a real dataset needs it; Phase 4 owner ops later. Detailed
 > ordered phases, acceptance gates and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
@@ -243,6 +248,23 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
     node graph/glow/scanlines/themes/PWA/legacy import still omitted
   - ADR 0020 + review; photo/undo/remote tests; Playwright table/biblio/upload
     suite + existing suites; cross-build v0.8.0
+
+- [x] **M24 — Excel department grid, classic cmd chrome, settings menu/editor (v0.9.0)**
+  - centered department banner with `DEPARTMENT n` kicker, large name, `N items |
+    M pieces`; aligned shared-font grid tracks with 1px cell borders and wider
+    category/state columns; responsive collapse; 72-part `scripts/demo-parts.csv`
+    fixture imported into `dev.db` as one undoable step
+  - classic Command Prompt `#winbar` (icon, title, real minimize/maximize/close
+    buttons; hidden in fullscreen) + classic 16px scrollbar; window/control
+    endpoint (Win32 ShowWindow/PostMessage; Linux xdotool; 501 headless)
+  - `settings [list|get|set]` tokens for shop_name, operator, dept.0..9, prompt,
+    page size, title and hex UI colours; central validation; `/settings` cmd menu
+    with prompt fill/back-space return and prefix-ranked palette search
+  - `/vim`/`/nano`/`vim`/`nano` full-screen `settings.cfg` editor (line gutter,
+    status bar, Ctrl+S changed-key save + CSS/prompt/title/page-size apply, Esc
+    unsaved guard/discard, home refresh)
+  - ADR 0021 + review; Go tests + Playwright settings/chrome/grid test, existing
+    suites, 390px no overflow; cross-build v0.9.0
 
 ## Deferred / proposed next (owner decides)
 

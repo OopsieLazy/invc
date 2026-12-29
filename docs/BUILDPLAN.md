@@ -5,11 +5,11 @@ audit. `docs/roadmap.md` records owner-approved milestones;
 this file records the ordered engineering phases, acceptance gates, effort and
 dependencies so another agent can pick up without chat history.
 
-**Current release line:** v0.2.x (Go, command-first, single binary, SQLite).
+**Current release line:** v0.9.x (Go, command-first, single binary, SQLite).
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-29 · v0.8.0)
+## Where we are now (updated 2026-12-29 · v0.9.0)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ future ADR.
 | 2.15 — `/fullscreen` command + release archives | **Done** (v0.5.0) | Palette/prompt `/fullscreen` enters fullscreen via window endpoint (Esc returns); build scripts emit 6 binaries + 6 zip/tar.gz archives with docs/LICENSE + 12-entry SHA256SUMS; roadmap installer status corrected; ADR 0017 |
 | 2.16 — `look` + `check` word-friendly commands | **Done** (v0.6.0) | Owner-requested; `look` context viewer (map/item/bin/scope/search/scan code; examine/inspect/x); `check` audit + optional count (verify), indexed per-item count history via `CountLogFor` + HTTP route; palette/help/docs/tests; ADR 0018 |
 | 5 — Listing robustness & department navigation | **In progress** (v0.7.0) | Department click swaps to department view with 100-row pages + `more` row; keyset cursor (`Cursor`/`NextCursor`), stable `(bin,name,cid)` index/order, `count=0` skip-count, cursor-aware `allItems`; ADR 0019. Next candidates: SQL `Bins` aggregate, streaming export/labels, page-size setting/response gzip |
-| 6 — Fallout department table + bibliography photos | **In progress** (v0.8.0) | Department table headers C-ID/BIN/CATEGORY/TYPE/QTY/MIN/VALUE/STATE/NAME in grid rows; ITEM BIBLIOGRAPHY panel with HUD-framed stored component photo, upload/replace/remove; undoable DB photos + API/remote/CLI `photo`; ADR 0020 |
+| 6 – Fallout department table + bibliography photos | **In progress** (v0.9.0) | v0.8.0: department table C-ID/BIN/CATEGORY/TYPE/QTY/MIN/VALUE/STATE/NAME, ITEM BIBLIOGRAPHY HUD photo upload/remove, undoable DB photos + API/remote/CLI `photo`; v0.9.0: centered banner + spelled-out pieces, aligned Excel grid, demo-parts fixture, classic cmd titlebar/scrollbar, `settings` tokens/menu + `/vim`/`/nano` editor; ADR 0020/0021 |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
 | 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, Windows Task Scheduler service wrapper. Remaining: native Windows service binary, signing (blocked), GitHub release publish |
 
@@ -307,7 +307,7 @@ full-shop size.
   swap/paging/back/Backspace; existing suites; ADR 0019 + review; cross-build
   v0.7.0 (6 binaries + 6 release zips + SHA256SUMS).
 
-## Phase 6 — Fallout department table + item bibliography photos (v0.8.0 slice done)
+## Phase 6 – Fallout department table + item bibliography photos (v0.9.0 refinement done)
 
 Owner direction (2026-12-29): department drill-in should read as a Fallout-like
 computer layout of cmd with distinct headers for bins/categories/qty/type; restore
@@ -334,8 +334,29 @@ component image in the same cmd style (node graph definitely excluded).
 - [x] Tests: `TestPhotoAttachReplaceRemoveUndo`, remote photo flow, server HTML
   assertions; Playwright biblio/table test + existing suites; ADR 0020 + review;
   cross-build v0.8.0 6 binaries + 6 zips + 12-entry SHA256SUMS.
+- [x] **P6.6 Department grid polish + dummy data:** centered banner (`DEPARTMENT
+  n`, large name, `N items | M pieces`); shared-font grid tracks (header 11px
+  spans/13px grid, 1px cell borders) so headers align with rows; wider category
+  and STATE columns; `scripts/demo-parts.csv` (72 parts, tracked) imported into
+  `dev.db` as one undoable step preserving C-001/C-002.
+- [x] **P6.7 Classic cmd chrome:** `#winbar` 26px dark bar with `C:\_` icon, title
+  (`shop_name` prefix + `ui.title`) and real minimize/maximize-restore/close
+  buttons; hidden in fullscreen; classic 16px scrollbar via CSS vars;
+  `POST /api/v1/window/control` for minimize/close (Win32/Linux xdotool, 501
+  headless; maximize reuses fullscreen endpoint).
+- [x] **P6.8 Settings tokens, menu, vim/nano editor:** `settings [list|get|set]`
+  for `shop_name`, `operator`, `dept.0..9`, `ui.prompt`, `ui.page_size` (10–500),
+  `ui.title`, 13 hex colour tokens; `/settings` selectable menu fills prompt,
+  Backspace returns home; `/vim`/`/nano` full-screen `settings.cfg` editor
+  (gutter/status, Ctrl+S saves changed keys + applies CSS/prompt/title/page size,
+  Esc discard, home refresh); palette ranks prefix matches first.
+- [x] Tests: `TestSettingsListGetSet`, window-control server test + page element
+  assertions; Playwright settings/chrome/grid test (aligned columns, banner,
+  mocked window controls, scrollbar style, menu edit, editor save/apply, 390px);
+  existing suites on clean C-001/C-002 DB; ADR 0021 + review; cross-build v0.9.0.
 - [ ] **P6.5 Optional later:** merge photo transfer, CSV/archive photo export,
-  photo indicator in department rows, mobile bibliography access.
+  photo indicator in department rows, mobile bibliography access, multi-theme
+  picker.
 
 ## Phase 3 — ML Scan Identifier (gated; owner approval required)
 

@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-28 (v0.2.0 fullscreen UX + codebase audit trim)
+**Last updated:** 2026-12-29 (v0.9.0 Excel dept grid + classic cmd titlebar + settings menu/vim editor)
 
 ## What exists and works
 
@@ -545,9 +545,65 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   INVOS audit: added table/HUD/green accent/bibliography + stored component photo;
   node graph/glow/scanlines/themes/PWA/legacy import remain excluded.
 
+## v0.9.0 verification — Excel dept grid, classic cmd chrome, settings menu/editor (2026-12-29)
+
+- `internal/server/app.html`: department view banner centered (`DEPARTMENT n`
+  kicker, 22px name, `N items | M pieces`); `.depthead`/`.deptrow` share a 13px
+  grid base (header spans 11px green) with `9ch 6ch 22ch 10ch 6ch 5ch 10ch 7ch
+  minmax(0,1fr)`, 1px cell borders, wider category/state; mobile <=760px keeps
+  C-ID/BIN/QTY/NAME with no horizontal overflow. `#winbar` 26px classic cmd title
+  bar (bordered `C:\_` icon, `#wintitle`, real buttons `winmin`/`winmax`/
+  `winclose`; hidden in fullscreen) + 16px classic scrollbar vars. `#editor`
+  full-screen `settings.cfg` overlay with line gutter/status/textarea.
+- New `internal/cli/settings.go`: `settings [list|show]`, `settings get <key>`,
+  `settings set <key> <value>` for `shop_name` (meta), `operator` (config/who),
+  `dept.0..9` (SetDept), `ui.prompt` (nonempty <=8 runes), `ui.page_size`
+  (10–500), `ui.title` (<=80), 13 hex colour tokens (`#rgb`/`#rrggbb`) in meta
+  `settings.<key>`. Help/palette/constants updated; `/settings` intercept opens
+  selectable menu (rows fill `settings set <key> `; Backspace home; access token
+  and editor rows); `showMenu` ranks prefix matches before description matches.
+  `/vim`, `/nano`, `vim`, `nano`, `settings edit` open the overlay; Ctrl+S saves
+  changed keys and applies CSS vars/prompt/title/page size; Esc guards unsaved
+  changes then discards; home refreshes after save. `ui.page_size` used by
+  department view fetch/load-more.
+- Window controls: `Server.SetWindowAction` + `POST /api/v1/window/control`
+  (`minimize`|`close`, 501 without dedicated window); `appWindow.Control`,
+  `controlAppWindow` in `window_windows.go` (ShowWindow SW_MINIMIZE;
+  PostMessage WM_CLOSE) and `window_other.go` (Linux `xdotool`; readable error
+  elsewhere); wired in `station.go`. Maximize button reuses window/fullscreen.
+- `scripts/demo-parts.csv` (tracked via `.gitignore` exception): 72 dummy parts
+  across departments 0–9; imported into `dev.db` as one undoable log entry
+  (verify undo on temp copy restored 2 items/52 pcs). `dev.db` now 74 items /
+  2054 pieces / 74 bins / 16 low; C-001 qty 50, C-002 qty 2 preserved.
+- Tests: `TestSettingsListGetSet` covers list/get/set and invalid keys/values,
+  store/config read-back; server test covers window/control validation + callback
+  order and HTML assertions for `winbar`/`editor`/`settings.cfg`/`deptbanner`;
+  `gofmt`/`vet`/`go test ./...` pass.
+- Playwright final v0.9.0 suites PASS:
+  - settings/chrome/grid test: titlebar visible/background/button calls
+    (minimize, fullscreen, close), scrollbar style, centered banner + pieces,
+    aligned header/row x positions + STATE not clipped, `/settings` menu edits
+    shop name and updates titlebar, editor changes operator/dept.0/page size/
+    green/prompt/title with Ctrl+S persisted (meta/depts/CSS/title), Esc closes
+    and home refreshes, `/nano` and `/vim` open editor, no errors/external; 390px
+    dept/settings/editor no overflow (verified separately with screenshots).
+  - existing keys, inspector, look/check, fullscreen-command, `/scan`,
+    bibliography/photo suites PASS on a clean temp copy with only C-001/C-002
+    (restored after `undo`); seeded department paging checks no longer rely on
+    `pcs` and expect an `items`/`pieces` banner (temp script updated).
+  - live dev.db screenshots checked: home, dept grid, settings menu, vim editor.
+- Cross-build v0.9.0 (`scripts/build.ps1 -Version v0.9.0`): 6 binaries + 6
+  release zips + 12-entry `SHA256SUMS`; root `invc.exe` v0.9.0.
+- **Live station app** on dev.db: `station --addr 127.0.0.1:8139 --base-path
+  /invc --no-update --no-window` PID **7488**, health `version v0.9.0`, UI
+  `/invc/app`, scan `/invc/scan`; dev.db 74 items / 2054 pieces / 74 bins / 16
+  low (C-001 qty 50 bin 1101, C-002 qty 2 bin 1601).
+- ADR 0021 + review; README/MANUAL/hosting/ARCHITECTURE/known-issues/roadmap/
+  BUILDPLAN/CHANGELOG/api updated.
+
 ## Next step
 
-Owner review of v0.8 INVC, then decide whether to:
+Owner review of v0.9 INVC, then decide whether to:
 1. try the real binary on a shop dataset (`import` / `add` / `labels` / `serve`
    behind Tailscale with `tailscale cert` and phone `/scan`),
 2. approve or defer the ML Scan Identifier phases in `docs/scanning.md`,

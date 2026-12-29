@@ -50,8 +50,12 @@ store and the embedded HTTP server in-process, then opens the embedded command U
 (`<base>/app`) in its own Chromium/Edge app window titled `INVC` -- the same
 dedicated-window model as original INV.OS, with the original terminal shell
 interactions on a pure-black terminal pane that fills the whole window (no blue,
-no in-page OS/titlebar, square corners, crisp 13px monospace with ligatures
-disabled, restrained grey text with yellow warnings and red errors). The window
+square corners, crisp 13px monospace with ligatures disabled, restrained grey
+text with yellow warnings and red errors). A classic Command Prompt style title
+bar sits at the top: bordered `C:\_` icon, title (default `Command Prompt -
+INVC`, prefixable with `shop_name`), and real minimize / maximize-restore / close
+buttons; it is hidden in fullscreen. The terminal scrollbar is a classic 16px
+grey/dark track and thumb. The window
 has a department-index home screen with a COMMANDS row, scrolling output with
 colored line classes and clickable C-ID rows, live item search as you type, a `/`
 command palette (filter, fill or run), ghost example text and a block cursor on
@@ -74,12 +78,16 @@ can supply the value. `close` hides the panel and `clear` closes it too. The rai
 is hidden at 900px and narrower so small windows keep the single-column terminal.
 On the home screen, clicking a department row (or selecting it and pressing
 Space/Enter) swaps the department index for a Fallout-style terminal table: a
-`‹ DEPARTMENTS` row (or Backspace on an empty prompt) returns home, the header
-shows the department and counts, and up to 100 items are listed under the column
-headers `C-ID`, `BIN`, `CATEGORY`, `TYPE`, `QTY`, `MIN`, `VALUE`, `STATE`, `NAME`
-(category = section label, type = package/footprint, LOW highlighted). When a
-department has more than 100 items a clickable/selectable `more (shown of total)`
-row loads the next page with cursor paging (no repeated command echo). Clicking an
+`‹ DEPARTMENTS` row (or Backspace on an empty prompt) returns home, a centered
+banner shows kicker `DEPARTMENT n`, the large department name and `N items | M
+pieces` (`pieces` spelled out), and up to `ui.page_size` items (default 100) are
+listed under the column headers `C-ID`, `BIN`, `CATEGORY`, `TYPE`, `QTY`, `MIN`,
+`VALUE`, `STATE`, `NAME` (category = section label, type = package/footprint,
+LOW highlighted). Columns are an Excel-like grid with 1px cell borders; header
+and rows share the same base font size so `ch` tracks align, and at <=760px only
+C-ID/BIN/QTY/NAME remain. When a department has more items a
+clickable/selectable `more (shown of total)` row loads the next page with cursor
+paging (no repeated command echo). Clicking an
 item row (or running `info C-001`) opens/refreshes the wide-screen **ITEM
 BIBLIOGRAPHY** beside the terminal: C-ID/name, a HUD-framed photo of the stored
 component (or `no stored image` with `add image`), stock/location/fields,
@@ -87,7 +95,14 @@ component (or `no stored image` with `add image`), stock/location/fields,
 downscale a chosen image to 640px JPEG and store it in SQLite; `replace image` /
 `remove image` work the same way and are undoable. Type `/fullscreen` (palette row
 or Enter) or plain `fullscreen` to enter fullscreen from inside the window; Esc
-returns to the normal 1024x640 window.
+returns to the normal 1024x640 window. Type `/settings` (or `settings`) to open
+the selectable **settings menu**: every token with its current value, plus
+`edit settings file` and `access token`; choosing a row fills
+`settings set <key> ` in the prompt and Backspace on an empty prompt returns
+home. Type `/vim` or `/nano` (or `vim` / `nano` / `settings edit`) to open the
+full-screen `settings.cfg` editor (line-number gutter, status bar): edit
+`key = value` lines and press Ctrl+S to save changed keys and apply UI tokens;
+Esc warns once on unsaved changes and closes/discards on the next press.
 
 Station flags (in addition to the `serve` options below): `--fullscreen` (alias
 `kiosk`/`fullscreen` command) starts the app window fullscreen, hiding the OS
@@ -171,6 +186,7 @@ searches still work.
 | `set dept <0-9> <label>` Â· `set section <code> <label\|->` | rename departments/sections; clearing a non-empty section is refused |
 | `count <C-ID\|bin> <actual>` | record a cycle count; logs discrepancy and can be undone |
 | `countlog [n]` | recent count discrepancies |
+| `settings [list\|show]` · `settings get <key>` · `settings set <key> <value>` | settings tokens: `shop_name`, `operator`, `dept.0..9`, `ui.prompt`, `ui.page_size` (10–500), `ui.title` and hex colour tokens `ui.color.bg/fg/dim/bright/accent/green/yellow/red/title_bg/title_fg/title_border/scroll_track/scroll_thumb` |
 
 `add` quoting: quote names with spaces (`add "10k resistor" x50`). Qty can be
 `x50`, `x 50`, or `--qty 50`. `--bin` is not a flag; use `@1101`.
@@ -251,6 +267,28 @@ in shell history/process lists.
 Remote mode: when a server URL is configured, every command talks HTTP to that
 server's `/api/v1` endpoints; no local replica is created. If the server is
 unreachable the command fails clearly instead of writing to a hidden local copy.
+
+### Settings tokens and editor
+
+`invc settings` prints the canonical settings document (`key = value` lines;
+`#` comments are ignored by the editor):
+
+- `shop_name` — prefix shown with the station title bar (stored in meta).
+- `operator` — same local attribution name as `who` (config, not authentication).
+- `dept.0` … `dept.9` — department names (`SetDept`, undoable transaction).
+- `ui.prompt` — prompt glyph (nonempty, max 8 characters).
+- `ui.page_size` — department-view page size (10–500, default 100).
+- `ui.title` — base title bar title (max 80 characters).
+- `ui.color.*` — `#rgb`/`#rrggbb` hex tokens for terminal background, text,
+  dimensions, accents, title bar and scrollbar; defaults reproduce the classic
+  black cmd palette.
+
+In the station window `/settings` opens a selectable menu; `/vim`/`/nano` opens
+the `settings.cfg` editor and Ctrl+S saves only changed keys through the same
+`settings set` validation. The database stores UI tokens as meta `settings.<key>`;
+client `operator` stays in local config. `scripts/demo-parts.csv` is a tracked
+72-part fixture for trying department grids and settings on a test database
+(`invc import scripts/demo-parts.csv`, one undoable import).
 
 ---
 

@@ -54,6 +54,7 @@ curl -s -H "X-INVC-Token: $TOKEN" "$BASE/api/v1/health"
 | --- | --- | --- | --- |
 | POST | `/api/v1/command` | `{"input":"list"}` (max 16 KiB) | `{ok, output, error?, stats?}` — runs the same Go CLI dispatcher as the terminal; nested server commands (`serve`, `station`, `tui`, ...) are refused. |
 | POST | `/api/v1/window/fullscreen` | `{"fullscreen":false}` (max 1 KiB) | `{ok:true, fullscreen:false}` — station window mode only; switches the dedicated Chromium/Edge window between fullscreen and normal (Esc uses this to leave fullscreen). Returns `501` on headless `serve` or when no dedicated window exists. |
+| POST | `/api/v1/window/control` | `{"action":"minimize"\|"close"}` (max 1 KiB) | `{ok:true, action}` — in-page cmd titlebar controls for the dedicated station window; `501` without a dedicated window |
 
 The embedded window uses same-origin `GET api/v1/depts`, `GET api/v1/sections`,
 `GET api/v1/items`, `GET api/v1/items/{cid}`, `GET api/v1/log?cid=...`,
