@@ -132,8 +132,9 @@ invc station --no-window                       # headless serve mode
   clear and calls `POST <base>/api/v1/window/fullscreen` `{fullscreen:false}`; the
   station sends its window's native fullscreen key (F11 on Windows; `xdotool` on
   Linux; System Events on macOS) and returns to the normal 1024x640 window.
-  Native F11 / Ctrl+Cmd+F remains a fallback. `scripts/invc-station.sh` is the
-  Linux fullscreen launcher (`invc station --fullscreen`);
+  Native F11 / Ctrl+Cmd+F remains a fallback. Inside the window, typing
+  `/fullscreen` (or `fullscreen`) enters fullscreen through the same endpoint.
+  `scripts/invc-station.sh` is the Linux fullscreen launcher (`invc station --fullscreen`);
   `deploy/invc-station.desktop` is a desktop entry. **Chromium/Chrome/Edge must be
   installed for the dedicated app window**; if none is found the OS default
   browser opens the same UI URL (Esc fullscreen control then reports that it

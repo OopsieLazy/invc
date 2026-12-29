@@ -36,6 +36,12 @@ $env:INVC_DATA_DIR = Join-Path $env:TEMP "invc-dev"
 Because `INVC_DATA_DIR` also redirects config and staged updates, tests never
 touch a real shop database, token, or update folder.
 
+Build outputs: `scripts/build.sh <version>` and `scripts/build.ps1 -Version <version>`
+write six cross-platform binaries into `dist/`, six versioned release archives
+(`.tar.gz` from POSIX sh, `.zip` from PowerShell) containing the target binary +
+`README.md` + `LICENSE` + `MANUAL.md`, and a sorted `SHA256SUMS` covering the six
+binaries and six archives for that version.
+
 ## Manual test recipes
 
 - **Piped REPL:** `printf 'add "widget" x2\nlist\nexit\n' | ./invc`

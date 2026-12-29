@@ -1,5 +1,42 @@
 # Changelog
 
+## v0.5.0 — 2026-12-29
+
+In-window `/fullscreen` command and packaged release archives.
+
+### Added / changed
+
+- **`/fullscreen` command in the station palette:** `fullscreen` appears as
+  `enter fullscreen (Esc returns to window)`; typing `/fullscreen` + Enter,
+  clicking the palette row, or typing plain `fullscreen` calls
+  `POST <base>/api/v1/window/fullscreen {"fullscreen":true}` and leaves the
+  prompt/palette clean. Esc still returns to the normal 1024×640 window via the
+  existing native-F11 window controller. Server HTML test asserts the palette
+  command and interception.
+- **Packaged release archives:** `scripts/build.ps1` now emits six `.zip`
+  archives alongside the six raw binaries; `scripts/build.sh` emits six
+  `.tar.gz` archives. Each archive contains the target binary as `invc.exe`
+  (Windows) or `invc` (Unix) plus `README.md`, `LICENSE`, and `MANUAL.md`.
+  `SHA256SUMS` lists the current version's 12 outputs sorted by name, excluding
+  stale archives from older versions.
+- **Docs honesty:** roadmap/BUILDPLAN mark packaged archives done and correct the
+  stale "install helpers not built" line (install scripts and deploy templates
+  shipped earlier). Signing, GitHub release publishing, and the optional native
+  Windows service executable remain explicitly pending/owner ops.
+- ADR 0017 + review; README/MANUAL/hosting/development/HANDOFF updated.
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all pass.
+- `scripts/build.ps1 -Version v0.5.0`: 6 binaries + 6 zips + 12-entry
+  `SHA256SUMS`; extracted `invc-v0.5.0-windows-amd64.zip` contains `invc.exe`,
+  `README.md`, `LICENSE`, `MANUAL.md` and runs `invc v0.5.0`; all checksums match;
+  `sh -n scripts/build.sh` clean.
+- Playwright fullscreen-command test PASS (typing `/fullscreen` + Enter, palette
+  click, plain command each POST `{"fullscreen":true}`; no prompt/palette residue,
+  no errors); keyboard-nav, `/scan`, and inspector suites PASS on live v0.5.0;
+  dev.db C-001 qty 50, C-002 qty 2.
+
 ## v0.4.0 — 2026-12-29
 
 Full-size-shop SQLite backend hardening.

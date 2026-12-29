@@ -1,6 +1,6 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-29 · v0.4.0):**
+> **WHERE WE ARE (updated 2026-12-29 · v0.5.0):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
 > v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
@@ -14,12 +14,15 @@
 > `ui-baseline-v0.2.0`); **v0.4.0 full-size-shop backend hardening (bulk import
 > fast path ~2.2-2.5x faster, sort/log/index fixes, 30s busy timeout + immediate
 > writes + capped pool, read snapshots, lightweight health, opt-in 100k scale
-> probe).** **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval
-> needed). **Next up:** Phase 4 remaining (native Windows service executable
-> optional, signed builds blocked on owner certificate, GitHub release publish);
-> further scale work (streaming export/labels, broader request/bulk-import limits)
-> only if a real dataset needs it. Detailed ordered phases, acceptance gates and
-> non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
+> probe); **v0.5.0 `/fullscreen` palette/prompt command + packaged release
+> archives (6 zip/tar.gz with docs/LICENSE + 12-entry SHA256SUMS; roadmap
+> install-helper status corrected).** **Gated:** Phase 3 ML Scan Identifier (plan
+> only; owner approval needed). **Next up:** Phase 4 remaining (optional native
+> Windows service executable; signed builds blocked on owner certificate; GitHub
+> release publish needs owner hosting/remote); further scale work (streaming
+> export/labels, broader request/bulk-import limits) only if a real dataset needs
+> it. Detailed ordered phases, acceptance gates and non-goals:
+> [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
@@ -186,6 +189,16 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
   - robust bulk/concurrency/health tests + opt-in `INVC_SCALE_TEST=1` 100k probe
   - ADR 0016 + review; docs; cross-build; live v0.4.0 + Playwright suites
 
+- [x] **M20 — `/fullscreen` command + packaged release archives (v0.5.0)**
+  - palette/prompt `/fullscreen` (and plain `fullscreen`) enters fullscreen via
+    `POST /api/v1/window/fullscreen {fullscreen:true}`; Esc still returns to
+    1024×640; Playwright test + server HTML test
+  - build scripts emit 6 raw binaries + 6 versioned archives (binary + README/
+    LICENSE/MANUAL) with sorted 12-entry SHA256SUMS; verified extraction/checksums
+  - roadmap stale installer line fixed; packaged archives done, signing/GitHub
+    release/native Windows service remain pending/owner ops
+  - ADR 0017 + review; docs; live v0.5.0 + Playwright suites
+
 ## Deferred / proposed next (owner decides)
 
 - [ ] **ML Scan Identifier** — phased plan in `docs/scanning.md`; needs owner
@@ -203,10 +216,17 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
 - [x] **Scheduled backups (done v0.1.8):** `serve`/`station --backup-dir`
   startup + interval verified backups with `--backup-interval`/`--backup-keep`,
   scoped pruning, tests/docs.
-- [ ] **Packaged releases/signing** — `scripts/build.sh` produces checksummed
-  cross-builds; Windows code signing remains owner ops.
+- [x] **Packaged release archives (done v0.5.0)** — `scripts/build.ps1` /
+  `scripts/build.sh` produce 6 binaries + 6 versioned archives with README/
+  LICENSE/MANUAL and checksummed `SHA256SUMS`; unsigned Windows code signing
+  remains owner ops.
 - [ ] **Native/offline remote mode** — remote CLI requires connectivity by design;
   if truly offline multi-master sync is ever wanted, it needs an ADR with
   tombstones/merge semantics (do not resurrect the old skip-if-unchanged shortcut).
-- [ ] **Windows service / systemd install helpers** — templates exist in
-  `deploy/`; one-command install is not built.
+- [x] **Linux/Windows install helpers and service templates (done v0.1.4–v0.1.6)** —
+  `scripts/install-linux.sh` (binary, launcher, desktop entry, optional systemd
+  user unit), `scripts/install-windows.ps1` (user-local install + shortcuts),
+  `scripts/install-windows-service.ps1` (Task Scheduler wrapper for headless
+  `serve --exit-on-update`), and templates in `deploy/` (systemd, Caddy, nginx,
+  env example, desktop entry). Optional native Windows service executable still
+  pending in `BUILDPLAN.md` Phase 4.

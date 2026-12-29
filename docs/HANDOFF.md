@@ -409,9 +409,38 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   (take/stock 49->50 restored; screenshot refreshed); no external/console errors.
 - ADR 0016 + review; ARCHITECTURE/development/known-issues/docs/changelog updated.
 
+## v0.5.0 verification — `/fullscreen` command + release archives (2026-12-29)
+
+- `internal/server/app.html`: palette entry `fullscreen` ("enter fullscreen (Esc
+  returns to window)") and `run()` intercept calling
+  `POST <base>/api/v1/window/fullscreen {"fullscreen":true}`; typing
+  `/fullscreen`, clicking the palette row, or plain `fullscreen` enters
+  fullscreen; Esc still exits via the F11 window controller. Server HTML test
+  asserts palette text and interception.
+- `scripts/build.ps1` emits 6 cross-built binaries + 6 versioned `.zip` archives
+  (binary as `invc.exe`/`invc` + README/LICENSE/MANUAL) and sorted current-version
+  12-entry `SHA256SUMS`; `scripts/build.sh` emits `.tar.gz` equivalents.
+  `scripts/build.ps1 -Version v0.5.0` ran: 6 binaries + 6 zips; extracted
+  `invc-v0.5.0-windows-amd64.zip` contains 4 files and its `invc.exe` prints
+  `invc v0.5.0`; all 12 checksums verified; `sh -n scripts/build.sh` clean.
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all pass.
+- **Live station app** PID **33612**, Edge window title `INVC` (PID **26712**),
+  health `{"basePath":"/invc","ok":true,"service":"invc","version":"v0.5.0"}`;
+  UI `/invc/app`, scan `/invc/scan`; dev.db C-001 qty 50 bin 1101, C-002 qty 2
+  bin 1601.
+- Playwright final suites PASS on v0.5.0: fullscreen-command test (typing
+  `/fullscreen`+Enter, palette click, plain command each POST
+  `{"fullscreen":true}`, prompt/palette clean, no errors), keyboard nav, `/scan`,
+  inspector (take/stock 49->50 restored; screenshot refreshed); no external/
+  console errors.
+- Note: fresh real-Edge SendKeys focus test of `/fullscreen` was blocked by this
+  non-interactive session's foreground lock; JS network path + existing
+  fullscreen/Esc window controller e2e + endpoint tests cover the chain.
+- ADR 0017 + review; roadmap installer status corrected; docs/changelog updated.
+
 ## Next step
 
-Owner review of v0.4 INVC, then decide whether to:
+Owner review of v0.5 INVC, then decide whether to:
 1. try the real binary on a shop dataset (`import` / `add` / `labels` / `serve`
    behind Tailscale with `tailscale cert` and phone `/scan`),
 2. approve or defer the ML Scan Identifier phases in `docs/scanning.md`,

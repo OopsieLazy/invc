@@ -9,7 +9,7 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-29 · v0.4.0)
+## Where we are now (updated 2026-12-29 · v0.5.0)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -26,6 +26,7 @@ future ADR.
 | 2.12 — Fullscreen UX + codebase audit trim | **Done** (v0.2.0) | Real fullscreen hides OS bar; Esc returns to normal 1024×640 window via station window endpoint/F11; fake titlebar/controls removed; unused galaxy/bulk-update code trimmed; middle dots removed from CLI/scan output; stripped `/app` `/info` routing fixed; ADR 0014 |
 | 2.13 — Taste-guided item inspector | **Done** (v0.3.0) | Quiet 310px item rail on wide screens: selection preview, pinned info, grouped location/stock/fields/recent activity, take 1/stock 1/count/edit actions, close; hidden <=900px; pure black terminal identity kept; ADR 0015 |
 | 2.14 — Full-size-shop backend hardening | **Done** (v0.4.0) | Transactional bulk-import trigger fast path, sort/log/count indexes, 30s busy timeout + immediate write tx + capped pool, read snapshots for Items/Log/Stats, lightweight health, opt-in 100k scale probe; ADR 0016 |
+| 2.15 — `/fullscreen` command + release archives | **Done** (v0.5.0) | Palette/prompt `/fullscreen` enters fullscreen via window endpoint (Esc returns); build scripts emit 6 binaries + 6 zip/tar.gz archives with docs/LICENSE + 12-entry SHA256SUMS; roadmap installer status corrected; ADR 0017 |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
 | 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, Windows Task Scheduler service wrapper. Remaining: native Windows service binary, signing (blocked), GitHub release publish |
 
@@ -242,6 +243,22 @@ assets; responsive; cache-safe HTML.
 - [x] ADR 0016 + review; architecture/development/known-issues/docs/changelog;
   cross-build 6 targets; live station + Playwright suites.
 
+## Phase 2.15 — `/fullscreen` command + release archives (done, v0.5.0)
+
+- [x] Add `fullscreen` palette command (`enter fullscreen (Esc returns to window)`)
+      and intercept in the window UI before `/api/v1/command`; typing
+      `/fullscreen`, clicking the palette row, or plain `fullscreen` calls
+      `POST /api/v1/window/fullscreen {fullscreen:true}`; Esc still exits via
+      native F11. Server HTML test + Playwright tests.
+- [x] `scripts/build.ps1` emits 6 binaries + 6 `.zip` archives; `scripts/build.sh`
+      emits 6 binaries + 6 `.tar.gz` archives, each with binary + README/LICENSE/
+      MANUAL; current-version sorted `SHA256SUMS` (12 entries).
+- [x] Verify extracted Windows archive runs v0.5.0 and all checksums match;
+      `sh -n scripts/build.sh` clean.
+- [x] Roadmap/BUILDPLAN docs honesty: packaged archives done, install helpers
+      marked shipped, signing/GitHub release/native Windows service still pending;
+      ADR 0017 + review.
+
 ## Phase 3 — ML Scan Identifier (gated; owner approval required)
 
 Follow `docs/scanning.md`; no model/runtime in the core binary. Each phase exits
@@ -271,6 +288,9 @@ with an ADR and metrics before the next starts.
 - [x] **P4.3 CI workflow** (`.github/workflows/ci.yml`): Ubuntu gofmt/vet/test +
       cross-build artifact upload; Windows vet/test/build. Needs push to GitHub to
       execute.
+- [x] **P4.7 Packaged release archives** (`scripts/build.ps1` / `build.sh`):
+      raw 6 binaries + 6 versioned zip/tar.gz archives containing binary, README,
+      LICENSE, MANUAL; sorted current-version `SHA256SUMS` (12 entries).
 - [ ] **P4.4 Signed Windows binaries** (owner certificate purchase; build script
       already prints unsigned). Effort external; blocked on owner.
 - [ ] **P4.5 Register/update `INVC_SOURCE_URL`** and publish repository release per

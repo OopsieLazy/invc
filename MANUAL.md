@@ -72,6 +72,8 @@ clicking a row or running `info C-###` pins it; `take 1` and `stock 1` run those
 commands and refresh the panel, while `count` and `edit` fill the prompt so you
 can supply the value. `close` hides the panel and `clear` closes it too. The rail
 is hidden at 900px and narrower so small windows keep the single-column terminal.
+Type `/fullscreen` (palette row or Enter) or plain `fullscreen` to enter
+fullscreen from inside the window; Esc returns to the normal 1024x640 window.
 
 Station flags (in addition to the `serve` options below): `--fullscreen` (alias
 `kiosk`/`fullscreen` command) starts the app window fullscreen, hiding the OS

@@ -41,6 +41,7 @@ network does not.
   sits beside the terminal: selecting an item previews its bin, stock, fields and
   recent activity, with `take 1`, `stock 1`, `count` and `edit` actions; it stays
   out of the way on narrow screens. `--fullscreen` hides the OS taskbar/title bar;
+  in the window, typing **`/fullscreen`** (or `fullscreen`) enters fullscreen, and
   pressing **Esc** returns to the normal 1024×640 window (the station switches the
   window with the browser's own fullscreen key; Linux Esc needs `xdotool`, and F11
   always works). `--tui` keeps a pure terminal full-screen UI for SSH/kiosk TTYs;
@@ -189,8 +190,12 @@ gofmt -l .                      # must be empty
 go vet ./...
 go test ./...
 go build -ldflags "-X main.version=v0.1.0" -o invc ./cmd/invc
-./scripts/build.sh [version]    # cross-builds into dist/ with checksums
+./scripts/build.sh [version]    # 6 binaries + 6 release tarballs in dist/ with SHA256SUMS
+scripts/build.ps1 -Version vX   # Windows host: 6 binaries + 6 release zips + SHA256SUMS
 ```
+
+Each release archive contains the target binary (`invc.exe` or `invc`), `README.md`,
+`LICENSE`, and `MANUAL.md`; signing and GitHub publishing remain owner ops.
 
 ## Licence
 
