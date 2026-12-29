@@ -9,7 +9,7 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-29 · v0.9.2)
+## Where we are now (updated 2026-12-29 · v0.9.3)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ future ADR.
 | 2.15 — `/fullscreen` command + release archives | **Done** (v0.5.0) | Palette/prompt `/fullscreen` enters fullscreen via window endpoint (Esc returns); build scripts emit 6 binaries + 6 zip/tar.gz archives with docs/LICENSE + 12-entry SHA256SUMS; roadmap installer status corrected; ADR 0017 |
 | 2.16 — `look` + `check` word-friendly commands | **Done** (v0.6.0) | Owner-requested; `look` context viewer (map/item/bin/scope/search/scan code; examine/inspect/x); `check` audit + optional count (verify), indexed per-item count history via `CountLogFor` + HTTP route; palette/help/docs/tests; ADR 0018 |
 | 5 — Listing robustness & department navigation | **In progress** (v0.7.0) | Department click swaps to department view with 100-row pages + `more` row; keyset cursor (`Cursor`/`NextCursor`), stable `(bin,name,cid)` index/order, `count=0` skip-count, cursor-aware `allItems`; ADR 0019. Next candidates: SQL `Bins` aggregate, streaming export/labels, page-size setting/response gzip |
-| 6 – Fallout department table + bibliography photos | **In progress** (v0.9.1) | v0.8.0: department table + ITEM BIBLIOGRAPHY HUD photo upload/remove + undoable DB photos/API/CLI `photo`; v0.9.0: centered banner/pieces, demo-parts fixture, `settings` tokens/menu + `/vim`/`/nano` editor, classic scrollbar; v0.9.1: single native OS bar (no in-page duplicate), clean grid lines (green header line + 2px white C-ID/BIN divider), `name@name>` prompt template; ADR 0020/0021/0022 |
+| 6 – Fallout department table + bibliography photos | **In progress** (v0.9.1) | v0.8.0: department table + ITEM BIBLIOGRAPHY HUD photo upload/remove + undoable DB photos/API/CLI `photo`; v0.9.0: centered banner/pieces, demo-parts fixture, `settings` tokens/menu + `/vim`/`/nano` editor, classic scrollbar; v0.9.1: single native OS bar (no in-page duplicate), clean grid lines (green header line + 2px white C-ID/BIN divider), `name@name>` prompt template; v0.9.3: fullscreen toggle, `windowed`, `exit`/`quit`/Ctrl+C close window + local station via `/api/v1/station/quit`; ADR 0020/0021/0022/0023/0024 |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
 | 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, Windows Task Scheduler service wrapper. Remaining: native Windows service binary, signing (blocked), GitHub release publish |
 
@@ -359,6 +359,11 @@ component image in the same cmd style (node graph definitely excluded).
   `dept`/`depts`/`home`, `/department`, `/departments`) and `clear`/`cls` clear the
   view and return to the department selector menu via `loadHome()`; palette
   `departments` entry + command-word aliases prevent live search on typing.
+- [x] **P6.11 v0.9.3 window lifecycle:** `/fullscreen`/`fullscreen` toggles using
+  `!isFullscreen()`; `windowed`/`/windowed`/`window`/`/window` request windowed;
+  `exit`/`quit` (+ slash) and prompt Ctrl+C (outside settings editor) call
+  `POST /api/v1/station/quit`; `Server.SetQuit` + station `quitCh` closes window,
+  stops updater/server/process (headless `serve` returns 501).
 - [x] Tests: `TestSettingsListGetSet`, server HTML assertions; Playwright
   settings/chrome/grid test (single bar/title, prompt, aligned columns, no grey
   lines, white divider, green line, scrollbar, menu edit, editor save/apply,

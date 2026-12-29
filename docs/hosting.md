@@ -146,14 +146,21 @@ invc station --no-window                       # headless serve mode
   station sends its window's native fullscreen key (F11 on Windows; `xdotool` on
   Linux; System Events on macOS) and returns to the normal 1024x640 window.
   Native F11 / Ctrl+Cmd+F remains a fallback. Inside the window, typing
-  `/fullscreen` (or `fullscreen`) enters fullscreen through the same endpoint.
+  `/fullscreen` (or `fullscreen`) toggles fullscreen/windowed via the same
+  endpoint; `windowed`/`/windowed` forces windowed mode, and Esc leaves
+  fullscreen. Typing `exit`/`quit` or pressing Ctrl+C at the prompt calls
+  `POST <base>/api/v1/station/quit`, closing the window and shutting down the
+  station process (headless serve returns 501).
   `scripts/invc-station.sh` is the Linux fullscreen launcher (`invc station --fullscreen`);
   `deploy/invc-station.desktop` is a desktop entry. **Chromium/Chrome/Edge must be
   installed for the dedicated app window**; if none is found the OS default
   browser opens the same UI URL (Esc fullscreen control then reports that it
   needs a dedicated window).
-- The app keeps running until Ctrl+C / the process or service is stopped (closing
-  the window does not kill the server; matching the original launcher model).
+- The app keeps running until exited: `exit`/`quit`/Ctrl+C at the window prompt
+  closes the dedicated window and stops the station server; closing the window
+  with its OS close button still leaves the server running (stop it with Ctrl+C
+  in the console or the process/service manager), matching the original launcher
+  model. In headless `serve` there is no quit endpoint (501).
 - `--tui` keeps the v0.1.3 native terminal UI (alternate screen, status header,
   wrapped scrollback, prompt) for SSH, kiosk TTYs, or hosts with no browser. **It
   accepts all `serve` flags** and shares the verified auto-update restart path.

@@ -95,11 +95,16 @@ page, other CLI devices, and verified software updates.
   `POST /api/v1/window/fullscreen {fullscreen:false}`, which asks the launcher's
   platform helper (`window_windows.go` / `window_other.go`) to send the browser's
   own fullscreen key (F11) to the window; the page only calls it from Esc when no
-  selection/menu/input remains to clear. There is deliberately no in-page
+  selection/menu/input remains to clear, and `/fullscreen` toggles based on the
+  current state. There is deliberately no in-page
   titlebar or duplicate window chrome: the native Chromium/Edge app window bar is
   the single OS bar, and the page updates its title (`document.title`) from
   `ui.title` prefixed by `shop_name`. `#term` uses a classic 16px scrollbar driven
-  by CSS variables.
+  by CSS variables. The station sets `Server.SetQuit` so the page's `exit`/`quit`
+  command and Ctrl+C shortcut (outside the settings editor) call
+  `POST /api/v1/station/quit`, which closes the dedicated window and shuts down
+  the local server/process; headless `serve` leaves the callback unset and returns
+  501.
 
 ## Data flow and storage
 

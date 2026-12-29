@@ -80,7 +80,12 @@ week" unless listed in `roadmap.md`.
   permission for System Events. The browser's own F11 (Linux/Windows) or
   Ctrl+Cmd+F (macOS) always works. Without a dedicated Chromium/Edge window
   (default-browser fallback) or in headless `serve`, fullscreen control returns an
-  error message and native fullscreen keys must be used.
+  error message and native fullscreen keys must be used. `fullscreen`/`/fullscreen`
+  toggles fullscreen/windowed and `windowed`/`/windowed` forces windowed mode. The
+  dedicated station window exposes `POST /api/v1/station/quit` (`exit`/`quit` or
+  Ctrl+C at the prompt closes the window and shuts down the station process);
+  headless `serve` returns 501 there, and the OS window close button still leaves
+  the server running.
 - **Platform scripts/CI:** Linux shell helpers (`install-linux.sh`,
   `invc-station.sh`) could not be executed on this Windows-only test host (no WSL
   distro); PowerShell installer syntax was parsed, not run against a user profile.

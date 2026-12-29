@@ -73,7 +73,9 @@ home; typing `department` or `departments` (also `dept`, `depts`, `/department`,
 `/departments`, `home`) from any view also returns to the department selector
 menu, as does the `‹ DEPARTMENTS` back row or Backspace on an empty prompt;
 Up/Down history; Tab completes commands;
-Ctrl+L/U/W/A/E line keys. Every command goes to `POST <base>/api/v1/command` and
+Ctrl+L/U/W/A/E line keys; Ctrl+C closes the station window and stops its local
+server (Ctrl+C inside the settings editor still copies). Every command goes to
+`POST <base>/api/v1/command` and
 runs through the same Go CLI dispatcher. An access token can be set with the `key`
 command (stored only in that window profile). On wide windows an item inspector
 sits beside the terminal: selecting an inventory row previews its bin,
@@ -102,8 +104,11 @@ component (or `no stored image` with `add image`), stock/location/fields,
 `description` (notes), recent activity, timestamps and actions. Photo buttons
 downscale a chosen image to 640px JPEG and store it in SQLite; `replace image` /
 `remove image` work the same way and are undoable. Type `/fullscreen` (palette row
-or Enter) or plain `fullscreen` to enter fullscreen from inside the window; Esc
-returns to the normal 1024x640 window. Type `/settings` (or `settings`) to open
+or Enter) or plain `fullscreen` to toggle fullscreen from inside the window; type
+`windowed` (or `/windowed`, `/window`) to return to the 1024x640 window, and Esc
+also leaves fullscreen. Typing `exit` or `quit` (or `/exit`, `/quit`) closes the
+station window and stops its local server; Ctrl+C at the prompt does the same.
+Type `/settings` (or `settings`) to open
 the selectable **settings menu**: every token with its current value, plus
 `edit settings file` and `access token`; choosing a row fills
 `settings set <key> ` in the prompt and Backspace on an empty prompt returns
@@ -114,18 +119,22 @@ Esc warns once on unsaved changes and closes/discards on the next press.
 
 Station flags (in addition to the `serve` options below): `--fullscreen` (alias
 `kiosk`/`fullscreen` command) starts the app window fullscreen, hiding the OS
-taskbar/title bar; Esc returns to the normal 1024x640 window. `--tui` (alias `tui`)
+taskbar/title bar; typing `fullscreen`/`/fullscreen` again or `windowed` returns to
+the windowed 1024x640 frame (Esc also leaves fullscreen). `--tui` (alias `tui`)
 runs the native full-screen terminal UI instead (alternate screen, header,
 scrollback, prompt) for SSH/kiosk TTYs or when no browser window is available;
 `--no-window` runs headless serve mode. On Linux `scripts/invc-station.sh` runs
 `invc station --fullscreen`. Leaving fullscreen with Esc works out of the box on
 Windows; on Linux it needs `xdotool` (macOS needs Accessibility permission for
 System Events), and the browser's own F11 (Linux/Windows) or Ctrl+Cmd+F (macOS)
-always works as a fallback. If no Chromium-family browser is found, station falls
-back to the default browser URL; closing the window does not stop the station
-server (use Ctrl+C/stop the process, as with the original launcher). Non-TTY
-stdin/stdout with `--tui` runs the same station server and command loop without
-ANSI redraws (scripts/tests).
+always works as a fallback. Typing `exit`/`quit` or Ctrl+C at the station prompt
+closes the dedicated window and stops the local server; closing the window with
+its OS close button still leaves the server running (use Ctrl+C/stop the process,
+as with the original launcher). In headless `serve`/`station --no-window` there is
+no station window to close, so `exit`/`quit` only leaves the CLI/TUI. If no
+Chromium-family browser is found, station falls back to the default browser URL
+(the same UI page). Non-TTY stdin/stdout with `--tui` runs the same station server
+and command loop without ANSI redraws (scripts/tests).
 
 ---
 

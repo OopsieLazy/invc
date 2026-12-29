@@ -1,6 +1,6 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-29 · v0.9.2):**
+> **WHERE WE ARE (updated 2026-12-29 · v0.9.3):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
 > v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
@@ -39,7 +39,11 @@
 > `invc@shop>` and echoed-line prompt; **v0.9.2 selector navigation:
 > `department`/`departments` (aliases `dept`/`depts`/`home` + slash forms) and
 > `clear`/`cls` clear the view and return to the department selector menu (no
-> blank terminal; stale rows/banner removed).** Node graph still excluded.** Native Windows
+> blank terminal; stale rows/banner removed); **v0.9.3 window lifecycle:
+> `/fullscreen`/`fullscreen` toggles fullscreen/windowed, `windowed`/`/windowed`
+> forces windowed, `exit`/`quit` (+ slash) and Ctrl+C at the prompt close the
+> window and stop the local station via `/api/v1/station/quit` (headless serve
+> 501).** Node graph still excluded.** Native Windows
 > service/code signing deferred by owner.
 > **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval needed).
 > **Next up:** Phase 6 optional polish (merge photo transfer, photo export/
@@ -295,6 +299,16 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
   - ADR 0023 + review; seeded 155-item Playwright test covers all aliases and
     `clear` returning to selector with no stale rows/banner/input; existing
     suites; cross-build v0.9.2
+
+- [x] **M27 — fullscreen toggle/windowed + exit/quit/Ctrl+C close (v0.9.3)**
+  - `/fullscreen`/`fullscreen` toggles `!isFullscreen()`; `windowed` (and slash/
+    `window` forms) requests windowed mode; palette descriptions updated
+  - `exit`/`quit` (+ slash) and prompt Ctrl+C (editor copy preserved) call
+    `POST /api/v1/station/quit`; `Server.SetQuit` + station `quitCh` closes the
+    dedicated window and shuts down the local process (headless serve 501)
+  - ADR 0024 + review; Go endpoint test, Playwright toggle + quit UI tests, real
+    temp station window quit closes window/process; existing suites; cross-build
+    v0.9.3
 
 ## Deferred / proposed next (owner decides)
 

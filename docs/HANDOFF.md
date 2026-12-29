@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-29 (v0.9.2 department selector aliases + clear returns home)
+**Last updated:** 2026-12-29 (v0.9.3 fullscreen toggle/windowed + exit/quit/Ctrl+C close)
 
 ## What exists and works
 
@@ -671,6 +671,44 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   **16248** title `Command Prompt - INVC`, health `version v0.9.2`; dev.db 74
   items / 2054 pieces / 16 low unchanged.
 - ADR 0023 + review; README/MANUAL/CHANGELOG/roadmap/BUILDPLAN updated.
+
+## v0.9.3 verification — fullscreen toggle/windowed, exit/quit, Ctrl+C close (2026-12-29)
+
+- `internal/server/app.html`: `/fullscreen`/`fullscreen` now requests
+  `!isFullscreen()`; `windowed`/`/windowed`/`window`/`/window` request
+  `{fullscreen:false}`; palette adds `windowed` entry and updates fullscreen
+  description/toggle text; COMMAND_WORDS includes windowed/window/exit/quit.
+  `exit`/`quit`/`/exit`/`/quit` clear input/menus and call `quitStation()` ->
+  `POST /api/v1/station/quit`. Document keydown catches Ctrl+C outside the
+  editor/inputs, prevents default and calls `quitStation()`; inside settings
+  editor Ctrl+C remains copy.
+- Backend/lifecycle: `Server.SetQuit`/`getQuit` + `POST /api/v1/station/quit`
+  (501 without callback; flush then async callback 80ms); `cmdStation` wires
+  buffered `quitCh` into `runStationWindowLoop`, which on quit stops updater,
+  closes dedicated browser window (`win.Close`) and shuts down server/store so
+  the process exits. Headless serve has no callback (501) so remote clients cannot
+  kill a shared server. `TestStationQuitEndpoint` covers 501/200/callback; HTML
+  assertions updated for toggle/windowed/quitStation.
+- Playwright v0.9.3 PASS:
+  - updated `invc-fullscreen-cmd.cjs`: windowed page (screen 1920x1080) sends
+    true for `/fullscreen`, palette click, plain `fullscreen`; `windowed`,
+    `/windowed`, `window`, `/window` send false; fullscreen-sized page
+    (screen=viewport) sends false for `fullscreen` and `/fullscreen`; no
+    errors/external.
+  - new `invc-quit-ui.cjs`: `exit`, `quit`, `/exit`, `/quit` each call station/quit
+    once, clear input, never hit `/api/v1/command`; Ctrl+C at prompt quits;
+    Ctrl+C inside `/vim` editor does not quit; no errors/external.
+  - real temp station window: direct POST station/quit closed invc process + Edge
+    window within 2s; focusing a second temp window and injecting Win32 Ctrl+C via
+    `keybd_event` also closed both window and station process (temporary data
+    cleaned up).
+- `gofmt`/`vet`/`go test ./...` pass; `scripts/build.ps1 -Version v0.9.3`: 6
+  binaries + 6 release zips + 12-entry `SHA256SUMS`; root `invc.exe` v0.9.3.
+- **Live station app** on dev.db: station PID **25772**, Edge window PID
+  **36040** title `Command Prompt - INVC`, health `version v0.9.3`; dev.db 74
+  items / 2054 pieces / 16 low unchanged.
+- ADR 0024 + review; README/MANUAL/hosting/ARCHITECTURE/known-issues/API/
+  roadmap/BUILDPLAN/CHANGELOG updated.
 
 ## Next step
 

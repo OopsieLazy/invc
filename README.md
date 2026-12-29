@@ -58,13 +58,15 @@ network does not.
   prompt, page size, title); `/vim` or `/nano` opens the same tokens as an
   editable `settings.cfg` text file. The single native OS bar shows this title
   text; there is no duplicate in-page titlebar. `--fullscreen` hides the OS
-  taskbar and window bar; in the window, typing **`/fullscreen`** (or `fullscreen`)
-  enters fullscreen, and
-  pressing **Esc** returns to the normal 1024×640 window (the station switches the
-  window with the browser's own fullscreen key; Linux Esc needs `xdotool`, and F11
-  always works). `--tui` keeps a pure terminal full-screen UI for SSH/kiosk TTYs;
-  `serve` remains headless service mode. `scripts/demo-parts.csv` is a 72-part
-  test fixture (`invc import scripts/demo-parts.csv`).
+  taskbar and window bar; in the window, **`/fullscreen`**/`fullscreen` toggles
+  fullscreen/windowed, **`windowed`** (or `/windowed`) returns to the windowed
+  1024×640 frame, and pressing **Esc** also returns from fullscreen (the station
+  switches the window with the browser's own fullscreen key; Linux Esc needs
+  `xdotool`, and F11 always works). Typing **`exit`**/**`quit`** or pressing
+  **Ctrl+C** at the prompt closes the station window and stops its local server.
+  `--tui` keeps a pure terminal full-screen UI for SSH/kiosk TTYs; `serve` remains
+  headless service mode. `scripts/demo-parts.csv` is a 72-part test fixture
+  (`invc import scripts/demo-parts.csv`).
 
 ![INVC station app window](docs/assets/app-window.png)
 - **Self-describing bins** — `1101` = department 1, section 1, drawer 01. Category is
@@ -159,7 +161,9 @@ editor, and the wide-screen item inspector (preview on selection, pin on open,
 through the same Go CLI dispatcher.
 Piped/non-TTY with `--tui` gives a plain command loop for scripts/tests;
 `--no-window` is headless serve mode. Closing the window leaves the station server
-running; stop it with Ctrl+C / Stop-Process. See
+running; stop it with `exit`/`quit` or Ctrl+C at the window prompt, or
+Ctrl+C/Stop-Process in its console. If no Chromium-family browser is found,
+station falls back to the OS default browser URL. See
 [`docs/hosting.md`](docs/hosting.md), ADR 0006 (TUI), ADR 0007 (window frontend),
 ADR 0008 (original terminal shell layout), ADR 0009 (pure-black cmd palette),
 ADR 0014 (real fullscreen + Esc), ADR 0015 (taste-guided item inspector) and

@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.9.3 — 2026-12-29
+
+Station window lifecycle commands: toggle fullscreen/windowed, exit/quit, Ctrl+C.
+
+### Added / changed
+
+- **Fullscreen toggle + windowed:** `/fullscreen` or `fullscreen` now toggles
+  (sends `false` when already fullscreen); `windowed`/`/windowed`/`window`/
+  `/window` always request windowed mode. Esc still leaves fullscreen. Palette
+  descriptions updated (`toggle fullscreen`, new `windowed`).
+- **Exit/quit:** typing `exit` or `quit` (or `/exit`, `/quit`) closes the
+  dedicated station window and shuts down its local server/process via new
+  `POST /api/v1/station/quit` and `Server.SetQuit`/station `quitCh` loop path
+  (headless `serve` returns 501 so remote clients cannot stop a shared server).
+- **Ctrl+C closes:** Ctrl+C at the station prompt triggers the same quit path;
+  inside the settings text editor Ctrl+C still copies. Escape/other shortcuts
+  unchanged.
+- Docs: ADR 0024 + review; README/MANUAL/hosting/ARCHITECTURE/known-issues/API/
+  roadmap/BUILDPLAN/CHANGELOG/HANDOFF updated.
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` pass
+  (`TestStationQuitEndpoint` 501/200/callback; HTML assertions updated).
+- Playwright fullscreen toggle/windowed test PASS (true from windowed page, false
+  from fullscreen-sized page and all `windowed` forms); quit UI test PASS
+  (`exit`/`quit`/slash forms + prompt Ctrl+C call `/api/v1/station/quit` without
+  hitting `/command`; Ctrl+C inside `/vim` editor ignored); real temp station
+  window quit endpoint closed both the Edge window and station process.
+- `scripts/build.ps1 -Version v0.9.3`: 6 binaries + 6 release zips + 12-entry
+  `SHA256SUMS`; live station restarted v0.9.3.
+
 ## v0.9.2 — 2026-12-29
 
 Station navigation fix: department selector aliases + clear returns home.
