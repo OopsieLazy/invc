@@ -65,7 +65,13 @@ fullscreen and returns to the normal 1024x640 window. Type `help` for all
 commands; `clear` clears output; Up/Down history; Tab completes commands;
 Ctrl+L/U/W/A/E line keys. Every command goes to `POST <base>/api/v1/command` and
 runs through the same Go CLI dispatcher. An access token can be set with the `key`
-command (stored only in that window profile).
+command (stored only in that window profile). On wide windows an item inspector
+sits beside the terminal: selecting an inventory row previews its bin,
+department/section, stock, fields, notes, recent activity and timestamps;
+clicking a row or running `info C-###` pins it; `take 1` and `stock 1` run those
+commands and refresh the panel, while `count` and `edit` fill the prompt so you
+can supply the value. `close` hides the panel and `clear` closes it too. The rail
+is hidden at 900px and narrower so small windows keep the single-column terminal.
 
 Station flags (in addition to the `serve` options below): `--fullscreen` (alias
 `kiosk`/`fullscreen` command) starts the app window fullscreen, hiding the OS

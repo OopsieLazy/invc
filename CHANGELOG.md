@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.3.0 — 2026-12-29
+
+Taste-guided item inspector beside the station terminal; baseline v0.2.0 preserved.
+
+### Added
+
+- **Item inspector rail** (`#inspector`, 310px on wide screens, hidden <=900px):
+  selecting an inventory row (scrollback list or live search) previews the item;
+  clicking a row / `info C-###` or using an inspector action pins it. Shows bin
+  plus department/section labels, stock (`pcs in stock`, `minimum N`, low/out
+  state), value/package/part/supplier/source/link/notes, recent activity and
+  added/updated/counted timestamps, using only existing JSON endpoints.
+- Real `<button>` actions next to the stock answer: `take 1` and `stock 1` run
+  the existing CLI commands and refresh the panel; `count` and `edit` fill the
+  prompt with the command and C-ID. 44px minimum on coarse pointers, aria-labels,
+  text labels not colour alone; `close` button restores full terminal width.
+- Follows `design-taste-frontend` guidance within INVC identity: task/evidence/
+  action grouping, space-and-type hierarchy, no cards/badges/shadows/rounded
+  corners/uppercase mono labels/middle dots/blue; command prompt stays canonical.
+- Preserved pre-inspector UI at tag `v0.2.0` and branch `ui-baseline-v0.2.0`.
+- Refreshed `docs/assets/app-window.png` showing the inspector open on C-001;
+  ADR 0015 + review; README/MANUAL/hosting/api/architecture docs updated.
+
+### Verification
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` passes (embedded page
+  test asserts inspector markup plus existing no-dot/no-titlebar checks).
+- Playwright inspector test PASS: keyboard preview, grouped fields/labels,
+  take/stock qty 49->50 read back via API, count/edit prompt fill, close width,
+  row click pin, live preview/Esc revert, 390px hidden + no overflow, no external
+  requests/console errors. Existing keyboard-nav and `/scan` suites PASS.
+- Cross-build `scripts/build.ps1 -Version v0.3.0` -> 6 targets + `SHA256SUMS`.
+
 ## v0.2.0 — 2026-12-28
 
 Real fullscreen window with Esc-to-windowed, removal of in-page fake window chrome,

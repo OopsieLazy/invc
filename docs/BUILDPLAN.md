@@ -9,7 +9,7 @@ dependencies so another agent can pick up without chat history.
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-28 · v0.2.0)
+## Where we are now (updated 2026-12-29 · v0.3.0)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -24,6 +24,7 @@ future ADR.
 | 2.10 — Keyboard list nav + scheduled backups | **Done** (v0.1.8) | Arrow-key row selection + Enter/Space activation + PageUp/PageDown scroll in window; `--backup-dir/--backup-interval/--backup-keep` verified scheduled backups; ADR 0011/0012 |
 | 2.11 — Linux terminal window chrome | **Done** (v0.1.9) | GNOME-style dark titlebar (icon, invc, version, key, decorative min/max/close) + 13px black terminal pane; default 1024×640 window; ADR 0013 (titlebar later superseded by ADR 0014) |
 | 2.12 — Fullscreen UX + codebase audit trim | **Done** (v0.2.0) | Real fullscreen hides OS bar; Esc returns to normal 1024×640 window via station window endpoint/F11; fake titlebar/controls removed; unused galaxy/bulk-update code trimmed; middle dots removed from CLI/scan output; stripped `/app` `/info` routing fixed; ADR 0014 |
+| 2.13 — Taste-guided item inspector | **Done** (v0.3.0) | Quiet 310px item rail on wide screens: selection preview, pinned info, grouped location/stock/fields/recent activity, take 1/stock 1/count/edit actions, close; hidden <=900px; pure black terminal identity kept; ADR 0015 |
 | 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
 | 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, Windows Task Scheduler service wrapper. Remaining: native Windows service binary, signing (blocked), GitHub release publish |
 
@@ -208,6 +209,22 @@ assets; responsive; cache-safe HTML.
 - [x] Unit tests (window endpoint, stripped paths, window args), real fullscreen/Esc
       e2e, Playwright UI/keyboard/scan suites, refreshed screenshot, ADR 0014 +
       review, docs/changelog, cross-build 6 targets.
+
+## Phase 2.13 — Taste-guided item inspector (done, v0.3.0)
+
+- [x] Preserve v0.2.0 UI baseline at tag `v0.2.0` and branch `ui-baseline-v0.2.0`.
+- [x] Add 310px inspector rail beside terminal (hidden <=900px) with task-first
+      layout from `design-taste-frontend`: item name/C-ID, bin + dept/section,
+      stock + minimum/low/out state, value/package/part/supplier/source/link/notes,
+      recent activity, timestamps; pure black mono palette, no cards/badges/
+      shadows/rounded/uppercase labels/middle dots/blue.
+- [x] Selection preview (scrollback list + live search) via existing
+      `items/{cid}`/`log`/`sections` endpoints; pin on row click/`info`/action;
+      close button; `clear` closes; Esc layer order unchanged.
+- [x] Actions `take 1`/`stock 1` run CLI command + refresh panel; `count`/`edit`
+      fill prompt; real buttons with aria-labels; 44px coarse pointer height.
+- [x] Server HTML test, Playwright inspector test, existing keyboard/scan suites,
+      refreshed screenshot, ADR 0015 + review, docs/changelog, cross-build 6 targets.
 
 ## Phase 3 — ML Scan Identifier (gated; owner approval required)
 

@@ -37,7 +37,10 @@ network does not.
   terminal UI modelled on the original INV.OS shell (department home, live search,
   `/` command palette, ghost examples, clickable rows, prompt in flow), rendered
   as a sharp pure-black pane (no blue, no in-page titlebar or fake window
-  controls, crisp 13px monospace). `--fullscreen` hides the OS taskbar/title bar;
+  controls, crisp 13px monospace). On wide screens a quiet 310px item inspector
+  sits beside the terminal: selecting an item previews its bin, stock, fields and
+  recent activity, with `take 1`, `stock 1`, `count` and `edit` actions; it stays
+  out of the way on narrow screens. `--fullscreen` hides the OS taskbar/title bar;
   pressing **Esc** returns to the normal 1024×640 window (the station switches the
   window with the browser's own fullscreen key; Linux Esc needs `xdotool`, and F11
   always works). `--tui` keeps a pure terminal full-screen UI for SSH/kiosk TTYs;
@@ -124,13 +127,16 @@ command UI (`<base>/app`) in Chromium/Edge app mode — its own `INVC` window wi
 pure-black cmd terminal look (no blue, square corners, crisp monospace, no in-page
 OS/title bar), department home + COMMANDS row, live item search,
 `/` command palette, ghost examples, block cursor, clickable rows, history/Tab
-completion and the `key` command/token bar. All commands execute through the same
-Go CLI dispatcher. Piped/non-TTY with `--tui` gives a plain command loop for
-scripts/tests; `--no-window` is headless serve mode. Closing the window leaves the
-station server running; stop it with Ctrl+C / Stop-Process. See
+completion, the `key` command/token bar, and the wide-screen item inspector
+(preview on selection, pin on open, `take 1`/`stock 1`/`count`/`edit` actions,
+recent activity). All commands execute through the same Go CLI dispatcher.
+Piped/non-TTY with `--tui` gives a plain command loop for scripts/tests;
+`--no-window` is headless serve mode. Closing the window leaves the station server
+running; stop it with Ctrl+C / Stop-Process. See
 [`docs/hosting.md`](docs/hosting.md), ADR 0006 (TUI), ADR 0007 (window frontend),
-ADR 0008 (original terminal shell layout), ADR 0009 (pure-black cmd palette) and
-ADR 0014 (real fullscreen + Esc, titlebar removal, audit trim).
+ADR 0008 (original terminal shell layout), ADR 0009 (pure-black cmd palette),
+ADR 0014 (real fullscreen + Esc, titlebar removal, audit trim) and ADR 0015
+(taste-guided item inspector).
 
 Install helpers: `scripts/install-linux.sh [--service]` and
 `scripts/install-windows.ps1`; CI workflow in `.github/workflows/ci.yml`.

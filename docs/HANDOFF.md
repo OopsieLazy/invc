@@ -346,9 +346,39 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   Postgres needed for single-shop inventory; `Store` seam leaves it optional for
   future multi-tenant SaaS only.
 
+## v0.3.0 verification — taste-guided item inspector (2026-12-29)
+
+- Baseline preserved: annotated tag `v0.2.0` (commit `ef7010d`) and branch
+  `ui-baseline-v0.2.0` point at the pre-inspector UI.
+- `internal/server/app.html`: added `#stage` wrapper and `#inspector` aside
+  (310px rail, hidden <=900px) with pure black mono hierarchy, preview on
+  selection (`.line.idx[data-cid]`), pin on row click/`info`/action, close
+  button, existing-endpoint fetches (`items/{cid}`, `sections`, `log?cid=...`),
+  real action buttons (`take 1`, `stock 1` run via `/api/v1/command`; `count`,
+  `edit` fill prompt), refresh after every `run`, 44px coarse pointer `.tbtn`,
+  no cards/badges/dots/blue; server HTML test asserts inspector markup.
+- `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all pass.
+- `scripts/build.ps1 -Version v0.3.0` 6 targets + `SHA256SUMS`; root `invc.exe`
+  built v0.3.0.
+- **Live station app** PID **24184**, Edge window title `INVC` (PID **1992**),
+  health `{"basePath":"/invc","ok":true,"service":"invc","version":"v0.3.0"}`;
+  UI `/invc/app`, scan `/invc/scan`; dev.db C-001 qty 50 bin 1101, C-002 qty 2
+  bin 1601.
+- Playwright final suites PASS: inspector (keyboard preview shows C-001 10k
+  resistor, bin 1101 (ELECTRICAL / RESISTORS), 50 pcs in stock/min, buttons,
+  recent activity; 310px rail shrinks term without overflow; take 1/stock 1
+  persist 49/50 and refresh recent activity; count/edit fill prompt; close
+  restores 1024px; row click pins C-002; live preview/Esc hides; 390px hidden and
+  no overflow; no external/console errors), keyboard navigation, `/scan`.
+- Screenshot `docs/assets/app-window.png` refreshed with inspector open; ADR 0015
+  + review `docs/reviews/2026-12-29-item-inspector-review.md`; README/MANUAL/
+  hosting/api/BUILDPLAN/roadmap updated.
+- Next phase per owner: full-size-shop backend robustness (scale tests,
+  query/index/concurrency hardening, maintenance/observability).
+
 ## Next step
 
-Owner review of v0.2 INVC, then decide whether to:
+Owner review of v0.3 INVC, then decide whether to:
 1. try the real binary on a shop dataset (`import` / `add` / `labels` / `serve`
    behind Tailscale with `tailscale cert` and phone `/scan`),
 2. approve or defer the ML Scan Identifier phases in `docs/scanning.md`,

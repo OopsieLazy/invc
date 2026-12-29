@@ -1,18 +1,22 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-28 · v0.2.0):**
+> **WHERE WE ARE (updated 2026-12-29 · v0.3.0):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
 > v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
 > keyboard list nav + scheduled backups, v0.1.9 Linux terminal window chrome,
-> **v0.2.0 real fullscreen (hides OS bar) + Esc returns to normal 1024×640 window;
+> v0.2.0 real fullscreen (hides OS bar) + Esc returns to normal 1024×640 window;
 > fake in-page titlebar/controls removed; codebase audit trimmed galaxy/bulk-edit
 > leftovers, middle dots from CLI/scan output, stripped `/app` `/info` routing;
-> SQLite-vs-Postgres decision documented.** **Gated:** Phase 3 ML Scan Identifier
-> (plan only; owner approval needed). **Next up:** Phase 4 remaining (native
-> Windows service executable optional, signed builds blocked on owner certificate,
-> GitHub release publish). Detailed ordered phases, acceptance gates and non-goals:
-> [`BUILDPLAN.md`](BUILDPLAN.md).
+> SQLite-vs-Postgres decision documented; **v0.3.0 taste-guided item inspector
+> rail (selection preview, grouped item evidence/recent activity, take 1/stock 1/
+> count/edit actions, close; hidden on narrow screens; v0.2.0 preserved as
+> `ui-baseline-v0.2.0`).** **Gated:** Phase 3 ML Scan Identifier (plan only; owner
+> approval needed). **Next up:** full-size-shop backend robustness (scale tests,
+> query/index/concurrency hardening, maintenance/observability); Phase 4 remaining
+> (native Windows service executable optional, signed builds blocked on owner
+> certificate, GitHub release publish). Detailed ordered phases, acceptance gates
+> and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
 
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
@@ -157,6 +161,17 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
     `Store` seam leaves it optional for a future multi-tenant SaaS)
   - ADR 0014 + review; unit tests, real fullscreen/Esc e2e, Playwright suites,
     refreshed screenshot, cross-build 6 targets
+
+- [x] **M18 — Taste-guided item inspector (v0.3.0)**
+  - preserve v0.2.0 UI baseline at tag `v0.2.0` + branch `ui-baseline-v0.2.0`
+  - quiet 310px inspector rail on wide screens (hidden <=900px): preview selected
+    item, pin on click/`info`/action, grouped location/stock/fields/recent
+    activity/timestamps, pure black monospace (no cards/badges/shadows/rounded/
+    uppercase labels/dots/blue)
+  - actions `take 1`/`stock 1` run CLI and refresh; `count`/`edit` fill prompt;
+    real buttons with aria-labels and 44px coarse target
+  - ADR 0015 + review; server test, Playwright inspector + existing keyboard/scan
+    suites, refreshed screenshot, cross-build 6 targets
 
 ## Deferred / proposed next (owner decides)
 
