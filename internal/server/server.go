@@ -36,10 +36,31 @@ type Server struct {
 	UpdateMgr      *update.Manager
 	OnUpdateReady  chan struct{} // wakes the updater loop when a push is staged
 	Commander      CommandExecutor
+
+	// WindowControl is set only by `invc station` window mode. It switches the
+	// dedicated Chromium/Edge app window between fullscreen and normal so the
+	// embedded UI can make Esc leave fullscreen (browsers ignore Esc for a
+	// browser-level fullscreen window started with --start-fullscreen).
+	windowMu      sync.RWMutex
+	windowControl func(fullscreen bool) error
 }
 
 // New builds a Server with the given store.
 func New(st store.Store) *Server { return &Server{St: st} }
+
+// SetWindowControl installs the station window mode callback. It is safe to
+// call while the HTTP listener is already serving requests.
+func (s *Server) SetWindowControl(fn func(fullscreen bool) error) {
+	s.windowMu.Lock()
+	s.windowControl = fn
+	s.windowMu.Unlock()
+}
+
+func (s *Server) getWindowControl() func(fullscreen bool) error {
+	s.windowMu.RLock()
+	defer s.windowMu.RUnlock()
+	return s.windowControl
+}
 
 // NormalizeBasePath turns "", "/", "/invc/" into "" or "/invc".
 func NormalizeBasePath(p string) (string, error) {
@@ -99,7 +120,7 @@ func (s *Server) Handler() http.Handler {
 // isAppPath reports whether an unprefixed request belongs to this app (used when
 // a reverse proxy strips the base path before forwarding).
 func isAppPath(p string) bool {
-	return p == "/" || p == "/scan" || strings.HasPrefix(p, "/api/")
+	return p == "/" || p == "/app" || p == "/scan" || p == "/info" || strings.HasPrefix(p, "/api/")
 }
 
 func (s *Server) recoverer(next http.Handler) http.Handler {

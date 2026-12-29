@@ -67,6 +67,11 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 	if resp.StatusCode != 200 || !strings.Contains(body, `"service":"invc"`) {
 		t.Fatalf("stripped-root health %d %s", resp.StatusCode, body)
 	}
+	for _, stripped := range []string{"/app", "/info", "/scan"} {
+		if resp, _ = get(stripped); resp.StatusCode != 200 {
+			t.Fatalf("stripped path %s status = %d, want 200", stripped, resp.StatusCode)
+		}
+	}
 	// Paths belonging to other hosted apps are not claimed.
 	resp, _ = get("/other-app/api/v1/health")
 	if resp.StatusCode != 404 {
@@ -80,6 +85,12 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 		}
 		if strings.Contains(body, "http://") || strings.Contains(body, "https://") {
 			t.Fatalf("app page %s must not reference external resources", appPath)
+		}
+		if strings.Contains(body, "\u00b7") {
+			t.Fatalf("app page %s must not contain middle-dot separators", appPath)
+		}
+		if strings.Contains(body, `id="bar"`) || strings.Contains(body, "wbtn") {
+			t.Fatalf("app page %s must not draw fake OS titlebar/window controls", appPath)
 		}
 	}
 	resp, body = get("/invc/info")
@@ -97,6 +108,9 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 	if !strings.Contains(body, `rel="icon"`) {
 		t.Fatal("scan page should declare an inline/empty favicon to avoid a browser 404 console error")
 	}
+	if strings.Contains(body, "\u00b7") {
+		t.Fatal("scan page must not contain middle-dot separators")
+	}
 }
 
 func min(a, b int) int {
@@ -104,6 +118,48 @@ func min(a, b int) int {
 		return a
 	}
 	return b
+}
+
+func TestWindowFullscreenEndpoint(t *testing.T) {
+	db := testStore(t)
+	srv := server.New(db)
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	post := func(body string) (*http.Response, string) {
+		resp, err := http.Post(ts.URL+"/api/v1/window/fullscreen", "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		data, _ := io.ReadAll(resp.Body)
+		return resp, string(data)
+	}
+	if resp, _ := post(`{}`); resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("missing fullscreen status = %d, want 400", resp.StatusCode)
+	}
+	if resp, _ := post(`{"fullscreen":false}`); resp.StatusCode != http.StatusNotImplemented {
+		t.Fatalf("no window control status = %d, want 501", resp.StatusCode)
+	}
+	var calls []bool
+	srv.SetWindowControl(func(fullscreen bool) error {
+		calls = append(calls, fullscreen)
+		if fullscreen {
+			return errors.New("cannot go fullscreen")
+		}
+		return nil
+	})
+	resp, body := post(`{"fullscreen":false}`)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(body, `"fullscreen":false`) {
+		t.Fatalf("exit fullscreen = %d %s", resp.StatusCode, body)
+	}
+	resp, _ = post(`{"fullscreen":true}`)
+	if resp.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("failing window control status = %d, want 500", resp.StatusCode)
+	}
+	if len(calls) != 2 || calls[0] != false || calls[1] != true {
+		t.Fatalf("window control calls = %v", calls)
+	}
 }
 
 func TestNetworkGuardAuthAndCSRF(t *testing.T) {

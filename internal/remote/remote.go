@@ -286,12 +286,6 @@ func (s *Store) RemoveBomLine(ctx context.Context, pid, cid int64) error {
 		"projects/"+strconv.FormatInt(pid, 10)+"/bom/"+strconv.FormatInt(cid, 10), nil, nil, nil)
 }
 
-func (s *Store) SharedParts(ctx context.Context) ([]store.SharedPart, error) {
-	var out []store.SharedPart
-	err := s.do(ctx, http.MethodGet, "shared-parts", nil, nil, &out)
-	return out, err
-}
-
 func (s *Store) Log(ctx context.Context, q store.LogQuery) (store.Page[store.LogEntry], error) {
 	var out store.Page[store.LogEntry]
 	v := url.Values{}
@@ -390,15 +384,6 @@ func (s *Store) CountLog(ctx context.Context, limit int) ([]store.CountEntry, er
 	}
 	err := s.do(ctx, http.MethodGet, "countlog", v, nil, &out)
 	return out, err
-}
-
-func (s *Store) BulkUpdate(ctx context.Context, patches []store.ItemPatch, what string) (int, error) {
-	var out struct {
-		Changed int `json:"changed"`
-	}
-	err := s.do(ctx, http.MethodPost, "items/bulk-update", nil,
-		map[string]any{"patches": patches, "what": what}, &out)
-	return out.Changed, err
 }
 
 func (s *Store) MergeItems(ctx context.Context, keep, drop int64) error {

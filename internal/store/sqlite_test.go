@@ -320,9 +320,6 @@ func TestStoreValidationRejectsBadMutations(t *testing.T) {
 	if after.Qty != 5 || after.Bin != 1101 || after.Name != "Widget" {
 		t.Fatalf("rejected patches changed item: %+v", after)
 	}
-	if _, err := db.BulkUpdate(ctx, []ItemPatch{{CID: it.CID, Patch: map[string]any{"qty": -9}}}, "bad bulk"); err == nil {
-		t.Fatal("BulkUpdate with negative qty should be rejected")
-	}
 	if _, err := db.NextFreeBin(ctx, 10, 0); err == nil {
 		t.Fatal("NextFreeBin with dept 10 should be rejected")
 	}

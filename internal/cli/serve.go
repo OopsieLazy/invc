@@ -348,16 +348,16 @@ func (a *App) runServeOptions(o serveOptions) error {
 	if !o.noUpdate {
 		a.printf("  updates   interval %s", o.updateInterval)
 		if o.exitOnUpdate {
-			a.printf(" · exit-on-update (service manager restarts)")
+			a.printf(" | exit-on-update (service manager restarts)")
 		}
 		if o.gitDir != "" {
-			a.printf(" · git %s (%s/%s)", o.gitDir, o.gitRemote, o.gitBranch)
+			a.printf(" | git %s (%s/%s)", o.gitDir, o.gitRemote, o.gitBranch)
 		}
 		if o.inboxDir != "" {
-			a.printf(" · inbox %s", o.inboxDir)
+			a.printf(" | inbox %s", o.inboxDir)
 		}
 		if o.token != "" {
-			a.printf(" · push POST /api/v1/update")
+			a.printf(" | push POST /api/v1/update")
 		}
 		a.println("")
 	}

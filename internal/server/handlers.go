@@ -17,7 +17,6 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/items", s.listItems)
 	mux.HandleFunc("POST /api/v1/items", s.addItem)
 	mux.HandleFunc("POST /api/v1/items/bulk", s.bulkAdd)
-	mux.HandleFunc("POST /api/v1/items/bulk-update", s.bulkUpdate)
 	mux.HandleFunc("POST /api/v1/items/merge", s.mergeItems)
 	mux.HandleFunc("GET /api/v1/items/{cid}", s.getItem)
 	mux.HandleFunc("PATCH /api/v1/items/{cid}", s.patchItem)
@@ -42,7 +41,6 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/projects/{pid}/build", s.buildProject)
 	mux.HandleFunc("PUT /api/v1/projects/{pid}/bom/{cid}", s.putBomLine)
 	mux.HandleFunc("DELETE /api/v1/projects/{pid}/bom/{cid}", s.deleteBomLine)
-	mux.HandleFunc("GET /api/v1/shared-parts", s.sharedParts)
 
 	mux.HandleFunc("GET /api/v1/log", s.listLog)
 	mux.HandleFunc("POST /api/v1/undo", s.undo)
@@ -51,6 +49,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/v1/scan", s.scanLookup)
 	mux.HandleFunc("POST /api/v1/command", s.runCommand)
+	mux.HandleFunc("POST /api/v1/window/fullscreen", s.windowFullscreen)
 	mux.HandleFunc("GET /api/v1/update/status", s.updateStatus)
 	mux.HandleFunc("POST /api/v1/update", s.pushUpdate)
 
@@ -203,23 +202,6 @@ func (s *Server) bulkAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]int{"added": n})
-}
-
-func (s *Server) bulkUpdate(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Patches []store.ItemPatch `json:"patches"`
-		What    string            `json:"what"`
-	}
-	if err := readJSON(w, r, &body, 4<<20); err != nil {
-		writeErr(w, http.StatusBadRequest, err)
-		return
-	}
-	n, err := s.St.BulkUpdate(r.Context(), body.Patches, body.What)
-	if err != nil {
-		writeErr(w, http.StatusBadRequest, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]int{"changed": n})
 }
 
 func (s *Server) mergeItems(w http.ResponseWriter, r *http.Request) {
@@ -568,15 +550,6 @@ func (s *Server) deleteBomLine(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) sharedParts(w http.ResponseWriter, r *http.Request) {
-	sp, err := s.St.SharedParts(r.Context())
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, sp)
-}
-
 func (s *Server) buildProject(w http.ResponseWriter, r *http.Request) {
 	pid, err := pathInt(r, "pid")
 	if err != nil {
@@ -658,6 +631,30 @@ func (s *Server) putMeta(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"key": r.PathValue("key"), "value": body.Value})
+}
+
+func (s *Server) windowFullscreen(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Fullscreen *bool `json:"fullscreen"`
+	}
+	if err := readJSON(w, r, &body, 1<<10); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if body.Fullscreen == nil {
+		writeErr(w, http.StatusBadRequest, errors.New("fullscreen is required"))
+		return
+	}
+	control := s.getWindowControl()
+	if control == nil {
+		writeErr(w, http.StatusNotImplemented, errors.New("this station has no dedicated window to control (press F11 in the browser)"))
+		return
+	}
+	if err := control(*body.Fullscreen); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "fullscreen": *body.Fullscreen})
 }
 
 func (s *Server) infoPage(w http.ResponseWriter, r *http.Request) {

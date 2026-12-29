@@ -131,10 +131,9 @@ parsed:
 	dataDir := config.DataDir()
 	if cfg.DBPath == "" {
 		cfg.DBPath = config.DefaultDBPath()
-	} else if !filepath.IsAbs(cfg.DBPath) {
-		// Relative paths are relative to the invocation directory, which is what a
-		// person typing `-db scratch.db` expects. Keep as-is.
 	}
+	// Relative paths stay relative to the invocation directory, which is what a
+	// person typing `-db scratch.db` expects.
 
 	firstCmd := ""
 	if len(args) > 0 {

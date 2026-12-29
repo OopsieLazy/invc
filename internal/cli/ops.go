@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -115,7 +114,7 @@ func (a *App) cmdConfig(args []string) error {
 		a.println(config.Path())
 		return nil
 	}
-	return errors.New("usage: config [show] · config server <url|-> · config token <secret|-> · config as <name|-> · config db <path|->")
+	return errors.New("usage: config [show] | config server <url|-> | config token <secret|-> | config as <name|-> | config db <path|->")
 }
 
 func executablePath() string {
@@ -320,5 +319,3 @@ func hashReader(r io.Reader) (string, error) {
 	}
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
-
-var _ = context.Background

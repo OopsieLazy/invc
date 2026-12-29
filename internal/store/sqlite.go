@@ -1158,41 +1158,6 @@ func (s *SQLite) RemoveBomLine(ctx context.Context, pid, cid int64) error {
 	})
 }
 
-// SharedParts reports every item used by more than one project, with the projects using
-// it. The galaxy view draws these as the bridges between clusters, and computing it in
-// SQL avoids pulling every BOM into the browser to intersect them there.
-func (s *SQLite) SharedParts(ctx context.Context) ([]SharedPart, error) {
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT b.cid, i.name, i.bin, b.pid
-		  FROM bom b
-		  JOIN items i ON i.cid = b.cid
-		 WHERE b.cid IN (SELECT cid FROM bom GROUP BY cid HAVING COUNT(DISTINCT pid) > 1)
-		 ORDER BY b.cid, b.pid`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := []SharedPart{}
-	for rows.Next() {
-		var (
-			cid  int64
-			name string
-			bin  int
-			pid  int64
-		)
-		if err := rows.Scan(&cid, &name, &bin, &pid); err != nil {
-			return nil, err
-		}
-		if n := len(out); n > 0 && out[n-1].CID == cid {
-			out[n-1].Projects = append(out[n-1].Projects, pid)
-			continue
-		}
-		out = append(out, SharedPart{CID: cid, Name: name, Bin: bin, Projects: []int64{pid}})
-	}
-	return out, rows.Err()
-}
-
 // Bom returns a project's part list joined against current stock, so the UI can show
 // "need 4, have 2" without a second round trip per line.
 //

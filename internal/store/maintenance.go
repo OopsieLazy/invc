@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"sort"
 	"strings"
 	"time"
 )
@@ -86,80 +85,6 @@ func (s *SQLite) CountLog(ctx context.Context, limit int) ([]CountEntry, error) 
 	return out, rows.Err()
 }
 
-// BulkUpdate applies many edits in one transaction and records them as ONE log entry.
-//
-// This is what `tidy apply` and the doctor's repairs run through: renaming 400 items
-// has to be a single undoable action, not 400 of them, or backing the change out means
-// pressing undo 400 times.
-func (s *SQLite) BulkUpdate(ctx context.Context, patches []ItemPatch, what string) (int, error) {
-	if len(patches) == 0 {
-		return 0, nil
-	}
-	changed := 0
-	err := s.tx(ctx, func(tx *sql.Tx) error {
-		before := make([]Item, 0, len(patches))
-		now := time.Now().UnixMilli()
-
-		for _, p := range patches {
-			cur, err := scanItem(tx.QueryRowContext(ctx,
-				`SELECT `+itemCols+` FROM items WHERE cid=?`, p.CID))
-			if errors.Is(err, sql.ErrNoRows) {
-				continue // an item deleted since the scan is not an error, just skip it
-			} else if err != nil {
-				return err
-			}
-			norm, err := normalizeItemPatch(p.Patch)
-			if err != nil {
-				return err
-			}
-
-			cols := make([]string, 0, len(norm))
-			for col := range norm {
-				cols = append(cols, col)
-			}
-			if len(cols) == 0 {
-				continue
-			}
-			sort.Strings(cols) // columns and values must stay paired
-			sets := make([]string, 0, len(cols)+1)
-			args := make([]any, 0, len(cols)+2)
-			for _, c := range cols {
-				sets = append(sets, c+"=?")
-				args = append(args, norm[c])
-			}
-			sets = append(sets, "updated_at=?")
-			args = append(args, now, p.CID)
-
-			if _, err := tx.ExecContext(ctx,
-				`UPDATE items SET `+strings.Join(sets, ",")+` WHERE cid=?`, args...); err != nil {
-				return err
-			}
-			after, err := scanItem(tx.QueryRowContext(ctx,
-				`SELECT `+itemCols+` FROM items WHERE cid=?`, p.CID))
-			if err != nil {
-				return err
-			}
-			hay, err := s.haystack(ctx, tx, after)
-			if err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, `UPDATE items SET norm=? WHERE cid=?`, hay, p.CID); err != nil {
-				return err
-			}
-			before = append(before, cur)
-			changed++
-		}
-
-		if changed == 0 {
-			return nil
-		}
-		undo, _ := json.Marshal(map[string]any{"bulkBefore": before})
-		return appendLog(ctx, tx, "bulk",
-			fmt.Sprintf("%s — %d item%s", what, changed, plural(changed)), nil, string(undo))
-	})
-	return changed, err
-}
-
 // MergeItems folds a duplicate into the item being kept: their quantities add up, any
 // empty field on the survivor is filled from the duplicate, every BOM line pointing at
 // the duplicate is repointed, and the duplicate is removed. One transaction, one undo.
@@ -201,7 +126,7 @@ func (s *SQLite) MergeItems(ctx context.Context, keep, drop int64) error {
 		if strings.TrimSpace(merged.Notes) == "" {
 			merged.Notes = d.Notes
 		} else if strings.TrimSpace(d.Notes) != "" && merged.Notes != d.Notes {
-			merged.Notes = merged.Notes + " · " + d.Notes
+			merged.Notes = merged.Notes + " | " + d.Notes
 		}
 
 		now := time.Now().UnixMilli()

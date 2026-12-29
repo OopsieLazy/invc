@@ -54,6 +54,7 @@ func (a *App) cmdStation(args []string) error {
 		_ = ls.shutdown()
 		return winErr
 	}
+	ls.srv.SetWindowControl(win.SetFullscreen)
 	return a.runStationWindowLoop(ls, o, win, windowURL, activateCh, runCtx, stopUpdater)
 }
 
@@ -116,7 +117,7 @@ func (a *App) runStationWindowLoop(ls *localServer, o serveOptions, win *appWind
 	} else {
 		a.printf("  window    %s (default browser fallback)\n", windowURL)
 	}
-	a.println("  close the window or ctrl+c to stop")
+	a.println("  press ctrl+c in this terminal to stop")
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)

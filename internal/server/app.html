@@ -29,42 +29,12 @@
   }
   @media (prefers-reduced-motion:reduce){ .blink{animation:none !important; opacity:1 !important} }
 
-  /* Linux terminal window titlebar: flat dark GNOME-style header with app icon,
-     title/version, key button and window controls. */
-  #bar{
-    flex:0 0 auto; display:flex; justify-content:space-between; align-items:center; gap:10px;
-    padding:0 8px 0 10px; height:34px; min-height:34px;
-    background:#2f3033; border-bottom:1px solid #1b1b1b;
-    font-size:12px; color:#c8c8c8; user-select:none; white-space:nowrap;
-  }
-  #barl{display:flex; align-items:center; gap:8px; overflow:hidden; text-overflow:ellipsis}
-  .appicon{
-    display:inline-flex; align-items:center; justify-content:center;
-    width:18px; height:18px; background:#141516; border:1px solid #5b5c60;
-    color:#e8e8e8; font:700 9px/1 var(--mono); letter-spacing:0; flex-shrink:0;
-  }
-  #barl b{color:#f2f2f2; font-weight:600; font-size:12px; letter-spacing:.02em}
-  #ver{color:#9a9c9f; font-size:11px}
-  #barr{display:flex; align-items:center; gap:6px; flex-shrink:0}
-  .barbtn{
-    background:#3a3b3f; border:1px solid #56575b; color:#d0d1d3;
-    font:11px/1 var(--mono); padding:3px 7px; border-radius:3px;
-    cursor:pointer; height:22px;
-  }
-  .barbtn:hover,.barbtn:focus-visible{color:#fff; border-color:#8a8b8f; outline:none}
-  .wctls{display:flex; align-items:center; gap:6px; margin-left:2px}
-  .wbtn{
-    display:inline-flex; align-items:center; justify-content:center;
-    width:22px; height:22px; border-radius:50%;
-    background:#3d3e42; border:1px solid #56575b; color:#e1e2e4;
-    font:11px/1 var(--mono); pointer-events:none; flex-shrink:0;
-  }
-  .wbtn.close{background:#5a3a3a; border-color:#765050; color:#f0e1e1}
-
-  /* the terminal itself: scrollback + live results + prompt as the last line in flow */
+  /* The station window draws no in-page OS/title bar; the terminal pane fills
+     the whole window in both fullscreen and 1024x640 normal mode. Terminal
+     scrollback + live results + prompt in flow. */
   #term{
     flex:1 1 auto; min-height:0; min-width:0; overflow-y:auto; overflow-x:auto;
-    padding:8px 12px 10px; scrollbar-width:thin;
+    padding:10px 12px 10px; scrollbar-width:thin;
     scrollbar-color:#555 var(--bg);
     display:flex; flex-direction:column;
   }
@@ -111,6 +81,11 @@
     border-top:1px solid var(--line); background:var(--panel); font-size:11px; color:var(--dim);
   }
   #tokenbar.open{display:flex}
+  .tbtn{
+    background:#1a1a1a; border:1px solid #555; color:#d0d0d0;
+    font:11px/1 var(--mono); padding:3px 7px; border-radius:0; cursor:pointer; height:22px;
+  }
+  .tbtn:hover,.tbtn:focus-visible{color:#fff; border-color:#999; outline:none}
   #tokenbar input{
     flex:1; min-width:120px; max-width:380px; background:var(--bg); color:var(--bright);
     border:1px solid var(--line); border-radius:0; padding:3px 6px; font:inherit;
@@ -121,19 +96,11 @@
     .line{white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word}
     #term{overflow-x:hidden; padding:8px 10px 8px; font-size:clamp(12px, 3vw, 13px)}
     #cmd{font-size:16px}
-    #bar{height:32px; min-height:32px; padding:0 6px 0 8px; gap:6px}
-    #barr{gap:4px}
-    .wctls{gap:4px}
-    .wbtn{width:20px; height:20px}
     #promptrow{padding-top:8px; padding-bottom:env(safe-area-inset-bottom,0)}
   }
 </style>
 </head>
 <body>
-<div id="bar">
-  <span id="barl"><span class="appicon" aria-hidden="true">&gt;_</span><b>invc</b><span id="ver"></span></span>
-  <span id="barr"><button class="barbtn" id="keybtn" type="button" title="Set access token (only when the station requires one)">key</button><span class="wctls" aria-hidden="true"><span class="wbtn">&#8211;</span><span class="wbtn">&#9633;</span><span class="wbtn close">&#10005;</span></span></span>
-</div>
 <div id="term">
   <div id="out" role="log" aria-live="polite" aria-label="terminal output"></div>
   <div id="live" aria-label="live results"></div>
@@ -145,8 +112,8 @@
 <div id="tokenbar">
   <span>access token</span>
   <input id="token" type="password" autocomplete="off" aria-label="Access token">
-  <button class="barbtn" id="tokensave" type="button">save</button>
-  <button class="barbtn" id="tokencancel" type="button">cancel</button>
+  <button class="tbtn" id="tokensave" type="button">save</button>
+  <button class="tbtn" id="tokencancel" type="button">cancel</button>
 </div>
 <script>
 "use strict";
@@ -161,12 +128,10 @@
   var term=document.getElementById('term'), out=document.getElementById('out'),
       live=document.getElementById('live'), cmd=document.getElementById('cmd'),
       idle=document.getElementById('idle'), ghost=document.getElementById('ghost'),
-      verEl=document.getElementById('ver'),
       tokenbar=document.getElementById('tokenbar'), tokenInput=document.getElementById('token'),
-      keyBtn=document.getElementById('keybtn'), promptrow=document.getElementById('promptrow');
+      promptrow=document.getElementById('promptrow');
   var history=[], histIdx=0, busy=false, liveItems=[], liveSel=-1, liveTimer=null,
-      menuItems=[], menuSel=-1, token='', homeLoaded=false,
-      currentBatch=0, browseSel=-1;
+      menuItems=[], menuSel=-1, token='', currentBatch=0, browseSel=-1;
   try{ token=localStorage.getItem('invc.token')||''; }catch(e){}
 
   var apiBase=(function(){
@@ -213,6 +178,7 @@
     {k:'update',    d:'update status/check/stage/apply', fill:'update '},
     {k:'version',   d:'print version and source'},
     {k:'license',   d:'print licence'},
+    {k:'key',       d:'set access token for this window'},
     {k:'clear',     d:'clear the terminal output'}
   ];
   var COMMAND_WORDS={}; COMMANDS.forEach(function(c){ COMMAND_WORDS[c.k]=true; });
@@ -250,13 +216,11 @@
     tokenbar.classList.toggle('open',!!show);
     if(show){ tokenInput.value=token; tokenInput.focus(); }
   }
-  keyBtn.addEventListener('click',function(){ showTokenBar(!tokenbar.classList.contains('open')); });
   document.getElementById('tokencancel').addEventListener('click',function(){ showTokenBar(false); scrollBottom(); cmd.focus(); });
   document.getElementById('tokensave').addEventListener('click',function(){
     token=tokenInput.value.trim();
     try{ if(token) localStorage.setItem('invc.token',token); else localStorage.removeItem('invc.token'); }catch(e){}
     showTokenBar(false); cmd.focus(); loadHome();
-    el('div','access token saved for this window only','d');
   });
   tokenInput.addEventListener('keydown',function(e){
     if(e.key==='Enter'){ e.preventDefault(); document.getElementById('tokensave').click(); }
@@ -327,17 +291,27 @@
   function checkAuth(res){
     if(res.status===401){ showTokenBar(true); throw new Error('this station needs an access token (use key)'); }
   }
+  function isFullscreen(){
+    if(document.fullscreenElement) return true;
+    if(window.innerWidth<screen.width || window.innerHeight<screen.height) return false;
+    return Math.abs(window.outerWidth-window.innerWidth)<=2 && Math.abs(window.outerHeight-window.innerHeight)<=2;
+  }
+  function requestWindowMode(fullscreen){
+    fetch(apiBase+'window/fullscreen',{method:'POST',headers:headers(),body:JSON.stringify({fullscreen:!!fullscreen})})
+      .then(function(res){
+        if(res.ok) return null;
+        return res.json().catch(function(){return null;}).then(function(body){
+          appendLine('window: '+((body&&body.error)||('HTTP '+res.status)),'d');
+          scrollBottom();
+        });
+      }).catch(function(){});
+  }
 
   /* Home screen: minimal department index like the original INVOS homepage. */
   async function loadHome(){
     clearBrowseSelection();
     currentBatch=0;
     out.textContent='';
-    homeLoaded=false;
-    try{
-      var hr=await fetch(apiBase+'health',{headers:headers()});
-      checkAuth(hr); if(hr.ok){ var h=await hr.json(); verEl.textContent=h.version?('v'+h.version):''; }
-    }catch(e){}
     try{
       var dr=await fetch(apiBase+'depts',{headers:headers()});
       checkAuth(dr);
@@ -353,7 +327,6 @@
     }catch(e){}
     appendLine('','g');
     appendLine('  COMMANDS','c',{idx:true,click:function(){ cmd.value='/'; onInput(); cmd.focus(); }});
-    homeLoaded=true;
     scrollBottom();
   }
 
@@ -364,6 +337,10 @@
       out.textContent=''; live.textContent=''; liveItems=[]; liveSel=-1; menuItems=[]; menuSel=-1;
       clearBrowseSelection(); currentBatch=0;
       clearInput(); scrollBottom(); return;
+    }
+    if(low==='key'){
+      clearBrowseSelection(); closeMenu(); clearLive(); clearInput();
+      showTokenBar(true); return;
     }
     busy=true;
     clearBrowseSelection();
@@ -572,10 +549,13 @@
       return;
     }
     if(e.key==='Escape'){
-      e.preventDefault();
-      if(browseSel>=0){ clearBrowseSelection(); return; }
-      if(menuItems.length || liveItems.length){ closeMenu(); clearLive(); if(cmd.value.charAt(0)==='/') clearInput(); updatePromptVisuals(); return; }
-      if(cmd.value){ clearInput(); updatePromptVisuals(); }
+      // Esc peels back one layer at a time: selection, menu/live results, typed
+      // input, then fullscreen. Chromium ignores Esc for --start-fullscreen
+      // windows, so the station switches its own window via the local endpoint.
+      if(browseSel>=0){ e.preventDefault(); clearBrowseSelection(); return; }
+      if(menuItems.length || liveItems.length){ e.preventDefault(); closeMenu(); clearLive(); if(cmd.value.charAt(0)==='/') clearInput(); updatePromptVisuals(); return; }
+      if(cmd.value){ e.preventDefault(); clearInput(); updatePromptVisuals(); return; }
+      if(isFullscreen()){ e.preventDefault(); requestWindowMode(false); }
       return;
     }
     if(e.ctrlKey && (e.key==='l'||e.key==='L')){ e.preventDefault(); out.textContent=''; clearLive(); closeMenu(); clearBrowseSelection(); scrollBottom(); return; }

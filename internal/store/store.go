@@ -1,4 +1,4 @@
-// Package store is the only place in INV.OS that touches a database.
+// Package store is the only place in INVC that touches a database.
 //
 // Everything above it (HTTP API, UI) speaks to the Store interface, never to SQL.
 // That seam is deliberate and load-bearing: the shop product runs on SQLite, and the
@@ -115,8 +115,8 @@ type BomLine struct {
 	Bin  int    `json:"bin"`  // joined, so a pick list can walk the shelves in order
 	Need int    `json:"need"`
 	Have int    `json:"have"` // joined current stock
-	// Min is joined too, so the graph can colour a BOM part amber when the SHOP is
-	// low on it — which is a different question from whether this build is short.
+	// Min is joined too, so a BOM list can flag a part when the SHOP is low on it —
+	// which is a different question from whether this build is short.
 	Min int `json:"min"`
 }
 
@@ -131,20 +131,6 @@ type CountEntry struct {
 	Expected int    `json:"expected"`
 	Actual   int    `json:"actual"`
 	Scope    string `json:"scope"`
-}
-
-// ItemPatch is one entry in a bulk edit: which item, and which fields to change.
-type ItemPatch struct {
-	CID   int64          `json:"cid"`
-	Patch map[string]any `json:"patch"`
-}
-
-// SharedPart is one item that appears in several projects.
-type SharedPart struct {
-	CID      int64   `json:"cid"`
-	Name     string  `json:"name"`
-	Bin      int     `json:"bin"`
-	Projects []int64 `json:"projects"`
 }
 
 // LogEntry is one mutation. Entries carrying an Undo payload are reversible;
@@ -205,10 +191,6 @@ type Store interface {
 	Bom(ctx context.Context, pid int64) ([]BomLine, error)
 	SetBomLine(ctx context.Context, pid, cid int64, need int) error
 	RemoveBomLine(ctx context.Context, pid, cid int64) error
-	// SharedParts reports parts used by more than one project. It is what draws the
-	// bridges between clusters in the galaxy view, and doing it in SQL avoids
-	// pulling every BOM into the browser to intersect them.
-	SharedParts(ctx context.Context) ([]SharedPart, error)
 
 	// history
 	Log(ctx context.Context, q LogQuery) (Page[LogEntry], error)
@@ -221,8 +203,7 @@ type Store interface {
 	RecordCount(ctx context.Context, cid int64, actual int, scope string) (Item, error)
 	CountLog(ctx context.Context, limit int) ([]CountEntry, error)
 
-	// bulk maintenance — doctor apply edits many rows in one undoable step
-	BulkUpdate(ctx context.Context, patches []ItemPatch, what string) (int, error)
+	// maintenance
 	MergeItems(ctx context.Context, keep, drop int64) error
 
 	// Backup writes a consistent copy of the whole database to destPath, safe to take

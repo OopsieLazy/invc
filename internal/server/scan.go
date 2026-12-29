@@ -146,11 +146,11 @@ button{cursor:pointer;margin:2px}input{width:100%;box-sizing:border-box}
     results.textContent='';
     if(res.message){ results.appendChild(el('p',res.message,'muted')); }
     if(res.kind==='empty') return say('empty: '+res.code);
-    say(res.kind+(res.bin?(' · bin '+String(res.bin).padStart(4,'0')):''));
+    say(res.kind+(res.bin?(' | bin '+String(res.bin).padStart(4,'0')):''));
     (res.items||[]).forEach(function(it){
       var box=el('div',undefined,'item');
-      box.appendChild(el('div','C-'+String(it.cid).padStart(3,'0')+' · '+it.name+' · qty '+it.qty+' · min '+it.min));
-      box.appendChild(el('div','bin '+String(it.bin).padStart(4,'0')+(it.value?' · '+it.value:'')+(it.pkg?' · '+it.pkg:''),'muted'));
+      box.appendChild(el('div','C-'+String(it.cid).padStart(3,'0')+' | '+it.name+' | qty '+it.qty+' | min '+it.min));
+      box.appendChild(el('div','bin '+String(it.bin).padStart(4,'0')+(it.value?' | '+it.value:'')+(it.pkg?' | '+it.pkg:''),'muted'));
       var row=el('div');
       var qty=document.createElement('input'); qty.type='number'; qty.min='1'; qty.value='1'; qty.setAttribute('aria-label','quantity'); qty.style.width='5em';
       row.appendChild(qty);

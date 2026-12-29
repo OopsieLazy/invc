@@ -309,7 +309,7 @@ func (a *App) cmdSet(args []string) error {
 			return nil
 		}
 	}
-	return errors.New("usage: set dept <0-9> <label>  ·  set section <code> <label|->")
+	return errors.New("usage: set dept <0-9> <label>  |  set section <code> <label|->")
 }
 
 // ── labels ─────────────────────────────────────────────────────────────────

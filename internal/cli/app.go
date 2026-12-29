@@ -1,8 +1,9 @@
 // Package cli implements the invc command language.
 //
 // Everything is a plain subcommand (git style) and the same dispatcher runs in
-// one-shot mode and in the interactive REPL. Output is plain text intended to be
-// readable in any terminal; there is no full-screen UI, graph, or browser app.
+// one-shot mode, the interactive REPL, the full-screen station TUI, and the
+// embedded station window (via POST /api/v1/command). Output is plain text
+// intended to be readable in any terminal; there is no graph or dashboard app.
 package cli
 
 import (
@@ -31,8 +32,6 @@ type App struct {
 	Version string
 	Source  string
 	DataDir string
-	// UpdatedExe is set if a command changed the configured executable/state in a
-	// way the caller (serve) should act on. Currently unused by pure commands.
 
 	// execMu serializes command execution from the hosted app window (HTTP
 	// /api/v1/command) because one App shares a Store and output/config state.
@@ -486,21 +485,21 @@ func (a *App) help() {
 	a.println("  recent [by <name>] [n]   activity log")
 	a.println("")
 	a.println("Projects:")
-	a.println("  project new <name> · project <name> · project list")
-	a.println("  project add <name> <C-ID> [need] · project rm <name> <C-ID>")
-	a.println("  project use <name> · build <name> [--partial]")
+	a.println("  project new <name> | project <name> | project list")
+	a.println("  project add <name> <C-ID> [need] | project rm <name> <C-ID>")
+	a.println("  project use <name> | build <name> [--partial]")
 	a.println("")
 	a.println("Stock and data:")
-	a.println("  count <C-ID|bin> [actual] · countlog")
-	a.println("  map · bins · stats · health · doctor · merge <keep> <drop>")
-	a.println("  import <file.csv|tsv> · export [file.csv] · template · backup <file>")
-	a.println("  labels [scope] [-o file.html] · scan <code>")
-	a.println("  db · who <name|-> · config server <url>")
+	a.println("  count <C-ID|bin> [actual] | countlog")
+	a.println("  map | bins | stats | health | doctor | merge <keep> <drop>")
+	a.println("  import <file.csv|tsv> | export [file.csv] | template | backup <file>")
+	a.println("  labels [scope] [-o file.html] | scan <code>")
+	a.println("  db | who <name|-> | config server <url>")
 	a.println("")
 	a.println("Updates and hosting:")
 	a.println("  station [serve flags]    station app: DB + server + embedded cmd window (default)")
 	a.println("  station --tui            full-screen terminal UI instead of window (SSH/kiosk tty)")
-	a.println("  station --no-window      headless server (same as serve); --fullscreen opens window fullscreen")
+	a.println("  station --no-window      headless server (same as serve); --fullscreen hides the OS bar (Esc returns to a window)")
 	a.println("  update status|check|stage <file> --version V|apply")
 	a.println("  push-update <file> --to <url> --version V [--token T]")
 	a.println("  serve [--addr host:port] [--base-path /invc] [--token T]")

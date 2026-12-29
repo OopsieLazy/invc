@@ -341,7 +341,7 @@ func (a *App) cmdMap() error {
 		byDept[s.Dept] = append(byDept[s.Dept], s)
 	}
 	for _, d := range depts {
-		a.printf("%d  %-34s %d items · %d pcs\n", d.N, d.Label, d.Items, d.Qty)
+		a.printf("%d  %-34s %d items | %d pcs\n", d.N, d.Label, d.Items, d.Qty)
 		for _, s := range byDept[d.N] {
 			a.printf("   %s  %-30s %d items\n", s.Code, s.Label, s.Items)
 		}
@@ -638,7 +638,7 @@ func (a *App) cmdCount(args []string) error {
 		return a.cmdCountLog(nil)
 	}
 	if len(args) != 2 {
-		return errors.New("usage: count <C-ID|bin> <actual qty>  ·  count log")
+		return errors.New("usage: count <C-ID|bin> <actual qty>  |  count log")
 	}
 	actual, err := strconv.Atoi(args[1])
 	if err != nil || actual < 0 {
@@ -687,7 +687,7 @@ func (a *App) cmdStats() error {
 	if err != nil {
 		return err
 	}
-	a.printf("%d items · %d pcs · %d bins · %d low · %d projects · %d log entries · %d bytes\n",
+	a.printf("%d items | %d pcs | %d bins | %d low | %d projects | %d log entries | %d bytes\n",
 		st.Items, st.Pieces, st.Bins, st.Low, st.Projects, st.LogSize, st.DBBytes)
 	return nil
 }
@@ -698,7 +698,7 @@ func (a *App) cmdHealth() error {
 		a.printf("health: FAIL — %v\n", err)
 		return err
 	}
-	a.printf("health: OK · %d items · %d low · store %s\n", st.Items, st.Low, a.St.Path())
+	a.printf("health: OK | %d items | %d low | store %s\n", st.Items, st.Low, a.St.Path())
 	return nil
 }
 

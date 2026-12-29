@@ -25,11 +25,12 @@ func chromiumWindowArgs(url, profileDir string, fullscreen bool) []string {
 		"--no-first-run",
 		"--no-default-browser-check",
 		"--disable-background-networking",
+		// Keep the normal-mode size even when starting fullscreen: Chromium restores
+		// its non-fullscreen bounds to this when Esc/F11 leaves fullscreen.
+		"--window-size=1024,640",
 	}
 	if fullscreen {
 		args = append(args, "--start-fullscreen")
-	} else {
-		args = append(args, "--window-size=1024,640")
 	}
 	return args
 }
@@ -106,6 +107,18 @@ func openAppWindow(url, profileDir string, fullscreen bool) (*appWindow, error) 
 	}
 	go func() { _ = cmd.Wait() }()
 	return &appWindow{cmd: nil, appMode: false, url: url}, nil
+}
+
+// SetFullscreen switches the dedicated app window between browser fullscreen
+// (hides the OS taskbar/title bar) and the normal 1024x640 window. Chromium
+// ignores Esc for a browser-level fullscreen window started with
+// --start-fullscreen, so the embedded page asks the station to press F11 for
+// the platform's window.
+func (w *appWindow) SetFullscreen(fullscreen bool) error {
+	if w == nil || !w.appMode || w.cmd == nil || w.cmd.Process == nil {
+		return fmt.Errorf("window mode needs a dedicated station window")
+	}
+	return setAppWindowFullscreen(w, fullscreen)
 }
 
 // Close stops the browser process we launched (best effort). Child browser

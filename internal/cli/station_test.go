@@ -141,13 +141,17 @@ func TestParseStationOptionsAndWindowArgs(t *testing.T) {
 	}
 	args := chromiumWindowArgs("http://127.0.0.1:8139/invc/app", `C:\profile`, true)
 	joined := strings.Join(args, " ")
-	for _, want := range []string{"--app=http://127.0.0.1:8139/invc/app", "--user-data-dir=C:\\profile", "--start-fullscreen"} {
+	for _, want := range []string{
+		"--app=http://127.0.0.1:8139/invc/app", "--user-data-dir=C:\\profile",
+		"--start-fullscreen", "--window-size=1024,640",
+	} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("fullscreen args missing %q: %v", want, args)
 		}
 	}
 	args = chromiumWindowArgs("http://x/app", "profile", false)
-	if strings.Contains(strings.Join(args, " "), "--start-fullscreen") || !strings.Contains(strings.Join(args, " "), "--window-size=1024,640") {
+	joined = strings.Join(args, " ")
+	if strings.Contains(joined, "--start-fullscreen") || !strings.Contains(joined, "--window-size=1024,640") {
 		t.Errorf("normal window args = %v", args)
 	}
 	if findChromium() == "" {
