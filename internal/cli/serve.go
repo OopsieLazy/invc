@@ -238,6 +238,7 @@ type localServer struct {
 
 	backupCancel context.CancelFunc
 	pushCancel   context.CancelFunc
+	phone        *phoneHostManager
 }
 
 func (a *App) startLocalServer(o serveOptions) (*localServer, error) {
@@ -258,8 +259,11 @@ func (a *App) startLocalServer(o serveOptions) (*localServer, error) {
 		srv.UpdateMgr = mgr
 		srv.OnUpdateReady = wakeCh
 	}
+	handler := srv.Handler()
+	phoneMgr := newPhoneHostManager(a.DataDir, o.basePath, o.token, handler)
+	srv.SetPhoneHost(phoneMgr.Status, phoneMgr.Start, phoneMgr.Stop, phoneMgr.Rotate)
 	httpSrv := &http.Server{
-		Handler:           srv.Handler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
@@ -281,7 +285,7 @@ func (a *App) startLocalServer(o serveOptions) (*localServer, error) {
 	}
 	ls := &localServer{
 		srv: srv, httpSrv: httpSrv, ln: ln, mgr: mgr, wakeCh: wakeCh,
-		scheme: scheme, errCh: make(chan error, 1), o: o,
+		scheme: scheme, errCh: make(chan error, 1), o: o, phone: phoneMgr,
 	}
 	if o.backupDir != "" {
 		bctx, bcancel := context.WithCancel(context.Background())
@@ -319,6 +323,9 @@ func (ls *localServer) shutdown() error {
 	}
 	if ls.pushCancel != nil {
 		ls.pushCancel()
+	}
+	if ls.phone != nil {
+		_ = ls.phone.Stop()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

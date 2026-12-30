@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.15.0 — 2026-12-30
+
+M30 phone connection finish: toggleable HTTPS listener, phone passphrase auth,
+QR-to-connect flow; iPhone notifications already in v0.11.0.
+
+### Added / changed
+
+- **Toggleable phone listener:** station/serve start loopback-only; `/phone`
+  gains a **PHONE CONNECTION** panel with **Start/Stop phone connection**,
+  **New passphrase**, **Show QR**, status, URLs and passphrase. Starting opens
+  a separate HTTPS listener on the first free port 8140–8149 on `0.0.0.0`
+  with the generated self-signed cert; stopping closes it; station shutdown
+  closes it too. No phone port runs unless toggled on.
+- **Phone-specific auth:** generated 8-word passphrase (64-word list ×8 ~48 bits)
+  persisted 0600 at `DataDir/phone-passphrase.txt`; phone listener requires
+  `X-Invc-Phone` passphrase on every non-public API call (constant-time) and
+  bridges to the station token internally so browser/device credentials stay
+  separate. Wrong/rotated passphrase returns 401 and the phone page shows the
+  passphrase gate; station token never enters phone URLs/QR codes.
+- **QR-to-connect:** QR modal on station `/phone` encodes the running phone URL
+  (Tailscale/Wi-Fi first non-loopback); scanning opens `/phone`, user enters the
+  passphrase once (stored per browser in `localStorage` as `invc.phone`).
+  Public phone listener blocks `/api/v1/phone/host/*` controls; host controls
+  are loopback-only. Passphrase rotation stops/restarts listener and invalidates
+  old phones; `/api/v1/phone/login` validates passphrase.
+- Tests: `TestPhoneHostTogglePassphraseAndListener` covers start range/TLS cert/
+  passphrase file, phone page public, API 401 without/wrong passphrase, space/
+  hyphen normalization, login, host-control 403 on phone listener, stop,
+  rotate. Live Playwright `/phone` toggle test passed start/stop/QR/passphrase.
+- Build v0.15.0; live station restarted.
+
 ## v0.14.0 — 2026-12-30
 
 Phone-access QR code inside `/phone`.

@@ -223,13 +223,21 @@ invc station --no-window                       # headless serve mode
 token gate, search, item detail/photo, take/stock/count, PWA manifest (`manifest.webmanifest`),
 service-worker shell (`sw.js`) and local icons. The station `phone` command prints
 phone-reachable Tailscale/Wi-Fi/localhost URLs (the token is never placed in the
-URL). Start LAN access with a token:
-
-```bash
-invc -db ~/.config/invc/invc.db serve --lan --port 8139 --base-path /invc --token "$(openssl rand -hex 32)"
-# with no --cert/--key, a P-256 self-signed certificate/key is generated under
-# INVC_DATA_DIR (tls-selfsigned.crt / tls-selfsigned.key 0600) and HTTPS is used
-```
+URL). `/phone` on the station has a **PHONE CONNECTION** panel: **Start phone
+connection** opens a separate HTTPS listener on `0.0.0.0` using the first free
+port in `8140–8149` (self-signed cert generated under DataDir), shows
+Tailscale/Wi-Fi URLs, an 8-word **passphrase** and a **Show QR** button; **Stop**
+closes the listener. Phones scan the QR (address only), open `/phone`, enter the
+passphrase once (stored per browser) and then use `X-Invc-Phone` auth; station
+token never appears in URLs/QR. **New passphrase** rotates the words and restarts
+the listener if running. Host controls are loopback-only and blocked on the
+phone listener. `phone` command prints URLs. Start LAN access manually with a
+station token and `invc serve --lan --token ...`; with no `--cert/--key`, a
+P-256 self-signed certificate/key is generated under DataDir
+(`tls-selfsigned.crt` / `tls-selfsigned.key` 0600) and HTTPS is used. The
+toggleable phone listener is the normal way to share from the desktop station;
+starting it while `serve --lan` is already listening works on its own port
+8140–8149.
 
 Phones click through the one-time self-signed warning (or use Tailscale/Caddy
 for a trusted cert). PWA install/service worker needs HTTPS or localhost. The

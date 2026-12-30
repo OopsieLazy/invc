@@ -827,6 +827,32 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - Test `TestPhonePwaRoutes` covers QR SVG and rejects `javascript:`; all Go
   tests/vet/gofmt pass. Build/tag v0.14.0; live station PID in final chat.
 
+## v0.15.0 — toggleable phone connection + passphrase auth (M30 complete, 2026-12-30)
+
+- `internal/cli/phonehost.go`: `phoneHostManager` loopback-only manager bound to
+  `Server.SetPhoneHost`; start binds 0.0.0.0 first free port 8140-8149 with
+  self-signed TLS cert from DataDir; stop shuts listener; rotate stops, writes
+  new 8-word passphrase (`phone-passphrase.txt` 0600), restarts if running;
+  status reports running/port/tls/URLs/passphrase; wrapper sets
+  `X-Invc-Phone-Listener`, requires `X-Invc-Phone` passphrase on non-public phone
+  requests (normalizes spaces/hyphens, hashes compare), injects station token
+  internally, handles `/api/v1/phone/login`, blocks `/api/v1/phone/host/*` with
+  403, leaves `/phone`, manifest/sw/icons, `/phone/qr.svg`, `/api/v1/phone/status`,
+  health/info public.
+- `internal/server/phonehost.go` + routes: phone mode status, login, loopback-only
+  host status/start/stop/passphrase; `Server` fields/callbacks; serve.go creates
+  manager, wires callbacks, stores on localServer, shuts it down.
+- `/phone` UI: PHONE CONNECTION panel on station (status, URLs, passphrase code,
+  Start/Stop, New passphrase, Show QR disabled when stopped); phone listener
+  hides panel, shows passphrase gate storing `invc.phone`, login verification on
+  boot; QR modal/button uses running phone URL first; station loopback no gate.
+- Test `TestPhoneHostTogglePassphraseAndListener` PASS (start/stop range/TLS/
+  passphrase, public phone page, API 401 no/wrong passphrase, space normalization,
+  login, host 403, rotate); Playwright live `/phone` toggle test PASS
+  (start/stop, 8-word passphrase, https URL, QR address no passphrase, panel
+  hides passphrase when stopped). Full Go gate PASS. Build v0.15.0; live PID
+  in final chat.
+
 ## Next step
 
 Owner review of v0.9 INVC, then decide whether to:

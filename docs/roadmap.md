@@ -335,15 +335,14 @@ node graph/visual fluff. Methodology + senior audit:
     confirm preserving C-IDs (items; projects reported only); xlsx export;
     `cost_cents` schema v2 migration + `--cost`/`edit cost=`; `report [scope]`
     stock/valuation/dept/supplier/low; `tutorial`; ADR 0026.
-- [ ] **M30 — Phone PWA + automatic LAN/TLS (slice 2, partial v0.10.0)**
-  - Done v0.11.0: `/phone` PWA page/token gate/search/detail/actions/photo,
-    manifest, service worker, icons, `/api/v1/phone/info` URL list, station
-    `phone` command, auto self-signed TLS, reminders + Web Push notifications
-    (VAPID, 30s push loop, service worker notifications, phone reminders modal,
-    CLI `remind`). `/phone` also has a QR button/modal (`/phone/qr.svg`) for
-    opening the page on a phone; address only, never the token.
-  - Remaining: built-in start/stop phone host toggle, word-passphrase rotation,
-    QR address codes/dialog; physical iPhone push verification over HTTPS.
+- [x] **M30 — Phone PWA + automatic LAN/TLS (slice 2, done v0.15.0)**
+  - `/phone` PWA page/token gate/search/detail/actions/photo, manifest,
+    service worker, icons, `/api/v1/phone/info`, station `phone` command, auto
+    self-signed TLS, QR modal/`/phone/qr.svg`, reminders + Web Push, and
+    toggleable phone HTTPS listener (8140–8149) with 8-word passphrase gate,
+    `X-Invc-Phone` auth, rotate passphrase, loopback-only host controls.
+  - Remaining verification: physical iPhone HTTPS PWA/push delivery on a real
+    phone; local mock/HTTP tests cover subscription and VAPID flow.
 - [ ] **M31 — Attachments + labels/scanning depth (slice 3, mostly done v0.13.0)**
   - Done: multiple attachments/datasheets per item (store/remote/API/CLI, allowlist/
     caps/active-content rejection, undo; `TestAttachmentsAddListUndo`); Code128B

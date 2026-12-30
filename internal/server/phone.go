@@ -189,6 +189,12 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
 #detail .top{display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid #333;background:#0c0c0c}
 #detail .body{flex:1;overflow:auto;padding:12px;padding-bottom:90px}
 .fields div{margin:4px 0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.actions button{flex:1;min-width:80px}
+#hostpanel{margin:10px 0;border:1px solid #333;background:#080808;padding:10px;display:none}
+#hostpanel .hosthead{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}
+#hostpanel .hosthead b{color:#9ccc65;font-size:12px;letter-spacing:.06em}
+#hostpanel .hostactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#hostpanel .hostactions button{flex:1;min-width:110px}
+#hostpanel code{color:#fff;background:#111;border:1px solid #333;padding:3px 6px;display:inline-block;word-break:break-all;margin-top:3px}
 #status{padding:8px 12px;font-size:12px;color:#888;white-space:pre-wrap}
 #photo{max-width:100%;max-height:260px;border:1px solid #9ccc65;display:none;margin:8px 0}
 #tokenrow{display:none;padding:6px 12px;background:#111;gap:8px}
@@ -197,8 +203,8 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
 </style></head><body>
 <div id="gate">
 <h1>INVC Phone</h1>
-<p>Enter the station access token once on this device. The token is stored only in this browser.</p>
-<input id="gate-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Access token">
+<p>Enter the phone passphrase shown on the station's <b>/phone</b> panel once on this device. It is stored only in this browser.</p>
+<input id="gate-token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Phone passphrase" placeholder="word-word-word-passphrase">
 <button id="gate-go" type="button">Connect</button>
 <div id="gate-msg" class="dim" role="status"></div>
 <p class="dim" style="margin-top:18px">Writes go straight to the shared station database. Install via browser menu when served over HTTPS.</p>
@@ -207,7 +213,15 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
 <div id="app" style="display:none">
 <header><b>INVC</b><input id="q" type="search" placeholder="search parts / bins" autocomplete="off" aria-label="Search inventory"><button id="qrbtn" type="button" aria-label="Show QR code for phone access" title="QR code">QR</button><button id="rembtn" type="button" aria-label="Reminders" title="Reminders">🔔</button><button id="clearq" type="button" aria-label="Clear search">×</button></header>
 <div id="tokenrow"><input id="tok" type="password" placeholder="access token" aria-label="Access token"><button id="savetok" type="button">Save</button></div>
-<main><div id="status" role="status" aria-live="polite">Loading…</div><div id="list"></div></main>
+<main>
+<div id="hostpanel" aria-label="Phone connection">
+<div class="hosthead"><b>PHONE CONNECTION</b><span id="hoststate" class="dim">checking…</span></div>
+<div id="hosturls"></div>
+<div id="hostpasswrap" class="dim" style="display:none;margin-top:6px">Passphrase<br><code id="hostpass"></code></div>
+<div class="hostactions"><button id="hosttoggle" type="button">Start phone connection</button><button id="hostrotate" type="button">New passphrase</button><button id="hostqr" type="button">Show QR</button></div>
+<div class="dim" style="font-size:11px;margin-top:6px">Start opens a temporary HTTPS phone listener; stop closes it. Scan the QR to open this page, then enter the passphrase once. The token is never inside the QR.</div>
+</div>
+<div id="status" role="status" aria-live="polite">Loading…</div><div id="list"></div></main>
 <footer><span id="stat">INVC phone · shared store</span></footer>
 <div id="qrbox" class="qrbox" role="dialog" aria-modal="true" aria-label="Phone access QR code">
 <div class="qrcard"><strong>Scan to open INVC Phone</strong><img id="qrimg" alt="QR code for this phone page URL"><div id="qrurl" class="u"></div>
@@ -238,20 +252,27 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
 </div></div>
 <script>
 (function(){
-  var token='', items=[], selected=null;
+  var items=[], selected=null, phonePass='', hostInfo=null, phoneListener=false, qrUrlText='';
   function $(id){return document.getElementById(id)}
-  try{ token=localStorage.getItem('invc.token')||''; }catch(e){}
+  try{ phonePass=localStorage.getItem('invc.phone')||localStorage.getItem('invc.token')||''; }catch(e){}
   var base=location.pathname.replace(/\/phone\/?$/,'');
   var api=base+'/api/v1/';
-  function headers(){var h={'Content-Type':'application/json','Accept':'application/json'}; if(token) h['X-INVC-Token']=token; return h;}
+  function headers(){var h={'Content-Type':'application/json','Accept':'application/json'}; if(phonePass) h['X-Invc-Phone']=phonePass; return h;}
   async function req(path,opts){opts=opts||{}; opts.headers=Object.assign(headers(),opts.headers||{});
-    var res=await fetch(api+path,opts); if(res.status===401){showGate('Token required or incorrect.'); throw new Error('unauthorized');}
+    var res=await fetch(api+path,opts); if(res.status===401){showGate(phoneListener?'Enter the passphrase shown on the station.':'Passphrase required or incorrect.'); throw new Error('unauthorized');}
     var body=null; try{body=await res.json();}catch(e){} if(!res.ok) throw new Error((body&&body.error)||('HTTP '+res.status)); return body;}
   function showGate(msg){ $('gate').style.display='block'; $('app').style.display='none'; $('gate-msg').textContent=msg||''; $('gate-token').focus(); }
   function showApp(){ $('gate').style.display='none'; $('app').style.display='block'; }
-  $('gate-go').addEventListener('click',function(){ token=$('gate-token').value.trim(); try{localStorage.setItem('invc.token',token);}catch(e){} loadItems(); });
-  $('gate-token').addEventListener('keydown',function(e){ if(e.key==='Enter'){ $('gate-go').click(); } });
-  $('savetok').addEventListener('click',function(){ token=$('tok').value.trim(); try{localStorage.setItem('invc.token',token);}catch(e){} $('tokenrow').classList.remove('open'); loadItems(); });
+  async function verifyPhonePass(p){ try{ var r=await fetch(api+'phone/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({passphrase:p})}); return r.ok; }catch(e){ return false; } }
+  async function gateGo(){
+    var p=$('gate-token').value.trim(); if(!p){ $('gate-msg').textContent='Enter the passphrase.'; return; }
+    if(phoneListener && !(await verifyPhonePass(p))){ $('gate-msg').textContent='Incorrect passphrase.'; return; }
+    phonePass=p; try{ localStorage.setItem('invc.phone',p); localStorage.removeItem('invc.token'); }catch(e){}
+    $('gate-msg').textContent=''; loadItems();
+  }
+  $('gate-go').addEventListener('click',gateGo);
+  $('gate-token').addEventListener('keydown',function(e){ if(e.key==='Enter'){ gateGo(); } });
+  $('savetok').addEventListener('click',function(){ phonePass=$('tok').value.trim(); try{ localStorage.setItem('invc.phone',phonePass); }catch(e){} $('tokenrow').classList.remove('open'); loadItems(); });
   $('clearq').addEventListener('click',function(){ $('q').value=''; $('q').focus(); loadItems(); });
   var timer=null; $('q').addEventListener('input',function(){ clearTimeout(timer); timer=setTimeout(loadItems,180); });
   function el(tag,text,cls){var e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e;}
@@ -277,7 +298,7 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
     }catch(e){ if(e.message!=='unauthorized'){ $('status').textContent='error: '+e.message; } }
   }
   function field(label,val){ var d=el('div'); d.appendChild(el('span',label+': ','dim')); d.appendChild(el('span',val||'-')); return d; }
-  async function photo(cid){ var img=$('photo'); img.style.display='none'; img.removeAttribute('src'); if(!token) return;
+  async function photo(cid){ var img=$('photo'); img.style.display='none'; img.removeAttribute('src'); if(!phonePass && phoneListener) return;
     try{ var r=await fetch(api+'items/'+cid+'/photo',{headers:headers()}); if(!r.ok) return;
       var blob=await r.blob(); var fr=new FileReader(); fr.onload=function(){ img.src=fr.result; img.style.display='block'; }; fr.readAsDataURL(blob);
     }catch(e){}
@@ -338,13 +359,59 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
       msg.textContent='Notifications enabled on this device.'; try{ var k=localStorage.getItem('invc.token')||''; await req('push/test',{method:'POST',body:'{}'}); }catch(e){}
     }catch(e){ msg.textContent='Could not enable notifications: '+e.message; }
   }
-  function qrURL(){ return location.pathname.replace(/\/phone\/?$/,'')+'/phone/qr.svg?url='+encodeURIComponent(location.href); }
-  function showQR(){ $('qrimg').src=qrURL(); $('qrurl').textContent=location.href; $('qrbox').classList.add('open'); $('qrclose').focus(); }
-  $('qrbtn').addEventListener('click',showQR);
-  $('gate-qr').addEventListener('click',showQR);
+  function qrURLFor(u){ return location.pathname.replace(/\/phone\/?$/,'')+'/phone/qr.svg?url='+encodeURIComponent(u||location.href); }
+  function currentQRUrl(){
+    if(hostInfo && hostInfo.running && hostInfo.urls && hostInfo.urls.length) return hostInfo.urls[0].url;
+    return location.href;
+  }
+  function showQR(u){
+    qrUrlText=u||currentQRUrl();
+    $('qrimg').src=qrURLFor(qrUrlText); $('qrurl').textContent=qrUrlText; $('qrcopy').textContent='Copy URL';
+    $('qrbox').classList.add('open'); $('qrclose').focus();
+  }
+  function renderHost(){
+    if(!hostInfo || !hostInfo.available){ $('hostpanel').style.display='none'; return; }
+    $('hostpanel').style.display='block';
+    $('hoststate').textContent=hostInfo.running?('running on HTTPS port '+hostInfo.port):'stopped';
+    var box=$('hosturls'); box.textContent='';
+    if(hostInfo.running){
+      if(hostInfo.urls && hostInfo.urls.length){
+        hostInfo.urls.forEach(function(u){ box.appendChild(el('div',u.label+': '+u.url,'dim')); });
+      } else {
+        box.appendChild(el('div','No Wi-Fi/Tailscale interface address found — connect this PC to the network and restart the connection.','dim'));
+      }
+    }
+    $('hostpass').textContent=hostInfo.passphrase||'';
+    $('hostpasswrap').style.display=hostInfo.running?'block':'none';
+    $('hosttoggle').textContent=hostInfo.running?'Stop phone connection':'Start phone connection';
+    $('hostqr').disabled=!(hostInfo.running && hostInfo.urls && hostInfo.urls.length);
+  }
+  async function loadHost(){
+    try{
+      var r=await fetch(api+'phone/host/status');
+      if(!r.ok) return;
+      hostInfo=await r.json(); renderHost();
+    }catch(e){}
+  }
+  async function hostAction(action){
+    var btn=$('hosttoggle'); btn.disabled=true;
+    try{
+      var res=await fetch(api+'phone/host/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      var body=await res.json().catch(function(){return {};});
+      if(!res.ok) throw new Error(body.error||('HTTP '+res.status));
+      if(action==='passphrase' && hostInfo){ hostInfo.passphrase=body.passphrase; if(body.running!==undefined){ await loadHost(); } else renderHost(); $('hoststate').textContent='new passphrase created'+(hostInfo.running?' (reconnect phones with it)':''); }
+      else await loadHost();
+    }catch(e){ $('status').textContent='phone connection: '+e.message; }
+    btn.disabled=false;
+  }
+  $('hosttoggle').addEventListener('click',function(){ if(!hostInfo) return; hostAction(hostInfo.running?'stop':'start'); });
+  $('hostrotate').addEventListener('click',function(){ hostAction('passphrase'); });
+  $('hostqr').addEventListener('click',function(){ if(hostInfo&&hostInfo.urls&&hostInfo.urls.length) showQR(hostInfo.urls[0].url); });
+  $('qrbtn').addEventListener('click',function(){ showQR(currentQRUrl()); });
+  $('gate-qr').addEventListener('click',function(){ showQR(currentQRUrl()); });
   $('qrclose').addEventListener('click',function(){ $('qrbox').classList.remove('open'); });
   $('qrbox').addEventListener('click',function(e){ if(e.target===$('qrbox')) $('qrbox').classList.remove('open'); });
-  $('qrcopy').addEventListener('click',function(){ try{ navigator.clipboard.writeText(location.href); $('qrcopy').textContent='Copied'; }catch(e){} });
+  $('qrcopy').addEventListener('click',function(){ try{ navigator.clipboard.writeText(qrUrlText||currentQRUrl()); $('qrcopy').textContent='Copied'; }catch(e){} });
   $('notifbtn').addEventListener('click',enableNotifications);
   $('rembtn').addEventListener('click',function(){ $('reminders').classList.add('open'); loadReminders(); });
   $('remback').addEventListener('click',function(){ $('reminders').classList.remove('open'); });
@@ -355,6 +422,22 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
     catch(e){ $('notifmsg').textContent='error: '+e.message; }
   });
   if('serviceWorker' in navigator){ try{ navigator.serviceWorker.register('./sw.js'); }catch(e){} }
-  if(token){ loadItems(); setInterval(function(){ if(!document.hidden && $('reminders').classList.contains('open')) loadReminders(); },30000); } else { loadItems().catch(function(){}); }
+  async function boot(){
+    var st={}; try{ st=await (await fetch(api+'phone/status')).json(); }catch(e){}
+    phoneListener=!!st.phone_listener;
+    if(phoneListener){
+      $('hostpanel').style.display='none';
+      if(phonePass){
+        if(await verifyPhonePass(phonePass)){ showApp(); loadItems(); return; }
+        phonePass=''; try{ localStorage.removeItem('invc.phone'); }catch(e){}
+      }
+      showGate('Enter the passphrase shown on the station /phone panel.');
+      return;
+    }
+    loadHost();
+    loadItems();
+    setInterval(function(){ if(!document.hidden){ loadHost(); if($('reminders').classList.contains('open')) loadReminders(); } },15000);
+  }
+  boot();
 })();
 </script></body></html>`

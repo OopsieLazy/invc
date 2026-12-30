@@ -47,6 +47,41 @@ type Server struct {
 	pushMu        sync.Mutex
 	push          *phonePush
 	DataDir       string
+
+	phoneMu     sync.RWMutex
+	phoneStatus func() PhoneHostInfo
+	phoneStart  func() (PhoneHostInfo, error)
+	phoneStop   func() error
+	phoneRotate func() (PhoneHostInfo, error)
+}
+
+// PhoneURL is one phone-reachable address shown in the station phone panel/QR.
+type PhoneURL struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
+// PhoneHostInfo is the loopback station view of the toggleable phone listener.
+type PhoneHostInfo struct {
+	Available  bool       `json:"available"`
+	Running    bool       `json:"running"`
+	Port       int        `json:"port,omitempty"`
+	TLS        bool       `json:"tls"`
+	URLs       []PhoneURL `json:"urls,omitempty"`
+	Passphrase string     `json:"passphrase,omitempty"`
+}
+
+// SetPhoneHost wires the toggleable phone connection manager (loopback only).
+func (s *Server) SetPhoneHost(status func() PhoneHostInfo, start func() (PhoneHostInfo, error), stop func() error, rotate func() (PhoneHostInfo, error)) {
+	s.phoneMu.Lock()
+	s.phoneStatus, s.phoneStart, s.phoneStop, s.phoneRotate = status, start, stop, rotate
+	s.phoneMu.Unlock()
+}
+
+func (s *Server) getPhoneHost() (status func() PhoneHostInfo, start func() (PhoneHostInfo, error), stop func() error, rotate func() (PhoneHostInfo, error)) {
+	s.phoneMu.RLock()
+	defer s.phoneMu.RUnlock()
+	return s.phoneStatus, s.phoneStart, s.phoneStop, s.phoneRotate
 }
 
 // New builds a Server with the given store.
