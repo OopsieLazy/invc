@@ -79,9 +79,9 @@ is no replica, merge, or offline fork.
      stable app-id (verify with `niri msg windows`, e.g. `invc`).
    - Kiosk launcher waits for health, opens the app window, and restarts the
      browser if it closes/crashes. It must not start a second server.
-3. **Scoped tokens (from M33) + phone auth**
-   - Linux kiosk and desktop use an admin/editor API token (ideally a dedicated
-     scoped token per client from M33); phone continues to use the separate
+3. **Scoped tokens (available from M33/v0.18.0) + phone auth**
+   - Linux kiosk and desktop use an admin/editor API token (dedicated scoped
+     token per client, managed with `invc token`); phone continues to use the separate
      phone-listener passphrase (`X-Invc-Phone`) and never receives the station
      token. Operator attribution (`who`) remains free attribution, not login.
 4. **Bootstrap/config**
@@ -95,7 +95,7 @@ Expected layout after cutover (user-level service keeps permissions simple):
 
 - Binary: `~/.local/bin/invc` (from the release `invc-linux-amd64` archive).
 - DB + data: `~/.config/invc/invc.db` (the shared Linux data dir default; or
-  `~/.local/share/invc/invc.db` if preferred ? one path, also in the unit).
+  `~/.local/share/invc/invc.db` if preferred — one path, also in the unit).
 - Env file: `~/.config/invc/invc.env` mode 0600 with `INVC_TOKEN=...`,
   `INVC_SERVER=...` optional client URL; never committed.
 - systemd user unit: `~/.config/systemd/user/invc.service` from hardened

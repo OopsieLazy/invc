@@ -181,6 +181,15 @@ func (s *SQLite) migrate(ctx context.Context) error {
 			 WHERE NOT EXISTS (SELECT 1 FROM item_locations l WHERE l.cid = i.cid)`); err != nil {
 			return err
 		}
+		hasRedo, err := hasCol(tx, "log", "redo")
+		if err != nil {
+			return err
+		}
+		if !hasRedo {
+			if _, err := tx.ExecContext(ctx, `ALTER TABLE log ADD COLUMN redo TEXT`); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.ExecContext(ctx, shelfTriggerSQL); err != nil {
 			return err
 		}
@@ -194,8 +203,8 @@ func (s *SQLite) migrate(ctx context.Context) error {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO meta(key,value) VALUES('schema_version','3')
-			 ON CONFLICT(key) DO UPDATE SET value=CASE WHEN CAST(value AS INTEGER) < 3 THEN '3' ELSE value END`); err != nil {
+			`INSERT INTO meta(key,value) VALUES('schema_version','4')
+			 ON CONFLICT(key) DO UPDATE SET value=CASE WHEN CAST(value AS INTEGER) < 4 THEN '4' ELSE value END`); err != nil {
 			return err
 		}
 		return nil
@@ -279,7 +288,7 @@ func (s *SQLite) seed(ctx context.Context) error {
 			}
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO meta(key,value) VALUES('schema_version','3'),('shop_name','')`); err != nil {
+			`INSERT INTO meta(key,value) VALUES('schema_version','4'),('shop_name','')`); err != nil {
 			return err
 		}
 		// Kept out of schema.sql because CREATE INDEX before the v2->v3 ALTER on
@@ -1562,6 +1571,11 @@ func appendLog(ctx context.Context, tx *sql.Tx, op, text string, cid *int64, und
 	// Who is doing this rides in the context, so every one of the call sites below gets
 	// it without being changed. Empty means nobody said, which is recorded as-is rather
 	// than guessed at.
+	// A fresh mutation starts a new history branch: stale redo snapshots from an
+	// undone future must never resurrect on top of it.
+	if _, err := tx.ExecContext(ctx, `UPDATE log SET redo=NULL WHERE redo IS NOT NULL`); err != nil {
+		return err
+	}
 	_, err := tx.ExecContext(ctx,
 		`INSERT INTO log(ts,op,text,cid,operator,undo) VALUES(?,?,?,?,?,?)`,
 		time.Now().UnixMilli(), op, text, cid, OperatorFrom(ctx), u)
@@ -1619,6 +1633,74 @@ func (s *SQLite) Log(ctx context.Context, q LogQuery) (Page[LogEntry], error) {
 	return page, err
 }
 
+// logPayload is the decoded JSON for undo and redo log payloads. Separate
+// fields may be populated depending on the op and direction; new fields are
+// additive so old undo payloads keep replaying.
+type logPayload struct {
+	CID              int64           `json:"cid"`
+	Delta            int             `json:"delta"`
+	Item             *Item           `json:"item"`
+	Before           *Item           `json:"before"`
+	From             int64           `json:"from"`
+	To               int64           `json:"to"`
+	Cids             []int64         `json:"cids"`
+	ReminderID       int64           `json:"id"`
+	ReminderAfter    *Reminder       `json:"reminderAfter"`
+	ReminderDoneAt   *int64          `json:"reminderDoneAt"`
+	AttachmentID     int64           `json:"attachmentID"`
+	AttachmentBefore *attachmentBlob `json:"attachmentBefore"`
+	AttachmentAfter  *attachmentBlob `json:"attachmentAfter"`
+	CompParent       int64           `json:"parent"`
+	CompChild        int64           `json:"child"`
+	CompBefore       int             `json:"compBefore"`
+	CompExisted      bool            `json:"compExisted"`
+	CompAfterQty     int             `json:"compAfterQty"`
+	CompAfterExisted bool            `json:"compAfterExisted"`
+
+	BuildTook []struct {
+		CID       int64          `json:"cid"`
+		Qty       int            `json:"qty"`
+		Locations []ItemLocation `json:"locations,omitempty"`
+		Primary   int            `json:"primary,omitempty"`
+	} `json:"buildTook"`
+	BuildStatus string `json:"buildStatus"`
+
+	Locations          []ItemLocation `json:"locations"`
+	LocationPrimary    int            `json:"primary"`
+	MergeKeepLocations []ItemLocation `json:"mergeKeepLocations"`
+	MergeDropLocations []ItemLocation `json:"mergeDropLocations"`
+	ProjCompGone       []projCompLink `json:"projCompGone"`
+	AltCID             int64          `json:"alt"`
+
+	CountBefore     int              `json:"countBefore"`
+	CountedAt       *int64           `json:"countedAt"`
+	PhotoBefore     *photoBlob       `json:"photoBefore"`
+	PhotoAfter      *photoBlob       `json:"photoAfter"`
+	BulkBefore      []Item           `json:"bulkBefore"`
+	BulkAfter       []Item           `json:"bulkAfter"`
+	ImportItems     []Item           `json:"importItems"`
+	ImportLocations []ItemLocation   `json:"importLocations"`
+	MergeKeepBefore *Item            `json:"mergeKeepBefore"`
+	MergeBom        []map[string]any `json:"mergeBom"` // legacy pre-0.1.1 payloads
+	MergeKeepBom    []mergeBomLine   `json:"mergeKeepBom"`
+	MergeDropBom    []mergeBomLine   `json:"mergeDropBom"`
+
+	PID             int64         `json:"pid"`
+	ProjBefore      *Project      `json:"projBefore"`
+	ProjAfter       *Project      `json:"projAfter"`
+	ProjGone        *Project      `json:"projGone"`
+	BomGone         []bomSnapshot `json:"bomGone"`
+	BomBefore       int           `json:"bomBefore"`
+	BomExisted      bool          `json:"bomExisted"`
+	BomRemoved      bool          `json:"bomRemoved"`
+	BomAfterQty     int           `json:"bomAfterQty"`
+	BomAfterExisted bool          `json:"bomAfterExisted"`
+
+	TokenID        int64        `json:"tokenID"`
+	TokenAfter     *apiTokenRow `json:"tokenAfter"`
+	TokenRevokedAt int64        `json:"tokenRevokedAt"`
+}
+
 // Undo reverses the most recent reversible mutation and marks it undone. Repeat to
 // walk further back. Every op that writes must have a case here — a missing one is a
 // silent data-loss bug, which is why the default arm is a hard error.
@@ -1637,58 +1719,20 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 			return err
 		}
 
-		var p struct {
-			CID              int64           `json:"cid"`
-			Delta            int             `json:"delta"`
-			Item             *Item           `json:"item"`
-			Before           *Item           `json:"before"`
-			From             int64           `json:"from"`
-			To               int64           `json:"to"`
-			Cids             []int64         `json:"cids"`
-			ReminderID       int64           `json:"id"`
-			AttachmentID     int64           `json:"attachmentID"`
-			AttachmentBefore *attachmentBlob `json:"attachmentBefore"`
-			CompParent       int64           `json:"parent"`
-			CompChild        int64           `json:"child"`
-			CompBefore       int             `json:"compBefore"`
-			CompExisted      bool            `json:"compExisted"`
-
-			BuildTook []struct {
-				CID       int64          `json:"cid"`
-				Qty       int            `json:"qty"`
-				Locations []ItemLocation `json:"locations,omitempty"`
-				Primary   int            `json:"primary,omitempty"`
-			} `json:"buildTook"`
-			BuildStatus string `json:"buildStatus"`
-
-			Locations          []ItemLocation `json:"locations"`
-			LocationPrimary    int            `json:"primary"`
-			MergeKeepLocations []ItemLocation `json:"mergeKeepLocations"`
-			MergeDropLocations []ItemLocation `json:"mergeDropLocations"`
-			ProjCompGone       []projCompLink `json:"projCompGone"`
-			AltCID             int64          `json:"alt"`
-
-			CountBefore     int              `json:"countBefore"`
-			PhotoBefore     *photoBlob       `json:"photoBefore"`
-			BulkBefore      []Item           `json:"bulkBefore"`
-			MergeKeepBefore *Item            `json:"mergeKeepBefore"`
-			MergeBom        []map[string]any `json:"mergeBom"` // legacy pre-0.1.1 payloads
-			MergeKeepBom    []mergeBomLine   `json:"mergeKeepBom"`
-			MergeDropBom    []mergeBomLine   `json:"mergeDropBom"`
-
-			PID        int64         `json:"pid"`
-			ProjBefore *Project      `json:"projBefore"`
-			ProjGone   *Project      `json:"projGone"`
-			BomGone    []bomSnapshot `json:"bomGone"`
-			BomBefore  int           `json:"bomBefore"`
-			BomExisted bool          `json:"bomExisted"`
-			BomRemoved bool          `json:"bomRemoved"`
-		}
+		var p logPayload
 		if err := json.Unmarshal([]byte(payload), &p); err != nil {
 			return fmt.Errorf("undo payload for log %d is unreadable: %w", e.ID, err)
 		}
+		redo, err := s.captureRedo(ctx, tx, e.Op, &p)
+		if err != nil {
+			return fmt.Errorf("capture redo for log %d (%s): %w", e.ID, e.Op, err)
+		}
 
 		switch e.Op {
+		case "token.add":
+			_, err = tx.ExecContext(ctx, `DELETE FROM api_tokens WHERE id=?`, p.TokenID)
+		case "token.revoke":
+			_, err = tx.ExecContext(ctx, `UPDATE api_tokens SET revoked_at=NULL WHERE id=?`, p.TokenID)
 		case "alt.add":
 			_, err = tx.ExecContext(ctx, `DELETE FROM item_alternates WHERE cid=? AND alt_cid=?`, p.CID, p.AltCID)
 		case "alt.del":
@@ -2011,8 +2055,11 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE log SET undone=1 WHERE id=?`, e.ID)
-		return err
+		if _, err = tx.ExecContext(ctx, `UPDATE log SET undone=1, redo=? WHERE id=?`, string(redo), e.ID); err != nil {
+			return err
+		}
+		e.Undone = true
+		return nil
 	})
 	return e, err
 }

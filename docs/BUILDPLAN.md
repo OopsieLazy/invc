@@ -5,19 +5,19 @@ audit. `docs/roadmap.md` records owner-approved milestones;
 this file records the ordered engineering phases, acceptance gates, effort and
 dependencies so another agent can pick up without chat history.
 
-**Current release line:** v0.17.0 (Go, command-first, single binary, SQLite; M33 next).
+**Current release line:** v0.18.0 (Go, command-first, single binary, SQLite; M34 next).
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
 ## Where we are now (updated 2026-12-30 · v0.17.0)
 
-Phases 0–6 and v1.0 slices M29–M32 are shipped: v0.17.0 is the current
+Phases 0–6 and v1.0 slices M29–M33 are shipped: v0.18.0 is the current
 release (single binary, pure-Go SQLite, station app, phone PWA/HTTPS toggle,
 attachments, labels/scan watch, multi-location stock, recursive BOM, alternates,
-project docs). Next is M33 (redo/rollback + scoped tokens/roles), then M34
-(custom fields/tags, metrics, hardening/CI) and planned M35 (Linux Arch/niri host
-+ Windows attached desktop + fullscreen kiosk, ADR 0027). See roadmap/ADR 0026 for
-the ordered v1.0 contract and known-issues for honest limits.
+project docs, redo/offline rollback/snapshots and scoped API tokens/roles). Next
+is M34 (custom fields/tags, metrics, hardening/CI), then planned M35 (Linux
+Arch/niri host + Windows attached desktop + fullscreen kiosk, ADR 0027). See
+roadmap/ADR 0026 for the ordered v1.0 contract and known-issues for honest limits.
 
 ## Phase 0 — Baseline (done, v0.1.0)
 
@@ -426,8 +426,11 @@ touching code.
   atomic semantics + schema v3 migration + exact undo; recursive
   project_components with cycle rejection/shared DAG/build undo; alternates/
   substitute parts; project docs/gallery attachments (allowlist/undo; no graph).
-- [ ] **P7.5 M33 Versioning/roles:** redo payloads, snapshots + offline rollback
-  with safety backup; hashed scoped API tokens + revocation + role guard.
+- [x] **P7.5 M33 Versioning/roles (done v0.18.0):** `log.redo` redo stack +
+  additive mutation branches; verified snapshots + offline rollback with
+  mandatory safety backup and WAL refusal; hashed scoped API tokens with
+  readonly/editor/admin roles, revocation/undo, role guards and token-name
+  attribution.
 - [ ] **P7.6 M34 Customization/observability/release:** custom_fields/item_fields/
   item_tags + search; metrics/access log + systemd hardening; committed UI tests
   + CI; release packaging + docs.

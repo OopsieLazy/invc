@@ -42,6 +42,21 @@ func (s *Server) runCommand(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("empty command"))
 		return
 	}
+	role := authInfoFrom(r.Context()).Role
+	if role == "readonly" {
+		writeErr(w, http.StatusForbidden, errors.New("readonly token cannot run commands"))
+		return
+	}
+	if role == "editor" {
+		fields := strings.Fields(input)
+		if len(fields) > 0 {
+			switch strings.ToLower(fields[0]) {
+			case "settings", "config", "update", "push-update", "backup", "snapshot", "snapshots", "rollback", "token", "tokens":
+				writeErr(w, http.StatusForbidden, errors.New("admin token required for "+fields[0]))
+				return
+			}
+		}
+	}
 	output, err := s.Commander.ExecuteCommand(r.Context(), input)
 	resp := map[string]any{"ok": err == nil, "output": output}
 	if err != nil {

@@ -210,6 +210,16 @@ type PushSubscription struct {
 	CreatedAt int64  `json:"created_at,omitempty"`
 }
 
+// APIToken is a named, scoped API credential. The token secret and its hash
+// are never included in listings; the secret is shown once at creation.
+type APIToken struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Role      string `json:"role"` // readonly | editor | admin
+	CreatedAt int64  `json:"created_at"`
+	RevokedAt *int64 `json:"revoked_at,omitempty"`
+}
+
 // Stats is the home-screen summary. It is computed by the database with aggregate
 // queries, never by walking rows in Go.
 type Stats struct {
@@ -274,6 +284,7 @@ type Store interface {
 	// history
 	Log(ctx context.Context, q LogQuery) (Page[LogEntry], error)
 	Undo(ctx context.Context) (LogEntry, error)
+	Redo(ctx context.Context) (LogEntry, error)
 
 	// build
 	BuildProject(ctx context.Context, pid int64, partial bool) (int, []BomLine, error)
@@ -310,6 +321,12 @@ type Store interface {
 	PushSubscriptions(ctx context.Context) ([]PushSubscription, error)
 	SavePushSubscription(ctx context.Context, sub PushSubscription) error
 	DeletePushSubscription(ctx context.Context, endpoint string) error
+
+	// scoped API tokens (M33)
+	APITokens(ctx context.Context) ([]APIToken, error)
+	CreateAPIToken(ctx context.Context, name, role string) (APIToken, string, error)
+	RevokeAPIToken(ctx context.Context, id int64) error
+	AuthenticateToken(ctx context.Context, raw string) (APIToken, error)
 
 	// Backup writes a consistent copy of the whole database to destPath, safe to take
 	// while the shop is using it.

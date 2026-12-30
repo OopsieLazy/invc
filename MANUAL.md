@@ -209,7 +209,8 @@ searches still work.
 | `alternate <C-ID>` / `alternate add\|rm <C-ID> <alt C-ID>` | list/add/remove substitute parts (undoable) |
 | `edit <C-ID> field=value ...` | edit `name, bin, qty, min, value, pkg, part, supplier, source, link, notes` (`field value` pairs also accepted) |
 | `del <C-ID>` Â· `rm` Â· `delete` | delete; `undo` restores the same C-ID and fields |
-| `undo` Â· `u` | reverse the most recent reversible mutation |
+| `undo` (`u`) | reverse the most recent reversible mutation |
+| `redo` | reapply the most recent undone mutation (a new mutation clears redo) |
 | `who [name]` Â· `who -` | show/set/clear the attribution name (saved in client config, not a password) |
 | `recent [n]` Â· `recent by <name>` Â· `recent <C-ID>` | activity log, newest first (max 1000 per call) |
 | `set dept <0-9> <label>` Â· `set section <code> <label\|->` | rename departments/sections; clearing a non-empty section is refused |
@@ -243,6 +244,28 @@ code is two digits like `15`).
 Quote multi-word project names as a single argument to `project add/rm/rename/note`;
 `project <name>` accepts the remaining words joined.
 
+### History, snapshots and scoped API tokens
+
+`undo` and `redo` walk the log linearly: a new mutation after an undo clears
+stale redo snapshots so an old branch can never resurrect over new work. `redo`
+re-applies the oldest undone entry (the reverse of the last undo).
+
+Snapshots are verified SQLite copies under `DataDir/snapshots/` with JSON
+sidecars (SHA-256, byte size, schema version). `rollback` is intentionally
+offline: stop the station/close INVC, confirm `--yes`, and run it on the machine
+holding the database (`invc -db <path> rollback <snapshot> --yes`). It refuses
+when `-wal`/`-shm`/`-journal` exist, takes a verified safety backup first, and
+verifies the restored file. The HTTP API exposes admin snapshot list/create/verify
+but returns 409 for online rollback.
+
+Scoped API tokens are for shared hosting/desktop clients: static `--token` stays
+admin; `token add <name> --role readonly|editor|admin` prints an `invc_...`
+secret once. `readonly` is GET/head only, `editor` writes data except admin
+operations (tokens, snapshots/rollback, update push, meta writes, phone host
+controls, station quit, admin CLI commands via `/command`), `admin` does
+everything. Requests without `X-INVC-Operator` are attributed to the scoped
+token name; revocation is immediate and undoable.
+
 ### Multi-location stock and subassemblies
 
 An item can live in several bins at once: `items.qty` is the total and
@@ -273,6 +296,9 @@ attachments remain visible in station inspector and `/phone`).
 | `tutorial` | short guided tour of the everyday workflow |
 | `export [file]` Â· `export -` | write CSV (`cid,name,bin,qty,min,value,pkg,part,supplier,source,link,notes`) to a file or stdout. Text cells starting `= + - @` (or tab/CR) are prefixed with `'` to prevent spreadsheet formula injection; a literal leading apostrophe is doubled; `import` reverses this losslessly. |
 | `backup [file.db]` | consistent SQLite `VACUUM INTO` copy; safe while in use. With no path, writes `<db>-backup-YYYYMMDD-HHMMSS.db` beside the database and verifies it with `PRAGMA integrity_check` (removes the copy if verification fails). Local station only. |
+| `snapshot [name]` / `snapshots` / `snapshot verify <name\|file>` | create/list/verify SHA-256 + integrity-checked snapshots in `DataDir/snapshots/` |
+| `rollback <snapshot> [--yes]` | **offline** restore (main intercepts before opening SQLite): requires `--yes`, refuses if station WAL/SHM/journal sidecars exist, verifies snapshot, writes a mandatory verified `safety-*.db` backup, swaps the database atomically and verifies the restored DB; must run on the database host |
+| `token [list]` / `token add <name> [--role readonly\|editor\|admin]` / `token revoke <id>` | manage scoped API tokens (secret shown once; readonly/editor/admin roles; revoke undoable) |
 | `db` | print the database path (or server URL in remote mode) |
 | `doctor` | report duplicate normalized names and messy names/bins, with a ready-made `merge` line |
 | `merge <keep C-ID> <drop C-ID>` | fold duplicate into survivor: add qty, keep max min, fill blanks, repoint BOM; one undo restores both |

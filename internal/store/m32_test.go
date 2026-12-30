@@ -453,7 +453,7 @@ func TestM32AlternatesProjectDocsAndMigration(t *testing.T) {
 		t.Fatalf("reopen/migrate: %v", err)
 	}
 	defer reopened.Close()
-	if v, _ := reopened.Meta(ctx, "schema_version"); v != "3" {
+	if v, _ := reopened.Meta(ctx, "schema_version"); v != "4" {
 		t.Fatalf("schema_version after migration = %q", v)
 	}
 	ga := locMap(t, reopened, ctx, a.CID)

@@ -18,10 +18,26 @@ and verified update pushes.
 
 | header | purpose |
 | --- | --- |
-| `X-INVC-Token: <token>` (or `Authorization: Bearer <token>`) | required for API calls when `--token` is set; loopback is exempt unless `--require-key`; `/api/v1/update` always requires it |
-| `X-INVC-Operator: <name>` | optional attribution recorded on mutations (`who` claim, not auth) |
+| `X-INVC-Token: <token>` (or `Authorization: Bearer <token>`) | static `--token` (admin) or a scoped `invc_...` token. Required for API calls when auth is configured; loopback is exempt unless `--require-key`; `/api/v1/update` always requires the credential. Invalid/revoked presented tokens return 401 even on loopback |
+| `X-INVC-Operator: <name>` | optional attribution recorded on mutations (`who` claim, not auth); if omitted, scoped tokens attribute to the token name |
 | `Origin` | browser writes must match the Host header or are refused (non-browser clients omit it) |
 | `Content-Type: application/json` | JSON bodies |
+
+**Token roles (M33):** static `--token` is `admin`. Scoped tokens created with
+`invc token add <name> --role readonly|editor|admin` are stored as SHA-256 hashes
+and show the secret once at creation:
+
+- `readonly`: GET/HEAD API reads only (no writes, no `/command`).
+- `editor`: data writes (items, stock, build, projects, attachments, undo/redo,
+  etc.) except admin operations: token management, snapshots/rollback, update
+  push, `PUT /api/v1/meta/*`, phone host controls, push test, station quit, and
+  admin CLI commands through `/command` (`settings`, `config`, `update`,
+  `backup`, `snapshot*`, `rollback`, `token*`, `push-update`).
+- `admin`: everything, including `/api/v1/update` and token/snapshot APIs.
+
+Revoking a token (`DELETE /api/v1/tokens/{id}`) takes effect on the next request;
+`undo` restores it because token mutations are undoable. Phone access still uses
+the separate phone listener passphrase, never the station token.
 
 Requests from non-private addresses are refused with `403` unless
 `--open-to-internet`; Tailscale (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`), RFC1918 and
@@ -140,7 +156,7 @@ curl -s -X POST "$BASE/api/v1/items/1/qty" -H "X-INVC-Token: $TOKEN" \
 | PUT | `/api/v1/projects/{pid}/components/{child}` | `{qty}` add/update subassembly (cycles/self rejected) |
 | DELETE | `/api/v1/projects/{pid}/components/{child}` | remove link (undo restores) |
 | GET | `/api/v1/projects/{pid}/docs` | project docs/gallery attachments metadata (no blobs) |
-| POST | `/api/v1/projects/{pid}/docs` | `{name,mime,data:base64}` (allowlist/8 MiB) ? 201; download/delete via `/api/v1/attachments/{id}` |
+| POST | `/api/v1/projects/{pid}/docs` | `{name,mime,data:base64}` (allowlist/8 MiB) → 201; download/delete via `/api/v1/attachments/{id}` |
 
 ### Log, undo, meta
 
@@ -148,6 +164,14 @@ curl -s -X POST "$BASE/api/v1/items/1/qty" -H "X-INVC-Token: $TOKEN" \
 | --- | --- | --- |
 | GET | `/api/v1/log?limit=20&offset=0&by=dave&cid=1` | `{rows,total}` newest first |
 | POST | `/api/v1/undo` | reverses newest reversible log entry → `{undone:true, entry}` or `{undone:false, reason}` |
+| POST | `/api/v1/redo` | reapplies oldest undone entry with a redo snapshot ? `{redone:true, entry}` or `{redone:false, reason}` |
+| GET | `/api/v1/tokens` | admin: token metadata list (never secrets/hashes) |
+| POST | `/api/v1/tokens` | admin `{name,role}` ? 201 metadata plus `secret` shown once |
+| DELETE | `/api/v1/tokens/{id}` | admin revoke; undo restores |
+| GET | `/api/v1/snapshots` | admin: verified snapshot metadata list from DataDir/snapshots |
+| POST | `/api/v1/snapshots` | admin `{name?}` ? 201 new verified snapshot (SHA-256/schema sidecar) |
+| POST | `/api/v1/snapshots/verify` | admin `{ref}` ? verify checksum + SQLite integrity/schema |
+| POST | `/api/v1/rollback` | admin: 409 offline-only instructions (stop station and run `invc rollback` locally) |
 | GET | `/api/v1/meta/{key}` | `{key, value}` |
 | PUT | `/api/v1/meta/{key}` | `{value}` |
 

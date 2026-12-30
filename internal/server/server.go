@@ -9,6 +9,7 @@
 package server
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
@@ -168,7 +169,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Order: recovery -> security headers -> network guard -> rate limit ->
 	// same-origin -> auth -> operator context -> handler.
-	return s.recoverer(s.headers(s.privateOnly(s.rateLimit(s.sameOrigin(s.auth(s.operator(h)))))))
+	return s.recoverer(s.headers(s.privateOnly(s.rateLimit(s.sameOrigin(s.auth(s.operator(s.authorize(h))))))))
 }
 
 // isAppPath reports whether an unprefixed request belongs to this app (used when
@@ -335,33 +336,118 @@ func parseOrigin(origin string) (string, error) {
 	return rest, nil
 }
 
+type authInfo struct {
+	Role      string
+	TokenName string
+}
+
+type authInfoKey struct{}
+
+func authInfoFrom(ctx context.Context) authInfo {
+	if v, ok := ctx.Value(authInfoKey{}).(authInfo); ok {
+		return v
+	}
+	return authInfo{Role: "readonly"}
+}
+
+// apiSubpath returns the path after /api/v1/ (or /api/), independent of the
+// configured base path, for role checks.
+func apiSubpath(path string) string {
+	if i := strings.Index(path, "/api/v1/"); i >= 0 {
+		return path[i+len("/api/v1/"):]
+	}
+	if i := strings.Index(path, "/api/"); i >= 0 {
+		return path[i+len("/api/"):]
+	}
+	return path
+}
+
 func (s *Server) auth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.Token == "" {
-			next.ServeHTTP(w, r)
-			return
-		}
-		// API and update endpoints require the key; the scan page itself contains
-		// no data and asks for the key before calling the API.
 		isAPI := strings.HasPrefix(r.URL.Path, "/api/") || strings.Contains(r.URL.Path, "/api/")
 		if !isAPI {
 			next.ServeHTTP(w, r)
 			return
 		}
-		always := s.RequireKey || strings.HasSuffix(r.URL.Path, "/api/v1/update")
-		exempt := false
-		if !always {
+		presented := strings.TrimSpace(r.Header.Get("X-INVC-Token"))
+		if presented == "" {
+			presented = bearer(r.Header.Get("Authorization"))
+		}
+		role, tokName := "", ""
+		if presented != "" {
+			if s.Token != "" && tokenOK(s.Token, presented) {
+				role = "admin"
+			} else if t, err := s.St.AuthenticateToken(r.Context(), presented); err == nil {
+				role, tokName = t.Role, t.Name
+			}
+			if role == "" {
+				writeErr(w, http.StatusUnauthorized, errors.New("invalid or revoked bearer token"))
+				return
+			}
+		} else {
+			// No credentials were presented: preserve the historical loopback
+			// exemption, and allow an unconfigured station. A running station with
+			// --require-key always demands a credential.
+			loop := false
 			if ip := clientIP(r); ip != nil && ip.IsLoopback() {
-				exempt = true
+				loop = true
+			}
+			always := s.RequireKey || strings.HasSuffix(strings.TrimRight(r.URL.Path, "/"), "/api/v1/update")
+			if s.Token == "" {
+				role = "admin"
+			} else if !always && loop {
+				role = "admin"
+			}
+			if role == "" {
+				writeErr(w, http.StatusUnauthorized, errors.New("this station needs a key"))
+				return
 			}
 		}
-		if !exempt && !tokenOK(s.Token, r.Header.Get("X-INVC-Token")) &&
-			!tokenOK(s.Token, bearer(r.Header.Get("Authorization"))) {
-			writeErr(w, http.StatusUnauthorized, errors.New("this station needs a key"))
+		ctx := context.WithValue(r.Context(), authInfoKey{}, authInfo{Role: role, TokenName: tokName})
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func (s *Server) authorize(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		role := authInfoFrom(r.Context()).Role
+		if role == "admin" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if role != "readonly" && role != "editor" {
+			writeErr(w, http.StatusForbidden, errors.New("unknown token role"))
+			return
+		}
+		if adminRoute(r) {
+			writeErr(w, http.StatusForbidden, errors.New("admin token required for this operation"))
+			return
+		}
+		if role == "readonly" && r.Method != http.MethodGet && r.Method != http.MethodHead {
+			writeErr(w, http.StatusForbidden, errors.New("readonly token can only read"))
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func adminRoute(r *http.Request) bool {
+	sub := apiSubpath(r.URL.Path)
+	switch {
+	case strings.HasPrefix(sub, "tokens"), strings.HasPrefix(sub, "snapshots"), strings.HasPrefix(sub, "rollback"):
+		return true
+	case sub == "phone/host" || strings.HasPrefix(sub, "phone/host/"):
+		return true
+	case sub == "station/quit":
+		return true
+	case sub == "push/test":
+		return true
+	case strings.HasPrefix(sub, "meta/") && r.Method != http.MethodGet && r.Method != http.MethodHead:
+		return true
+	case sub == "update" && r.Method != http.MethodGet && r.Method != http.MethodHead:
+		return true
+	}
+	return false
 }
 
 func bearer(h string) string {
@@ -383,7 +469,13 @@ func tokenOK(want, got string) bool {
 
 func (s *Server) operator(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if who := r.Header.Get("X-INVC-Operator"); who != "" {
+		who := r.Header.Get("X-INVC-Operator")
+		if who == "" {
+			if ai := authInfoFrom(r.Context()); ai.TokenName != "" {
+				who = ai.TokenName
+			}
+		}
+		if who != "" {
 			r = r.WithContext(store.WithOperator(r.Context(), who))
 		}
 		next.ServeHTTP(w, r)

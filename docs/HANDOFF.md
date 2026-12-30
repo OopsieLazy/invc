@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-30 (v0.17.0 M32 multi-location/BOM/alternates/project docs; M33?M34 next; Linux Arch/niri host plan ADR 0027)
+**Last updated:** 2026-12-30 (v0.18.0 M33 redo/snapshots/offline rollback/scoped tokens + audit cleanup; M34 next; Linux Arch/niri host plan ADR 0027)
 
 ## What exists and works
 
@@ -868,7 +868,7 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - M31 marked complete; queue continues M32 multi-bin/BOM, M33 redo/rollback/
   roles, M34 custom fields/metrics/CI.
 
-## v0.17.0 ? M32 multi-location / recursive BOM / alternates / project docs (2026-12-30)
+## v0.17.0 — M32 multi-location / recursive BOM / alternates / project docs (2026-12-30)
 
 - `internal/store/locations.go` + schema v3: `item_locations` source for split
   stock, triggers maintain shelf_counts from location rows, migration seeds
@@ -899,6 +899,43 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   Serve HTTPS, Linux fullscreen kiosk via niri spawn/window-rule, Windows
   `invc.exe` `station --attach` remote app window, migration/rollback and
   tests. Needs M33/M34 first per roadmap.
+
+## v0.18.0 — M33 redo/rollback + scoped tokens/roles + audit cleanup (2026-12-30)
+
+- Audit cleanup commit `06ee847`: fixed duplicate v0.16 CHANGELOG header and
+  literal `?` separators; refreshed stale roadmap/BUILDPLAN/ARCHITECTURE/hosting
+  status; removed dead `os` guard in cli/items.go; fixed stale Stats comment;
+  made phoneLogin passphrase compare constant-time; literal prose `?` fixes.
+  Full audit note: `docs/reviews/2026-12-30-v017-audit-m33.md`.
+- Schema v4: `log.redo`, `api_tokens(id,name,role,token_hash,created_at,
+  revoked_at)`; migration adds redo column/creates table; schema_version 4.
+- Store: `logPayload` refactor; `Undo` captures post-mutation state via
+  `captureRedo` before reversing and stores `log.redo`; `Redo` reapplies oldest
+  undone redo snapshot; `appendLog` clears stale redo snapshots on new mutation.
+  Covers all undoable ops. `store/tokens.go`: APIToken list/create/revoke/
+  authenticate (SHA-256 hash only, secret shown once, undo/redo).
+  `store/snapshots.go`: verified snapshots with sidecar metadata, offline
+  rollback with WAL/SHM/journal refusal + mandatory verified safety backup +
+  atomic replace/verification/auto-restore.
+- Server: auth resolves static admin or scoped tokens; role guard middleware
+  (`readonly` GET/HEAD only, `editor` data writes except admin routes/commands,
+  `admin` all); token name attribution fallback; routes `/redo`, `/tokens`,
+  `/snapshots`, `/snapshots/verify`, `/rollback` (409 offline instructions).
+- CLI: `redo`, `token [list|add|revoke]`, `snapshot [name]|list|verify`,
+  `snapshots`, offline `rollback` intercept in main before Store open; help and
+  /app palette updated. Remote Store Methods for Redo + token admin; snapshots
+  CLI local-station only + admin API.
+- Tests: store `TestM33RedoBasicsAndBranching`,
+  `TestM33RedoLocationsBuildCountMergeAndDelete`,
+  `TestM33RedoProjectsExtrasImportsAndTokens`,
+  `TestM33RedoDeleteBranchesAndLegacyImport`,
+  `TestM33SnapshotsVerifyAndOfflineRollback`; server
+  `TestM33ScopedTokensRolesAndAudit`; CLI
+  `TestM33CLIRedoTokenSnapshotAndRollback`. Full Go gate PASS.
+- Build v0.18.0 (6 binaries+6 zips+SHA256SUMS); live station restarted on
+  v0.18.0 (health + schema 4 + /app redo smoke checked); M34 (custom fields/tags,
+  metrics/access log, systemd hardening, committed Playwright/CI, release docs)
+  is next; M35 Linux/niri plan waits in ADR 0027.
 
 ## Next step
 

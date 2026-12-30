@@ -119,12 +119,20 @@ func (a *App) Exec(args []string) error {
 		return a.cmdSplit(rest)
 	case "alternate", "alternates", "alt":
 		return a.cmdAlternate(rest)
+	case "token", "tokens":
+		return a.cmdToken(rest)
+	case "snapshot", "snapshots":
+		return a.cmdSnapshot(rest)
+	case "rollback":
+		return errors.New("rollback is offline-only: stop the station and run `invc -db <db> rollback <snapshot> --yes`")
 	case "edit":
 		return a.cmdEdit(rest)
 	case "del", "rm", "delete":
 		return a.cmdDelete(rest)
 	case "undo", "u":
 		return a.cmdUndo()
+	case "redo":
+		return a.cmdRedo()
 	case "recent", "log":
 		return a.cmdRecent(rest)
 	case "who", "iam":
@@ -511,6 +519,7 @@ func (a *App) help() {
 	a.println("  edit <C-ID> field=value  change name/bin/qty/min/value/pkg/part/supplier/notes")
 	a.println("  del <C-ID>               delete (undo puts it back with the same C-ID)")
 	a.println("  undo                     reverse the last change")
+	a.println("  redo                     reapply the last undone change")
 	a.println("  recent [by <name>] [n]   activity log")
 	a.println("")
 	a.println("Projects:")
@@ -528,6 +537,8 @@ func (a *App) help() {
 	a.println("  cost: edit <C-ID> cost=12.50 or add ... --cost 12.50 (report valuation)")
 	a.println("  labels [scope] [--items] [--barcode qr|code128|both] [--size WxH] [-o file.html] | scan [--watch] <code>")
 	a.println("  db | who <name|-> | config server <url>")
+	a.println("  token [list] | token add <name> [--role readonly|editor|admin] | token revoke <id>")
+	a.println("  snapshot [name] | snapshots | snapshot verify <name> | rollback <name> --yes (offline)")
 	a.println("  settings [list|get <key>|set <key> <value>]  names, departments, UI tokens")
 	a.println("")
 	a.println("Updates and hosting:")

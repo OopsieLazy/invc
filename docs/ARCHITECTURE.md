@@ -135,13 +135,15 @@ page, other CLI devices, and verified software updates.
   variables, prompt, title and page size. `ui.prompt` defaults to the template
   `{operator}@{shop}>` (placeholders `{operator}`/`{user}`/`{name}` and
   `{shop}`/`{station}`/`{host}`; blank names fall back to `invc`/`shop`).
-- **SQLite schema v3 (v0.17.0):** v2 added
+- **SQLite schema v4 (v0.18.0):** v2 added
   `items.cost_cents INTEGER NOT NULL DEFAULT 0` for reports (component `value`
   remains the electrical text); v3 adds `item_locations(cid,bin,qty)` seeded
   from each legacy single bin, derives `shelf_counts` triggers from physical
   locations, adds `attachments.pid` for project docs and `item_alternates`,
-  and adds `project_components` subassembly links. Startup migrations are
-  idempotent and transactional; `meta.schema_version` is 3.
+  and adds `project_components` subassembly links; v4 adds `log.redo` for the
+  redo stack and `api_tokens(id,name,role,token_hash,created_at,revoked_at)`
+  (SHA-256 hashes only). Startup migrations are idempotent and transactional;
+  `meta.schema_version` is 4.
   Legacy import (`import legacy`) parses old INVOS JSON envelopes client-side into
   `Store.ImportLegacyItems`, which preserves explicit C-IDs only into an empty
   inventory in one transaction/log/undo entry.
@@ -176,8 +178,24 @@ page, other CLI devices, and verified software updates.
   multi-tenant SaaS (separate databases per tenant, not a rewrite of callers),
   but that is not planned for the shop product. Prefer SQLite until measurements
   on a real multi-writer/high-availability workload justify the new failure mode.
-- `log` is unbounded and doubles as the audit trail and undo stack. `undo` finds the
-  newest reversible un-undone entry and replays its JSON payload in one transaction.
+- `log` is unbounded and doubles as the audit trail and undo/redo stack. `undo`
+  finds the newest reversible un-undone entry, captures the current post-mutation
+  state into `log.redo`, and replays the undo payload in one transaction. `redo`
+  finds the oldest undone entry carrying a redo snapshot and reapplies it; any
+  new mutation clears stale redo snapshots. `appendLog` is still the only write
+  path to history, so replay coverage is enforced by the undo/redo switches.
+- **Snapshots/rollback:** `store/snapshots.go` writes verified copies using
+  `Store.Backup` into `DataDir/snapshots/` with JSON sidecars (SHA-256, bytes,
+  schema version). Offline rollback is intercepted by `cmd/invc/main.go` before
+  SQLite opens: it refuses `-wal`/`-shm`/`-journal` sidecars, verifies the
+  snapshot, writes a verified `safety-*.db`, swaps the file atomically, and
+  verifies the restored database (auto-restoring the safety copy on failure).
+- **Roles:** HTTP auth accepts static `--token` as admin or scoped `invc_...`
+  tokens looked up by SHA-256 hash (revoked/unknown -> 401). `readonly` allows
+  GET/HEAD only, `editor` allows data writes except admin routes/commands, and
+  `admin` allows everything; token names provide operator attribution fallback.
+  Phone listener passphrase auth remains separate and injects the station token
+  internally only for the phone proxy.
 - `backup` runs `VACUUM INTO` into a hidden temp sibling, verifies
   `integrity_check`, and atomically renames to the final path so a watcher never
   sees a partial or unverified backup.

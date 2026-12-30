@@ -5,8 +5,12 @@ week" unless listed in `roadmap.md`.
 
 - **`who`/operator is attribution, not authentication.** Anyone can claim any name;
   the log answers "who said they took it", not proof.
-- **One shared token, no accounts or permissions.** Everyone who can reach the store
-  can edit. Keep it on loopback + proxy auth for a real shared host.
+- **Scoped API tokens, still no user accounts/login.** `--token` is admin and
+  `token add <name> --role readonly|editor|admin` creates hashed scoped tokens
+  (secret shown once; revoke undoable). `who`/`X-INVC-Operator` remains
+  attribution, not authentication; there are no per-user passwords/sessions,
+  no token expiry, and a token holder can still claim any operator name via the
+  header. Phone access uses its own passphrase on the separate phone listener.
 - **Database not encrypted at rest.** Ordinary SQLite file; protect the file.
 - **Update push is code execution for token holders.** The token must stay secret.
   Checksum/version checks prevent accidental/corrupt installs, not a malicious
@@ -17,6 +21,20 @@ week" unless listed in `roadmap.md`.
   listener, spawns the new binary with the same arguments, and exits. Under systemd
   use `--exit-on-update` with `Restart=always` (see `deploy/invc.service`) so the
   service manager starts the new binary instead of a child in a stopping unit.
+- **M33 history/snapshot limits:** `redo` captures the post-mutation state before
+  an undo and stores it in `log.redo` (large bulk imports can therefore make a
+  large redo payload while undone); any new mutation (including token audit
+  entries) clears remaining redo snapshots, and older undone entries with no
+  captured redo cannot be redone. Snapshots are full unencrypted SQLite copies
+  under `DataDir/snapshots/` with SHA-256/schema JSON sidecars; there is no
+  automatic snapshot pruning/encryption, and `rollback` is offline-only: it
+  refuses when `-wal`/`-shm`/`-journal` sidecars exist (station must be stopped),
+  requires `--yes`, takes a verified `safety-*.db` backup and replaces the file
+  atomically. The API deliberately returns 409 for rollback. A snapshot can
+  restore an older schema (next open migrates forward). Scoped tokens have no
+  expiry; `readonly` cannot use `POST /api/v1/command`, `editor` is blocked from
+  admin routes and admin CLI commands, and invalid presented tokens are rejected
+  even from loopback. Static `--token` remains admin.
 - **No offline remote mode.** Remote CLI mode requires reachability to the station.
   Local station mode works fully offline. There is deliberately no local replica
   merge (the old fingerprint-skip sync bug is documented in `docs/sync.md`).

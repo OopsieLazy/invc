@@ -34,11 +34,18 @@ invc -db /srv/invc/invc.db serve \
 | `--open-to-internet` | leave off; it removes the public-address refusal |
 | token storage | environment/config file with restrictive permissions; never commit it |
 
-`--token` is a door lock, not a user system. It decides whether a caller enters,
-never who they are. Use `--require-key` plus the host proxy's own auth/access rules
-for a multi-app box. Update push (`POST /api/v1/update`) is token-only and is the
-most powerful endpoint (it installs a binary); the route always requires the token
-even from loopback.
+`--token` stays the admin credential. For per-device/clients use scoped tokens
+(v0.18.0): `invc token add laptop --role editor` (or `readonly` for dashboards,
+`admin` for automation), shown once and stored only as SHA-256 hashes; revoke with
+`invc token revoke <id>` (undoable). These are still shared door keys with a role,
+not user accounts; `X-INVC-Operator`/`who` remains attribution. Use
+`--require-key` plus the host proxy's auth/access rules for a multi-app box.
+Update push (`POST /api/v1/update`) is admin-only and is the most powerful endpoint
+(it installs a binary); the route always requires a credential even from loopback.
+Take verified snapshots with `invc snapshot [name]` (stored under
+`DataDir/snapshots/`); rollback is deliberately offline (`invc -db <db> rollback
+<name> --yes` with the station stopped and no WAL/SHM sidecars; it writes a
+verified safety backup first).
 
 ## Caddy example (path-preserving)
 

@@ -477,6 +477,20 @@ func (s *Store) Undo(ctx context.Context) (store.LogEntry, error) {
 	return out.Entry, nil
 }
 
+func (s *Store) Redo(ctx context.Context) (store.LogEntry, error) {
+	var out struct {
+		Redone bool           `json:"redone"`
+		Entry  store.LogEntry `json:"entry"`
+	}
+	if err := s.do(ctx, http.MethodPost, "redo", nil, map[string]any{}, &out); err != nil {
+		return store.LogEntry{}, err
+	}
+	if !out.Redone {
+		return store.LogEntry{}, store.ErrNotFound
+	}
+	return out.Entry, nil
+}
+
 func (s *Store) ProjectComponents(ctx context.Context, pid int64) ([]store.ProjectComponent, error) {
 	var out []store.ProjectComponent
 	err := s.do(ctx, http.MethodGet, "projects/"+strconv.FormatInt(pid, 10)+"/components", nil, nil, &out)
@@ -632,6 +646,30 @@ func (s *Store) PhotoIDs(ctx context.Context) ([]int64, error) {
 
 // Backup is deliberately local-only: writing a server-consistent copy must run
 // on the machine that owns the SQLite file.
+func (s *Store) APITokens(ctx context.Context) ([]store.APIToken, error) {
+	var out []store.APIToken
+	err := s.do(ctx, http.MethodGet, "tokens", nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) CreateAPIToken(ctx context.Context, name, role string) (store.APIToken, string, error) {
+	var out struct {
+		store.APIToken
+		Secret string `json:"secret"`
+	}
+	err := s.do(ctx, http.MethodPost, "tokens", nil,
+		map[string]string{"name": name, "role": role}, &out)
+	return out.APIToken, out.Secret, err
+}
+
+func (s *Store) RevokeAPIToken(ctx context.Context, id int64) error {
+	return s.do(ctx, http.MethodDelete, "tokens/"+strconv.FormatInt(id, 10), nil, nil, nil)
+}
+
+func (s *Store) AuthenticateToken(ctx context.Context, raw string) (store.APIToken, error) {
+	return store.APIToken{}, errors.New("token authentication must run on the station store")
+}
+
 func (s *Store) Backup(ctx context.Context, destPath string) error {
 	return errors.New("backup must be run on the station holding the database")
 }

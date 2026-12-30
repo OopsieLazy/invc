@@ -67,6 +67,14 @@ func (s *Server) routes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/v1/log", s.listLog)
 	mux.HandleFunc("POST /api/v1/undo", s.undo)
+	mux.HandleFunc("POST /api/v1/redo", s.redo)
+	mux.HandleFunc("GET /api/v1/tokens", s.listTokens)
+	mux.HandleFunc("POST /api/v1/tokens", s.createToken)
+	mux.HandleFunc("DELETE /api/v1/tokens/{id}", s.revokeToken)
+	mux.HandleFunc("GET /api/v1/snapshots", s.listSnapshots)
+	mux.HandleFunc("POST /api/v1/snapshots", s.createSnapshot)
+	mux.HandleFunc("POST /api/v1/snapshots/verify", s.verifySnapshot)
+	mux.HandleFunc("POST /api/v1/rollback", s.rollbackUnavailable)
 	mux.HandleFunc("GET /api/v1/meta/{key}", s.getMeta)
 	mux.HandleFunc("PUT /api/v1/meta/{key}", s.putMeta)
 
@@ -791,6 +799,19 @@ func (s *Server) undo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"undone": true, "entry": e})
+}
+
+func (s *Server) redo(w http.ResponseWriter, r *http.Request) {
+	e, err := s.St.Redo(r.Context())
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusOK, map[string]any{"redone": false, "reason": "nothing left to redo"})
+		return
+	}
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"redone": true, "entry": e})
 }
 
 func (s *Server) getMeta(w http.ResponseWriter, r *http.Request) {

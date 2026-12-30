@@ -1,11 +1,12 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-30 · v0.17.0):** command-first Go/SQLite
+> **WHERE WE ARE (updated 2026-12-30 · v0.18.0):** command-first Go/SQLite
 > inventory terminal through **v0.17.0**. Shipped since v0.10.0: M29 data
 > interchange/valuation/tutorial, M30 phone PWA + toggleable HTTPS/passphrase/QR/
 > notifications, M31 attachments + Code128 labels + scan watch, M32 multi-location
-> stock, recursive BOM/subassemblies, alternates and project docs. M33
-> (redo/rollback/roles) is next; M34 (custom fields/metrics/CI) follows; M35 is
+> stock, recursive BOM/subassemblies, alternates and project docs; M33 adds
+> redo, verified snapshots/offline rollback and scoped API tokens/roles. M34
+> (custom fields/metrics/CI) is next; M35 is
 > the planned Linux Arch/niri host plus Windows attached desktop/kiosk
 > (`decisions/0027-linux-niri-host-multi-client.md`). Node graph remains excluded;
 > ML Scan Identifier is gated on owner approval; native Windows service/code
@@ -318,9 +319,19 @@ node graph/visual fluff. Methodology + senior audit:
     gallery attachments (`project doc`, `/projects/{pid}/docs`, allowlist/8 MiB,
     undo; no graph UI).
   - Tests `TestM32*` in store/CLI/server; full gate + build v0.17.0.
-- [ ] **M33 — Redo/rollback + users/roles (slice 5)**
-  - Redo stack; verified snapshots + safe offline rollback; scoped API tokens
-    (read-only/editor/admin), revocation, audit attribution.
+- [x] **M33 — Redo/rollback + users/roles (done v0.18.0)**
+  - `log.redo` capture and linear redo stack (new mutation clears stale redo);
+    covers every undoable mutation; `redo` CLI/API/remote/palette.
+  - Verified snapshots in `DataDir/snapshots` with SHA-256/schema sidecars;
+    `snapshot`/`snapshots`/`snapshot verify` CLI + admin snapshots API.
+  - Offline `rollback <snapshot> --yes` (main intercepts before DB open),
+    refuses WAL/SHM/journal sidecars, verifies snapshot, mandatory verified
+    safety backup, atomic swap + verification/auto-restore; admin API returns
+    409 redirecting to offline rollback.
+  - Scoped API tokens (SHA-256 hash, secret once) with readonly/editor/admin
+    roles, revocation/undo, static `--token` admin, role enforcement on API and
+    `/command`, token-name attribution fallback; CLI/API/remote token admin.
+  - Tests `TestM33*` in store/server/CLI; audit cleanup review added.
 - [ ] **M34 — Customization + observability/release (slice 6)**
   - Custom fields/tags, tokens; metrics/structured access log; systemd hardening;
     committed Playwright tests + CI; release artifacts/docs.

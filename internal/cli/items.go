@@ -657,6 +657,19 @@ func (a *App) cmdUndo() error {
 	return nil
 }
 
+func (a *App) cmdRedo() error {
+	e, err := a.St.Redo(a.ctx())
+	if errors.Is(err, store.ErrNotFound) {
+		a.println("nothing to redo")
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	a.printf("redid: %s\n", e.Text)
+	return nil
+}
+
 func (a *App) cmdRecent(args []string) error {
 	q := store.LogQuery{Limit: 20}
 	var by string

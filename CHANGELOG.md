@@ -1,5 +1,53 @@
 # Changelog
 
+## v0.18.0 — 2026-12-30
+
+M33 redo/rollback + scoped API tokens/roles; audit cleanup of stale docs and
+small code fixes.
+
+### Added / changed
+
+- **Redo stack:** schema v4 adds `log.redo`; `Undo` captures the post-mutation
+  state per op before reversing, and `redo` reapplies the oldest undone entry
+  in reverse undo order. New mutations clear stale redo snapshots (branching
+  history). Covers every undoable op (add/delete/edit/take/stock/split/move,
+  build/count/merge/import/legacy, projects/BOM/components, attachments/photos,
+  reminders, alternates, tokens). CLI `redo`, API `POST /api/v1/redo`, remote
+  Store parity, help/palette entry.
+- **Verified snapshots + offline rollback:** `store.SnapshotCreate/List/Resolve/
+  Verify` write `DataDir/snapshots/snap-YYYYMMDD-HHMMSS[-name].db` with a JSON
+  sidecar (`sha256`, bytes, schema version, name); `snapshot [name]`,
+  `snapshots`, `snapshot verify <name|file>` CLI; admin API `GET/POST
+  /api/v1/snapshots`, `POST /api/v1/snapshots/verify`. Offline
+  `invc -db <db> rollback <snapshot> --yes` runs before SQLite opens, refuses
+  when WAL/SHM/journal sidecars exist (station must be stopped), verifies the
+  snapshot, takes a mandatory verified safety backup in `DataDir/snapshots/
+  safety-*.db`, atomically replaces the live DB, and verifies the result (auto-
+  restores safety backup on failure). API `POST /api/v1/rollback` returns 409
+  with offline instructions.
+- **Scoped API tokens / roles:** `api_tokens` table stores SHA-256 hashes only
+  (plaintext `invc_...` secret shown once); roles `readonly` (GET/scan only),
+  `editor` (writes except admin ops), `admin`; `--token` stays admin. Auth
+  middleware resolves static or scoped tokens (invalid/revoked returns 401),
+  enforces role restrictions including admin CLI commands through `/command`,
+  and records the token name as operator attribution when no `X-INVC-Operator`
+  is sent. Admin CLI `token [list] | token add <name> [--role ...] | token
+  revoke <id>` (revoke undoable), admin API `GET/POST /api/v1/tokens`,
+  `DELETE /api/v1/tokens/<built-in function id>`, remote parity.
+- **Audit cleanup:** fixed duplicate v0.16 CHANGELOG heading and literal `?`
+  separators, stale roadmap/BUILDPLAN/ARCHITECTURE/hosting status, stale Stats
+  comment, dead `os` guard in items.go, and made phone passphrase comparison
+  constant-time. Full findings in `docs/reviews/2026-12-30-v017-audit-m33.md`.
+- **Tests:** store `TestM33*` (redo basics/branching, every mutation family,
+  delete branches, legacy import; snapshot create/verify/offline rollback with
+  safety backup and tamper refusal), server `TestM33ScopedTokensRolesAndAudit`
+  (readonly/editor/admin matrix, attribution, revoked 401, snapshot API,
+  rollback 409, remote redo), CLI `TestM33CLIRedoTokenSnapshotAndRollback`.
+  Full Go gate PASS; build v0.18.0; live station restarted.
+- **Next:** M34 customization/observability/release; M35 Linux/niri host plan
+  remains in ADR 0027.
+
+## v0.17.0 — 2026-12-30
 ## v0.17.0 — 2026-12-30
 
 M32 multi-location stock + BOM depth + project docs/alternates (completes M32).

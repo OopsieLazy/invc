@@ -147,12 +147,22 @@ parsed:
 	// in progress, and the next invocation uses the new build. `serve`, `station`
 	// and their aliases leave activation to their in-process updater loop so the
 	// new binary actually serves.
-	skipAutoApply := firstCmd == "update" || localOnly
+	skipAutoApply := firstCmd == "update" || localOnly || firstCmd == "rollback"
 	if os.Getenv("INVC_NO_AUTO_APPLY") != "1" && firstCmd != "" && !skipAutoApply {
 		mgr := update.New(dataDir, executablePath(), version)
 		if ok, err := mgr.Activate(); err == nil && ok {
 			fmt.Fprintln(os.Stderr, "invc: staged update activated (takes effect next run)")
 		}
+	}
+
+	if firstCmd == "rollback" {
+		if strings.TrimSpace(cfg.ServerURL) != "" && dbFlag == "" {
+			return fail("rollback is offline and local-only: unset config server (config server -) or pass -db <local database> on the database host")
+		}
+		if err := cli.RunRollbackOffline(cfg.DBPath, dataDir, args[1:], os.Stdout); err != nil {
+			return fail(err.Error())
+		}
+		return 0
 	}
 
 	var st store.Store

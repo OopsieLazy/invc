@@ -160,6 +160,7 @@ CREATE TABLE IF NOT EXISTS log (
   cid      INTEGER,
   operator TEXT    NOT NULL DEFAULT '',
   undo     TEXT,                              -- JSON; NULL = not undoable
+  redo     TEXT,                              -- JSON saved when undo runs; NULL = no redo
   undone   INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_log_ts   ON log(ts DESC);
@@ -235,4 +236,17 @@ CREATE TABLE IF NOT EXISTS item_alternates (
   alt_cid INTEGER NOT NULL,
   PRIMARY KEY (cid, alt_cid),
   CHECK (cid <> alt_cid)
+);
+
+-- Scoped API tokens (M33). Only the SHA-256 of the high-entropy token is stored;
+-- the plaintext is shown once at creation and never logged. The static --token
+-- remains an admin credential. Roles: readonly (GET/scan), editor (writes except
+-- admin operations), admin (everything).
+CREATE TABLE IF NOT EXISTS api_tokens (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT    NOT NULL,
+  role       TEXT    NOT NULL CHECK (role IN ('readonly','editor','admin')),
+  token_hash TEXT    NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL,
+  revoked_at INTEGER
 );

@@ -74,8 +74,10 @@ network does not.
   Rename departments/sections with `set dept` / `set section`.
 - **Permanent IDs** — `C-001`, `C-002`, ... are never reused, even after
   delete and undo; a printed label always points at one thing.
-- **Real undo** — every mutation is one transaction and one log entry; imports,
-  project builds and merges undo as one step.
+- **Real undo/redo** — every mutation is one transaction and one log entry;
+  imports, project builds and merges undo/redo as one step. Verified snapshots
+  (`snapshot`) and offline `rollback` protect the database; scoped API tokens
+  (`readonly`/`editor`/`admin`) cover shared clients.
 - **Projects / BOM** — add parts to a project, check readiness, and `build` consumes
   the whole bill of materials atomically (or `build --partial`).
 - **Search that tolerates typing** — fragments anywhere; `100uf` finds `100µF`,
@@ -132,6 +134,9 @@ No arguments opens the interactive prompt. Piping lines runs them as a script.
 | `settings [list\|get <key>\|set <key> <value>]` | shop name, operator, department names (`dept.0..9`), prompt template, title, page size, UI colours |
 | `move <C-ID> <bin>` · `edit <C-ID> field=value` · `del <C-ID>` | re-bin, edit, delete (undo restores) |
 | `undo` · `recent [by <name>] [n]` · `who <name\|->` | reverse last change, activity log, attribution |
+| `redo` | reapply last undone change (new mutation clears redo) |
+| `snapshot [name]` / `rollback <name> --yes` | verified snapshots and offline rollback with safety backup |
+| `token [list\|add\|revoke]` | scoped API tokens: readonly/editor/admin |
 | `project new/<name>/add/use/rm/del/done` · `build <name>` | bill of materials and atomic build |
 | `count <C-ID\|bin> <actual>` · `countlog` | cycle count and discrepancy history |
 | `import <file.csv\|tsv>` · `export [file]` · `template` | spreadsheet in/out |
