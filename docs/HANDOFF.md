@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-30 (v0.12.0 attachments slice; reminders/push tracked in v0.11.0)
+**Last updated:** 2026-12-30 (v0.17.0 M32 multi-location/BOM/alternates/project docs; M33?M34 next; Linux Arch/niri host plan ADR 0027)
 
 ## What exists and works
 
@@ -867,6 +867,38 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   station restart PID in final chat. dev.db clean (test attachment removed).
 - M31 marked complete; queue continues M32 multi-bin/BOM, M33 redo/rollback/
   roles, M34 custom fields/metrics/CI.
+
+## v0.17.0 ? M32 multi-location / recursive BOM / alternates / project docs (2026-12-30)
+
+- `internal/store/locations.go` + schema v3: `item_locations` source for split
+  stock, triggers maintain shelf_counts from location rows, migration seeds
+  old items; setItemLocations keeps `items.bin/qty` mirrored to primary/total;
+  all stock/edit/count/build/delete/merge/undo paths preserve exact split;
+  `Locations`, `MoveStock`, `SplitStock`; Stats items/pieces from items and
+  bins from placements.
+- `internal/store/projects_components.go`: `ProjectComponents`,
+  `SetProjectComponent`/`RemoveProjectComponent` with cycle/self rejection,
+  recursive `expandBom` (depth 12, shared subassemblies, duplicate leaf sum),
+  build/undo exact distribution; project delete snapshots/restores component
+  links; DeleteProject undo restore.
+- `internal/store/alternates.go`: `item_alternates` link/add/remove with undo;
+  kept on item delete undo (no FK cascade).
+- Project docs reuse `attachments.pid` (schema migration adds pid) with
+  `ProjectDocs`/`AddProjectDoc`, allowlist/8 MiB/undo; download/delete via
+  existing `/api/v1/attachments/{id}`.
+- CLI `locations`/`split`/`move [qty]`/`alternate`/`project component`/
+  `project unlink`/`project doc`; API/remote parity: locations, alternates,
+  project components/docs; README/help/API/MANUAL/roadmap/BUILDPLAN updated.
+- Tests: store `TestM32MultiLocationSplitMoveUndo`,
+  `TestM32RecursiveBOMCycleAndDeleteUndo`,
+  `TestM32AlternatesProjectDocsAndMigration`; CLI `TestM32CLI...`; server
+  `TestRemoteM32...`. Full `go test ./...`, `go vet ./...`, gofmt passed;
+  build v0.17.0; live station restarted.
+- **Linux Arch/niri host goal planned** (not implemented): ADR 0027 +
+  roadmap M35 describe Linux `serve` under systemd user service + Tailscale
+  Serve HTTPS, Linux fullscreen kiosk via niri spawn/window-rule, Windows
+  `invc.exe` `station --attach` remote app window, migration/rollback and
+  tests. Needs M33/M34 first per roadmap.
 
 ## Next step
 

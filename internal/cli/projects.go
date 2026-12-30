@@ -128,6 +128,52 @@ func (a *App) cmdProject(args []string) error {
 		}
 		a.printf("%s \"%s\": need %d x %s %s\n", fmtProjectRef(p), p.Name, need, cidStr(it.CID), it.Name)
 		return nil
+	case "sub", "subassembly", "component", "link":
+		if len(args) < 3 {
+			return errors.New("usage: project component \"<parent>\" \"<child>\" [qty]")
+		}
+		p, err := a.findProject(args[1])
+		if err != nil {
+			return err
+		}
+		rest := args[2:]
+		need := 1
+		if len(rest) >= 2 {
+			if n, ok := parseNeedToken(rest[1]); ok {
+				need = n
+			} else {
+				return fmt.Errorf("qty must be a positive quantity, got %q", rest[1])
+			}
+		}
+		child, err := a.findProject(rest[0])
+		if err != nil {
+			return err
+		}
+		if need < 1 {
+			return errors.New("qty must be at least 1")
+		}
+		if err := a.St.SetProjectComponent(a.ctx(), p.PID, child.PID, need); err != nil {
+			return err
+		}
+		a.printf("%s \"%s\": uses %d x subassembly %s \"%s\"\n", fmtProjectRef(p), p.Name, need, fmtProjectRef(child), child.Name)
+		return nil
+	case "unlink", "uncomponent":
+		if len(args) < 3 {
+			return errors.New("usage: project unlink \"<parent>\" \"<child>\"")
+		}
+		p, err := a.findProject(args[1])
+		if err != nil {
+			return err
+		}
+		child, err := a.findProject(strings.Join(args[2:], " "))
+		if err != nil {
+			return err
+		}
+		if err := a.St.RemoveProjectComponent(a.ctx(), p.PID, child.PID); err != nil {
+			return err
+		}
+		a.printf("removed subassembly %s from %s \"%s\"\n", fmtProjectRef(child), fmtProjectRef(p), p.Name)
+		return nil
 	case "rm", "remove", "rm-part":
 		if len(args) < 3 {
 			return errors.New("usage: project rm \"<name>\" <C-ID|bin>")
@@ -202,6 +248,56 @@ func (a *App) cmdProject(args []string) error {
 		}
 		a.printf("notes saved on %s \"%s\"\n", fmtProjectRef(out), out.Name)
 		return nil
+	case "doc", "docs", "gallery":
+		if len(args) < 2 {
+			return errors.New("usage: project doc <name> [file | rm <doc-id>]")
+		}
+		p, err := a.findProject(args[1])
+		if err != nil {
+			return err
+		}
+		if len(args) == 2 {
+			docs, err := a.St.ProjectDocs(a.ctx(), p.PID)
+			if err != nil {
+				return err
+			}
+			if len(docs) == 0 {
+				a.printf("%s \"%s\" has no docs \u2014 add: project doc \"%s\" file.pdf\n", fmtProjectRef(p), p.Name, p.Name)
+				return nil
+			}
+			for _, d := range docs {
+				a.printf("#%-4d %-28s %-24s %d bytes\n", d.ID, d.Name, d.Mime, d.Bytes)
+			}
+			return nil
+		}
+		if strings.EqualFold(args[2], "rm") || strings.EqualFold(args[2], "remove") || strings.EqualFold(args[2], "del") {
+			if len(args) != 4 {
+				return errors.New("usage: project doc <name> rm <doc-id>")
+			}
+			id, err := strconv.ParseInt(args[3], 10, 64)
+			if err != nil || id <= 0 {
+				return fmt.Errorf("doc id must be positive, got %q", args[3])
+			}
+			if err := a.St.DeleteAttachment(a.ctx(), id); err != nil {
+				return err
+			}
+			a.printf("doc %d removed from %s \u2014 undo restores it\n", id, fmtProjectRef(p))
+			return nil
+		}
+		if len(args) != 3 {
+			return errors.New("usage: project doc <name> [file | rm <doc-id>]")
+		}
+		name, mimeType, data, err := readAttachmentFile(args[2])
+		if err != nil {
+			return err
+		}
+		doc, err := a.St.AddProjectDoc(a.ctx(), p.PID, name, mimeType, data)
+		if err != nil {
+			return err
+		}
+		a.printf("doc #%d %s (%s, %d bytes) added to %s \u2014 undo to remove\n",
+			doc.ID, doc.Name, doc.Mime, doc.Bytes, fmtProjectRef(p))
+		return nil
 	}
 
 	// Default: `project <name>` shows the readiness report.
@@ -220,6 +316,15 @@ func (a *App) cmdProject(args []string) error {
 	a.printf("%s  %s  (%s)%s\n", fmtProjectRef(p), p.Name, p.Status, active)
 	if p.Notes != "" {
 		a.printf("  %s\n", p.Notes)
+	}
+	if comps, cerr := a.St.ProjectComponents(a.ctx(), p.PID); cerr == nil && len(comps) > 0 {
+		a.println("  subassemblies:")
+		for _, c := range comps {
+			a.printf("    %d x P-%03d %s\n", c.Qty, c.ChildPID, c.ChildName)
+		}
+	}
+	if docs, derr := a.St.ProjectDocs(a.ctx(), p.PID); derr == nil && len(docs) > 0 {
+		a.printf("  docs: %d (project doc \"%s\")\n", len(docs), p.Name)
 	}
 	if len(bom) == 0 {
 		a.println("  no parts yet — project add \"" + p.Name + "\" <C-ID|bin> <need>")

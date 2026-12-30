@@ -331,14 +331,24 @@ func (a *App) cmdBins() error {
 		name       string
 	}
 	bins := map[int]*agg{}
-	for _, it := range items {
-		x := bins[it.Bin]
+	add := func(bin, qty int, name string) {
+		x := bins[bin]
 		if x == nil {
-			x = &agg{name: it.Name}
-			bins[it.Bin] = x
+			x = &agg{name: name}
+			bins[bin] = x
 		}
 		x.count++
-		x.qty += it.Qty
+		x.qty += qty
+	}
+	for _, it := range items {
+		locs, lerr := a.St.Locations(a.ctx(), it.CID)
+		if lerr != nil || len(locs) == 0 {
+			add(it.Bin, it.Qty, it.Name)
+			continue
+		}
+		for _, l := range locs {
+			add(l.Bin, l.Qty, it.Name)
+		}
 	}
 	keys := make([]int, 0, len(bins))
 	for b := range bins {
@@ -412,6 +422,13 @@ func (a *App) cmdInfo(args []string) error {
 	}
 	a.printf("%s  %s\n", cidStr(it.CID), it.Name)
 	a.printf("  bin      %04d  %s / %s\n", it.Bin, dlabel, slabel)
+	if locs, lerr := a.St.Locations(a.ctx(), it.CID); lerr == nil && len(locs) > 1 {
+		parts := make([]string, 0, len(locs))
+		for _, l := range locs {
+			parts = append(parts, fmt.Sprintf("%04d=%d", l.Bin, l.Qty))
+		}
+		a.printf("  locations %s\n", strings.Join(parts, "  "))
+	}
 	state := "ok"
 	if it.Low() {
 		state = "LOW"
@@ -466,8 +483,8 @@ func plural(n int) string {
 }
 
 func (a *App) cmdMove(args []string) error {
-	if len(args) != 2 {
-		return errors.New("usage: move <C-ID> <bin>")
+	if len(args) != 2 && len(args) != 3 {
+		return errors.New("usage: move <C-ID> <bin> [qty]")
 	}
 	bin, ok := parseBin(args[1])
 	if !ok {
@@ -477,11 +494,72 @@ func (a *App) cmdMove(args []string) error {
 	if err != nil {
 		return err
 	}
+	if len(args) == 3 {
+		qty, err := strconv.Atoi(args[2])
+		if err != nil || qty <= 0 {
+			return fmt.Errorf("move quantity must be a positive whole number, got %q", args[2])
+		}
+		out, err := a.St.MoveStock(a.ctx(), it.CID, it.Bin, bin, qty)
+		if err != nil {
+			return err
+		}
+		a.printf("moved %d x %s from bin %04d to bin %04d\n", qty, cidStr(out.CID), it.Bin, bin)
+		a.printItem(out)
+		return nil
+	}
 	out, err := a.St.UpdateItem(a.ctx(), it.CID, map[string]any{"bin": bin})
 	if err != nil {
 		return err
 	}
 	a.printf("moved %s to bin %04d\n", cidStr(out.CID), out.Bin)
+	a.printItem(out)
+	return nil
+}
+
+func (a *App) cmdLocations(args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: locations <C-ID>")
+	}
+	it, err := a.resolveItem(args[0])
+	if err != nil {
+		return err
+	}
+	locs, err := a.St.Locations(a.ctx(), it.CID)
+	if err != nil {
+		return err
+	}
+	a.printf("%s %s: %d pcs across %d location%s\n", cidStr(it.CID), it.Name, it.Qty, len(locs), plural(len(locs)))
+	for _, l := range locs {
+		mark := ""
+		if l.Bin == it.Bin {
+			mark = "  primary"
+		}
+		a.printf("  %04d  %5d%s\n", l.Bin, l.Qty, mark)
+	}
+	return nil
+}
+
+func (a *App) cmdSplit(args []string) error {
+	if len(args) != 3 {
+		return errors.New("usage: split <C-ID> <bin> <qty>")
+	}
+	bin, ok := parseBin(args[1])
+	if !ok {
+		return fmt.Errorf("bin must be a 1-4 digit number, got %q", args[1])
+	}
+	qty, err := strconv.Atoi(args[2])
+	if err != nil || qty <= 0 {
+		return fmt.Errorf("split quantity must be a positive whole number, got %q", args[2])
+	}
+	it, err := a.resolveItem(args[0])
+	if err != nil {
+		return err
+	}
+	out, err := a.St.SplitStock(a.ctx(), it.CID, bin, qty)
+	if err != nil {
+		return err
+	}
+	a.printf("split %d x %s from bin %04d to bin %04d \u2014 undo restores one bin\n", qty, cidStr(out.CID), it.Bin, bin)
 	a.printItem(out)
 	return nil
 }

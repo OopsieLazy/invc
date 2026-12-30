@@ -92,6 +92,14 @@ type Page[T any] struct {
 	NextCursor string `json:"nextCursor,omitempty"`
 }
 
+// ItemLocation is one bin holding part of an item's stock. All rows for an
+// item sum to Item.Qty; Item.Bin mirrors the primary row.
+type ItemLocation struct {
+	CID int64 `json:"cid"`
+	Bin int   `json:"bin"`
+	Qty int   `json:"qty"`
+}
+
 // Dept is one of the ten top-level departments (the first bin digit).
 type Dept struct {
 	N     int    `json:"n"`
@@ -118,6 +126,15 @@ type Project struct {
 	CreatedAt int64  `json:"created"`
 	Active    bool   `json:"active"`
 	Parts     int    `json:"parts"` // computed line count
+}
+
+// ProjectComponent links a subassembly project into a parent project. qty is
+// multiplied into every leaf BOM line of child_pid during reports/builds.
+type ProjectComponent struct {
+	ParentPID int64  `json:"parent_pid"`
+	ChildPID  int64  `json:"child_pid"`
+	ChildName string `json:"child_name"`
+	Qty       int    `json:"qty"`
 }
 
 // BomLine is one part requirement inside a project.
@@ -177,6 +194,7 @@ type Reminder struct {
 type Attachment struct {
 	ID      int64  `json:"id"`
 	CID     int64  `json:"cid"`
+	PID     int64  `json:"pid,omitempty"`
 	Name    string `json:"name"`
 	Mime    string `json:"mime"`
 	Bytes   int    `json:"bytes"`
@@ -220,6 +238,9 @@ type Store interface {
 	UpdateItem(ctx context.Context, cid int64, patch map[string]any) (Item, error)
 	DeleteItem(ctx context.Context, cid int64) error
 	AdjustQty(ctx context.Context, cid int64, delta int) (Item, error)
+	Locations(ctx context.Context, cid int64) ([]ItemLocation, error)
+	MoveStock(ctx context.Context, cid int64, fromBin, toBin, qty int) (Item, error)
+	SplitStock(ctx context.Context, cid int64, toBin, qty int) (Item, error)
 	NextFreeBin(ctx context.Context, dept, sec int) (int, error)
 
 	// layout
@@ -236,10 +257,19 @@ type Store interface {
 	DeleteProject(ctx context.Context, pid int64) error
 	SetActiveProject(ctx context.Context, pid int64) error
 
+	// alternates / substitute parts
+	Alternates(ctx context.Context, cid int64) ([]Item, error)
+	AddAlternate(ctx context.Context, cid, alt int64) error
+	RemoveAlternate(ctx context.Context, cid, alt int64) error
+
 	// bill of materials
 	Bom(ctx context.Context, pid int64) ([]BomLine, error)
 	SetBomLine(ctx context.Context, pid, cid int64, need int) error
 	RemoveBomLine(ctx context.Context, pid, cid int64) error
+	// subassemblies
+	ProjectComponents(ctx context.Context, pid int64) ([]ProjectComponent, error)
+	SetProjectComponent(ctx context.Context, parent, child int64, qty int) error
+	RemoveProjectComponent(ctx context.Context, parent, child int64) error
 
 	// history
 	Log(ctx context.Context, q LogQuery) (Page[LogEntry], error)
@@ -268,6 +298,8 @@ type Store interface {
 	Attachment(ctx context.Context, id int64) (Attachment, []byte, error)
 	AddAttachment(ctx context.Context, cid int64, name, mime string, data []byte) (Attachment, error)
 	DeleteAttachment(ctx context.Context, id int64) error
+	ProjectDocs(ctx context.Context, pid int64) ([]Attachment, error)
+	AddProjectDoc(ctx context.Context, pid int64, name, mime string, data []byte) (Attachment, error)
 
 	// reminders and phone push
 	Reminders(ctx context.Context, includeDone bool) ([]Reminder, error)

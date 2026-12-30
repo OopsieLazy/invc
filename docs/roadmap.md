@@ -350,15 +350,32 @@ node graph/visual fluff. Methodology + senior audit:
     continuous scanner loop. Tests `TestAttachmentsAddListUndo`,
     `TestCode128LabelsAndScanWatch`, live Playwright inspector upload/remove.
   - Optional later: label printer presets/batch reprint UI beyond CLI scope.
-- [ ] **M32 — Multi-location stock + BOM depth (slice 4)**
-  - Split stock across bins/locations; recursive subassembly BOM with cycle
-    rejection; variants/alternates; project docs/gallery (no graph).
+- [x] **M32 ? Multi-location stock + BOM depth (done v0.17.0)**
+  - `item_locations(cid,bin,qty)` + schema v3 seed migration; atomic
+    split/move/take/build/count/edit/merge/delete undo exact distribution;
+    shelf counters derive from locations; CLI `locations`/`split`/`move [qty]`,
+    API/remote parity.
+  - Recursive `project_components` subassemblies (cycles/self rejected, depth
+    cap 12, shared DAGs, recursive build/undo, link/delete undo); CLI
+    `project component`/`unlink`; API/remote parity.
+  - Alternate/substitute parts (`alternate` CLI/API/store/undo); project docs/
+    gallery attachments (`project doc`, `/projects/{pid}/docs`, allowlist/8 MiB,
+    undo; no graph UI).
+  - Tests `TestM32*` in store/CLI/server; full gate + build v0.17.0.
 - [ ] **M33 — Redo/rollback + users/roles (slice 5)**
   - Redo stack; verified snapshots + safe offline rollback; scoped API tokens
     (read-only/editor/admin), revocation, audit attribution.
 - [ ] **M34 — Customization + observability/release (slice 6)**
   - Custom fields/tags, tokens; metrics/structured access log; systemd hardening;
     committed Playwright tests + CI; release artifacts/docs.
+- [ ] **M35 ? Linux Arch/niri host + Windows attached desktop + fullscreen kiosk (post-M34, planned)**
+  - Owner goal: Linux PC hosts the canonical SQLite store; regular Windows
+    `invc.exe` attaches like Ularis; Linux display shows fullscreen INVC from
+    session launch; phone joins via Tailscale HTTPS. Current CLI remote mode and
+    phone PWA are the base; planned additions are `invc station --attach` (no
+    local DB/server), niri/Wayland fullscreen kiosk launcher, systemd user unit +
+    Tailscale Serve HTTPS, migration/cutover runbook and real-host tests. Plan:
+    `decisions/0027-linux-niri-host-multi-client.md`. Not started yet.
 
 ## Deferred / proposed next (owner decides)
 

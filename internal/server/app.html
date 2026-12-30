@@ -348,13 +348,16 @@
     {k:'attach',    d:'datasheets/files per item — attach C-001 [file | rm <id>]', fill:'attach '},
     {k:'take',      d:'take stock off the shelf — take C-001 5', fill:'take '},
     {k:'stock',     d:'put stock back — stock C-001 20', fill:'stock '},
-    {k:'move',      d:'move item to another bin — move C-001 1102', fill:'move '},
+    {k:'move',      d:'move stock to another bin — move C-001 1102 [qty]', fill:'move '},
+    {k:'split',     d:'split stock into another bin — split C-001 1202 4', fill:'split '},
+    {k:'locations', d:'show per-bin stock — locations C-001', fill:'locations '},
+    {k:'alternate', d:'substitute parts — alternate [add|rm] C-001 C-002', fill:'alternate '},
     {k:'edit',      d:'edit fields — edit C-001 value=10k', fill:'edit '},
     {k:'del',       d:'delete an item — del C-001', fill:'del '},
     {k:'undo',      d:'reverse the last change'},
     {k:'recent',    d:'activity log — recent [n] or recent by <name>', fill:'recent '},
     {k:'who',       d:'who is at this station — who <name> or who -', fill:'who '},
-    {k:'project',   d:'projects and BOM — project new <name> or project <name>', fill:'project '},
+    {k:'project',   d:'projects/BOM/subassemblies/docs — project new <name> or project <name>', fill:'project '},
     {k:'build',     d:'consume a project BOM — build <name> [--partial]', fill:'build '},
     {k:'active',    d:'show the active project'},
     {k:'count',     d:'cycle count — count C-001 <actual>', fill:'count '},
@@ -398,6 +401,8 @@
   COMMAND_WORDS['log']=true; COMMAND_WORDS['iam']=true; COMMAND_WORDS['proj']=true;
   COMMAND_WORDS['projects']=true; COMMAND_WORDS['add-stock']=true; COMMAND_WORDS['cls']=true;
   COMMAND_WORDS['countlog']=true; COMMAND_WORDS['examine']=true; COMMAND_WORDS['inspect']=true;
+  COMMAND_WORDS['loc']=true; COMMAND_WORDS['locs']=true; COMMAND_WORDS['alt']=true; COMMAND_WORDS['alternates']=true;
+  COMMAND_WORDS['attachment']=true; COMMAND_WORDS['attachments']=true; COMMAND_WORDS['proj']=true; COMMAND_WORDS['projects']=true;
   COMMAND_WORDS['x']=true; COMMAND_WORDS['verify']=true;
   COMMAND_WORDS['settings']=true; COMMAND_WORDS['vim']=true; COMMAND_WORDS['nano']=true;
   ['department','departments','dept','depts','home','windowed','window','exit','quit','phone'].forEach(function(w){ COMMAND_WORDS[w]=true; });
@@ -870,10 +875,14 @@
       }catch(e){}
       await ensurePhotoIds();
       if(seq!==inspectSeq) return;
-      var attachments=[];
+      var attachments=[], locations=[];
       try{
         var ar=await fetch(apiBase+'items/'+cid+'/attachments',{headers:headers()});
         if(ar.ok) attachments=await ar.json();
+      }catch(e){}
+      try{
+        var lr2=await fetch(apiBase+'items/'+cid+'/locations',{headers:headers()});
+        if(lr2.ok) locations=await lr2.json();
       }catch(e){}
       if(seq!==inspectSeq) return;
       lastInspectorCid=cid;
@@ -886,7 +895,7 @@
       }
       if(seq!==inspectSeq) return;
       currentPhotoUrl=photoUrl;
-      renderInspector(item,rows,photoUrl,attachments);
+      renderInspector(item,rows,photoUrl,attachments,locations);
     }catch(e){}
   }
   function ensurePhotoIds(){
@@ -990,7 +999,7 @@
     }
     inspectorPhoto.appendChild(frame);
   }
-  function renderInspector(item,rows,photoUrl,attachments){
+  function renderInspector(item,rows,photoUrl,attachments,locations){
     inspectorCid.textContent=fmtCID(item.cid);
     inspectorName.textContent=item.name;
     inspectorBody.textContent='';
@@ -1007,6 +1016,16 @@
     var slabel=sectionLabels[String(dept)+String(secDigit)]||'';
     var where=[dlabel,slabel].filter(function(x){return x;}).join(' / ');
     top.appendChild(el('div','bin '+pad4(item.bin)+(where?'  '+where:''),'insp-loc'));
+    if(locations && locations.length>1){
+      var locwrap=el('div',undefined,'insp-locations');
+      locations.forEach(function(l){
+        var row=el('div',pad4(l.bin)+'  '+l.qty+(l.bin===item.bin?'  primary':''));
+        row.style.fontSize='11px';
+        if(l.bin===item.bin) row.style.color='var(--green)';
+        locwrap.appendChild(row);
+      });
+      top.appendChild(locwrap);
+    }
     var stock=el('div',undefined,'insp-stock');
     stock.appendChild(el('b',String(item.qty)));
     stock.appendChild(el('span','pcs in stock','unit'));

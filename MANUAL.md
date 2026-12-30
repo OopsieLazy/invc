@@ -184,7 +184,7 @@ one item; otherwise INVC asks you to name the C-ID. A 1-digit scope is a departm
 | `info <C-ID\|bin>` | full detail card plus last five log entries; bin shows contents |
 | `look [around]` Â· `look map` Â· `examine`/`inspect`/`x` | context viewer: no target maps shelves; `look [at] C-001` shows info; `look [in] bin 1101` shows bin contents; `look 1` or `look 15` lists department/section; `look text` / `look for` / `look up` searches or resolves a C-ID/bin/`INV:` code |
 | `check [on] <C-ID\|bin\|text>` Â· `verify` | read-only stock audit: bin/labels, qty vs min and LOW state, last counted, recent count history; `check <ref> <actual>` records a cycle count exactly like `count` (one transaction + undo); `check` / `check low [scope]` lists low stock; `check health` shows health |
-| `stats` | items, pieces, bins, low, projects, log size, database bytes |
+| `stats` | items, pieces, bins (physical placements), low, projects, log size, database bytes |
 | `health` | store check and path |
 
 Search normalization folds typing shortcuts: `Âµ` â†’ `u`, `Î©`/`Ï‰` â†’ `ohm` (so
@@ -200,9 +200,13 @@ searches still work.
 | `take <C-ID\|bin> <n>` | subtract stock (clamped at 0) |
 | `stock <C-ID\|bin> <n>` Â· `add-stock` | add stock |
 | `photo <C-ID> [file\|rm]` | report, attach/replace (`file`: jpeg/png/webp/gif, max 8 MiB) or remove the stored component image; undo reverts; shown in ITEM BIBLIOGRAPHY |
-| `attach <C-ID> [file\|rm <id>]` | list/add/remove datasheet/file attachments (pdf, images, text/csv/json/zip/octet-stream; max 8 MiB; sanitized names; active HTML/SVG/XML rejected; undo restores bytes); UI/phone attachment controls queued |
+| `attach <C-ID> [file\|rm <id>]` | list/add/remove datasheet/file attachments (pdf, images, text/csv/json/zip/octet-stream; max 8 MiB; sanitized names; active HTML/SVG/XML rejected; undo restores bytes); station inspector and `/phone` detail also add/get/remove attachments |
 | `labels [scope] [--items] [--barcode qr\|code128\|both] [--size WxH] [-o file]` · `scan [--watch] <code>` | printable labels with QR, Code128B barcode or both, width×height in mm; `--watch` keeps reading scanner lines from stdin (`--action take --qty 1`, etc.) |
-| `move <C-ID> <bin>` | re-bin an item |
+| `move <C-ID> <bin>` | re-bin/consolidate an item into one bin |
+| `move <C-ID> <bin> <qty>` | move qty from the primary bin to another bin (partial split) |
+| `split <C-ID> <bin> <qty>` | split qty from the primary bin into another bin; undo restores the split |
+| `locations <C-ID>` (`loc`, `locs`) | list per-bin quantities and mark the primary bin |
+| `alternate <C-ID>` / `alternate add\|rm <C-ID> <alt C-ID>` | list/add/remove substitute parts (undoable) |
 | `edit <C-ID> field=value ...` | edit `name, bin, qty, min, value, pkg, part, supplier, source, link, notes` (`field value` pairs also accepted) |
 | `del <C-ID>` Â· `rm` Â· `delete` | delete; `undo` restores the same C-ID and fields |
 | `undo` Â· `u` | reverse the most recent reversible mutation |
@@ -224,9 +228,12 @@ code is two digits like `15`).
 | --- | --- |
 | `project new <name>` Â· `create` Â· `start` | create and make active |
 | `project list` | all projects with status, part count, active marker |
-| `project <name>` | readiness report (`need`, `have`, `SHORT`, bin, C-ID) and ready % |
+| `project <name>` | readiness report (`need`, `have`, `SHORT`, bin, C-ID) and ready %, recursive subassembly lines, docs count |
 | `project add "<name>" <C-ID\|bin> [need]` | add/update a BOM line; `need` can be `2`, `x2`, or `2x` |
 | `project rm "<name>" <C-ID\|bin>` | remove a BOM line |
+| `project component "<parent>" "<child>" [qty]` | use qty copies of another project as a subassembly; recursive BOM; self/cycles rejected |
+| `project unlink "<parent>" "<child>"` | remove a subassembly link (undo restores) |
+| `project doc "<name>" [file\|rm <id>]` | list/add/remove project docs/drawings/gallery attachments (same allowlist/8 MiB/undo; API `/projects/{pid}/docs`) |
 | `project use <name>` Â· `active` | mark/show active project (`build` with no name uses it) |
 | `project done <name>` | set status `done` |
 | `project rename "<old>" "<new>"` Â· `project note "<name>" <text>` | metadata |
@@ -235,6 +242,23 @@ code is two digits like `15`).
 
 Quote multi-word project names as a single argument to `project add/rm/rename/note`;
 `project <name>` accepts the remaining words joined.
+
+### Multi-location stock and subassemblies
+
+An item can live in several bins at once: `items.qty` is the total and
+`items.bin` is the primary bin; `item_locations` rows sum to the total. `split`
+moves stock from the primary bin into another bin, `move <C-ID> <bin> <qty>` moves
+from the primary bin, and `move <C-ID> <bin>` consolidates the whole item. Taking
+stock consumes the primary bin first, then overflow bins, and promotes the lowest
+remaining bin; builds/counts/edits/merge/delete/undo all restore exact splits.
+`labels` still labels the primary bin and `list <bin>` filters by primary bin, so
+use `locations C-###` for the full distribution.
+
+Projects can include other projects (`project component "Top" "Sub" 2`): BOM
+reports and `build` expand leaf items recursively, multiply quantities and sum
+duplicates; cycles/self-links and nesting over 12 levels are refused. Project docs
+are stored in the same `attachments` table with a project id (earlier item
+attachments remain visible in station inspector and `/phone`).
 
 ### Data in and out
 

@@ -53,6 +53,17 @@ CREATE INDEX IF NOT EXISTS idx_items_bin_name_cid ON items(bin, name COLLATE NOC
 CREATE INDEX IF NOT EXISTS idx_items_qty ON items(qty);
 CREATE INDEX IF NOT EXISTS idx_items_updated ON items(updated_at);
 
+-- Multi-location stock (M32): one row per item/bin; rows sum to items.qty and
+-- items.bin mirrors the primary (first) location. Rows are maintained atomically
+-- with items by store methods so stock/build/count/undo always agree.
+CREATE TABLE IF NOT EXISTS item_locations (
+  cid INTEGER NOT NULL REFERENCES items(cid) ON DELETE CASCADE,
+  bin INTEGER NOT NULL CHECK (bin BETWEEN 0 AND 9999),
+  qty INTEGER NOT NULL DEFAULT 0 CHECK (qty >= 0),
+  PRIMARY KEY (cid, bin)
+);
+CREATE INDEX IF NOT EXISTS idx_item_locations_bin ON item_locations(bin);
+
 -- Trigram FTS makes any fragment of 3+ characters an index lookup. Short fragments
 -- fall back to LIKE in SQLite queries, so search behavior is identical either way.
 CREATE VIRTUAL TABLE IF NOT EXISTS items_fts USING fts5(
@@ -83,7 +94,9 @@ CREATE TABLE IF NOT EXISTS shelf_counts (
   PRIMARY KEY (dept, digit)
 );
 
-CREATE TRIGGER IF NOT EXISTS shelf_ai AFTER INSERT ON items BEGIN
+-- shelf_counts is derived from physical locations, not merely the primary bin:
+-- splitting stock across departments moves both pieces and quantity counters.
+CREATE TRIGGER IF NOT EXISTS shelf_ai AFTER INSERT ON item_locations BEGIN
   INSERT INTO shelf_counts(dept, digit, items, qty)
        VALUES (new.bin / 1000, (new.bin / 100) % 10, 1, new.qty)
   ON CONFLICT(dept, digit) DO UPDATE
@@ -91,13 +104,13 @@ CREATE TRIGGER IF NOT EXISTS shelf_ai AFTER INSERT ON items BEGIN
          qty   = shelf_counts.qty + new.qty;
 END;
 
-CREATE TRIGGER IF NOT EXISTS shelf_ad AFTER DELETE ON items BEGIN
+CREATE TRIGGER IF NOT EXISTS shelf_ad AFTER DELETE ON item_locations BEGIN
   UPDATE shelf_counts
      SET items = items - 1, qty = qty - old.qty
    WHERE dept = old.bin / 1000 AND digit = (old.bin / 100) % 10;
 END;
 
-CREATE TRIGGER IF NOT EXISTS shelf_au AFTER UPDATE OF bin, qty ON items BEGIN
+CREATE TRIGGER IF NOT EXISTS shelf_au AFTER UPDATE OF bin, qty ON item_locations BEGIN
   UPDATE shelf_counts
      SET items = items - 1, qty = qty - old.qty
    WHERE dept = old.bin / 1000 AND digit = (old.bin / 100) % 10;
@@ -124,6 +137,18 @@ CREATE TABLE IF NOT EXISTS bom (
   PRIMARY KEY (pid, cid)
 );
 CREATE INDEX IF NOT EXISTS idx_bom_cid ON bom(cid);
+
+-- Subassemblies: a project can require N copies of another project. No FK
+-- cascade on purpose: project delete undo restores the project and keeps its
+-- component links (PIDs are permanent in practice); queries join projects.
+CREATE TABLE IF NOT EXISTS project_components (
+  parent_pid INTEGER NOT NULL,
+  child_pid  INTEGER NOT NULL,
+  qty        INTEGER NOT NULL DEFAULT 1 CHECK (qty >= 1),
+  PRIMARY KEY (parent_pid, child_pid),
+  CHECK (parent_pid <> child_pid)
+);
+CREATE INDEX IF NOT EXISTS idx_project_components_child ON project_components(child_pid);
 
 -- The log IS the undo stack: every mutation writes one row, and entries carrying a
 -- non-null undo payload can be reversed in one transaction.
@@ -189,9 +214,12 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 
 -- Multiple attachments/datasheets per item. No FK cascade: like photos, keeping
 -- rows keyed by permanent CID lets item delete/merge undo restore the links.
+-- pid > 0 links a project doc/drawing (gallery) instead of an item; cid is 0
+-- for project docs. Both reuse the same allowlist/size checks and undo logs.
 CREATE TABLE IF NOT EXISTS attachments (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
-  cid      INTEGER NOT NULL,
+  cid      INTEGER NOT NULL DEFAULT 0,
+  pid      INTEGER NOT NULL DEFAULT 0,
   name     TEXT    NOT NULL,
   mime     TEXT    NOT NULL,
   bytes    INTEGER NOT NULL,
@@ -199,3 +227,12 @@ CREATE TABLE IF NOT EXISTS attachments (
   added_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_attachments_cid ON attachments(cid, id);
+
+-- Alternates/substitute parts (M32). Directed: C-001 may use C-002 in a build
+-- shortage; listing/removing is explicit and undoable.
+CREATE TABLE IF NOT EXISTS item_alternates (
+  cid     INTEGER NOT NULL,
+  alt_cid INTEGER NOT NULL,
+  PRIMARY KEY (cid, alt_cid),
+  CHECK (cid <> alt_cid)
+);

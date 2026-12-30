@@ -29,17 +29,28 @@ func (s *SQLite) RecordCount(ctx context.Context, cid int64, actual int, scope s
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		var expected int
 		var name string
-		err := tx.QueryRowContext(ctx, `SELECT qty, name FROM items WHERE cid=?`, cid).
-			Scan(&expected, &name)
+		var bin int
+		err := tx.QueryRowContext(ctx, `SELECT qty, name, bin FROM items WHERE cid=?`, cid).
+			Scan(&expected, &name, &bin)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		} else if err != nil {
 			return err
 		}
+		beforeLocs, err := loadLocations(ctx, tx, cid)
+		if err != nil {
+			return err
+		}
+		if len(beforeLocs) == 0 {
+			beforeLocs = []ItemLocation{{CID: cid, Bin: bin, Qty: expected}}
+		}
+		locs := resizeLocations(beforeLocs, bin, actual)
+		if err := setItemLocations(ctx, tx, cid, bin, locs, true); err != nil {
+			return err
+		}
 		now := time.Now().UnixMilli()
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE items SET qty=?, counted_at=?, updated_at=? WHERE cid=?`,
-			actual, now, now, cid); err != nil {
+			`UPDATE items SET counted_at=?, updated_at=? WHERE cid=?`, now, now, cid); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
@@ -51,7 +62,9 @@ func (s *SQLite) RecordCount(ctx context.Context, cid int64, actual int, scope s
 		if actual == expected {
 			text = fmt.Sprintf("counted %s: %d, matched", name, actual)
 		}
-		undo, _ := json.Marshal(map[string]any{"cid": cid, "countBefore": expected})
+		undo, _ := json.Marshal(map[string]any{
+			"cid": cid, "countBefore": expected, "locations": beforeLocs, "primary": bin,
+		})
 		return appendLog(ctx, tx, "count", text, &cid, string(undo))
 	})
 	if err != nil {
@@ -126,6 +139,21 @@ func (s *SQLite) MergeItems(ctx context.Context, keep, drop int64) error {
 			return err
 		}
 
+		keepLocs, err := loadLocations(ctx, tx, keep)
+		if err != nil {
+			return err
+		}
+		if len(keepLocs) == 0 {
+			keepLocs = []ItemLocation{{CID: keep, Bin: k.Bin, Qty: k.Qty}}
+		}
+		dropLocs, err := loadLocations(ctx, tx, drop)
+		if err != nil {
+			return err
+		}
+		if len(dropLocs) == 0 {
+			dropLocs = []ItemLocation{{CID: drop, Bin: d.Bin, Qty: d.Qty}}
+		}
+
 		merged := k
 		merged.Qty = k.Qty + d.Qty
 		if merged.Min < d.Min {
@@ -160,7 +188,15 @@ func (s *SQLite) MergeItems(ctx context.Context, keep, drop int64) error {
 			merged.Supplier, merged.Source, merged.Link, merged.Notes, now, keep); err != nil {
 			return err
 		}
-		hay, err := s.haystack(ctx, tx, merged)
+		combined := append(append([]ItemLocation{}, keepLocs...), dropLocs...)
+		if err := setItemLocations(ctx, tx, keep, k.Bin, combined, false); err != nil {
+			return err
+		}
+		var fresh Item
+		if fresh, err = scanItem(tx.QueryRowContext(ctx, `SELECT `+itemCols+` FROM items WHERE cid=?`, keep)); err != nil {
+			return err
+		}
+		hay, err := s.haystack(ctx, tx, fresh)
 		if err != nil {
 			return err
 		}
@@ -197,6 +233,7 @@ func (s *SQLite) MergeItems(ctx context.Context, keep, drop int64) error {
 		undo, _ := json.Marshal(map[string]any{
 			"mergeKeepBefore": k, "item": d, "cid": drop,
 			"mergeKeepBom": keepBom, "mergeDropBom": dropBom,
+			"mergeKeepLocations": keepLocs, "mergeDropLocations": dropLocs,
 		})
 		return appendLog(ctx, tx, "merge",
 			fmt.Sprintf("merged %s into %s (qty %d)", CIDStr(drop), CIDStr(keep), merged.Qty),
@@ -325,24 +362,8 @@ func (s *SQLite) BuildProject(ctx context.Context, pid int64, partial bool) (tak
 			return err
 		}
 
-		rows, err := tx.QueryContext(ctx, `
-			SELECT b.cid, i.name, i.bin, b.qty, i.qty, i.min
-			  FROM bom b JOIN items i ON i.cid = b.cid
-			 WHERE b.pid = ? ORDER BY i.bin`, pid)
+		lines, err := expandBom(ctx, tx, pid)
 		if err != nil {
-			return err
-		}
-		var lines []BomLine
-		for rows.Next() {
-			var l BomLine
-			if err := rows.Scan(&l.CID, &l.Name, &l.Bin, &l.Need, &l.Have, &l.Min); err != nil {
-				rows.Close()
-				return err
-			}
-			lines = append(lines, l)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
 			return err
 		}
 		if len(lines) == 0 {
@@ -359,10 +380,11 @@ func (s *SQLite) BuildProject(ctx context.Context, pid int64, partial bool) (tak
 			return errShort
 		}
 
-		now := time.Now().UnixMilli()
 		type tookLine struct {
-			CID int64 `json:"cid"`
-			Qty int   `json:"qty"`
+			CID       int64          `json:"cid"`
+			Qty       int            `json:"qty"`
+			Locations []ItemLocation `json:"locations,omitempty"`
+			Primary   int            `json:"primary,omitempty"`
 		}
 		var took []tookLine
 		taken = 0
@@ -374,11 +396,22 @@ func (s *SQLite) BuildProject(ctx context.Context, pid int64, partial bool) (tak
 			if n <= 0 {
 				continue
 			}
-			if _, err := tx.ExecContext(ctx,
-				`UPDATE items SET qty = qty - ?, updated_at = ? WHERE cid = ?`, n, now, l.CID); err != nil {
+			var bin int
+			if err := tx.QueryRowContext(ctx, `SELECT bin FROM items WHERE cid=?`, l.CID).Scan(&bin); err != nil {
 				return err
 			}
-			took = append(took, tookLine{CID: l.CID, Qty: n})
+			beforeLocs, err := loadLocations(ctx, tx, l.CID)
+			if err != nil {
+				return err
+			}
+			if len(beforeLocs) == 0 {
+				beforeLocs = []ItemLocation{{CID: l.CID, Bin: bin, Qty: l.Have}}
+			}
+			afterLocs := consumeLocations(beforeLocs, bin, n)
+			if err := setItemLocations(ctx, tx, l.CID, bin, afterLocs, true); err != nil {
+				return err
+			}
+			took = append(took, tookLine{CID: l.CID, Qty: n, Locations: beforeLocs, Primary: bin})
 			taken += n
 		}
 

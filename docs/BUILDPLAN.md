@@ -429,15 +429,19 @@ touching code.
 - [x] **P7.1 M29 Data:** xlsx read/write via stdlib zip/xml, `import paste`,
   legacy INVOS JSON importer dry-run/confirm (items + C-IDs; projects report
   only), report/valuation + `cost_cents`, xlsx export, `tutorial`.
-- [ ] **P7.2 M30 Phone/LAN (partial):** `/phone` PWA + manifest/sw/icons + token
-  gate, `phone` command URL list/info, automatic self-signed TLS done; phone
-  start/stop toggle, word passphrase rotation, QR codes, authenticated token
-  expiry/roles pending.
-- [ ] **P7.3 M31 Attachments/labels:** attachments table/API/CLI/UI, merge
-  policy; Code128 + label sizes/templates/reprint, `scan --watch`.
-- [ ] **P7.4 M32 Multi-bin/BOM:** item_locations split/move atomic semantics;
-  recursive project_components with cycle rejection; variants/alternates;
-  project docs/gallery.
+- [x] **P7.2 M30 Phone/LAN (done v0.15.0?v0.16.0):** `/phone` PWA +
+  manifest/sw/icons + token gate, `phone` command URL list/info, automatic
+  self-signed TLS, phone start/stop HTTPS listener, 8-word passphrase rotation,
+  QR codes/modal/overlay, reminders + Web Push; authenticated token
+  expiry/roles move to M33. Physical iPhone push smoke still pending.
+- [x] **P7.3 M31 Attachments/labels (done v0.16.0):** attachments
+  table/API/CLI/station inspector/phone detail, allowlist/8 MiB/active-content
+  rejection, undo; Code128 + label sizes/templates, `scan --watch`. Optional
+  printer presets/merge transfer remain future polish.
+- [x] **P7.4 M32 Multi-bin/BOM (done v0.17.0):** item_locations split/move
+  atomic semantics + schema v3 migration + exact undo; recursive
+  project_components with cycle rejection/shared DAG/build undo; alternates/
+  substitute parts; project docs/gallery attachments (allowlist/undo; no graph).
 - [ ] **P7.5 M33 Versioning/roles:** redo payloads, snapshots + offline rollback
   with safety backup; hashed scoped API tokens + revocation + role guard.
 - [ ] **P7.6 M34 Customization/observability/release:** custom_fields/item_fields/

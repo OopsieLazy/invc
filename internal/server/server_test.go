@@ -690,3 +690,79 @@ func TestPushUpdateEndpoint(t *testing.T) {
 		t.Fatalf("update on tokenless server status=%d, want 403", resp.StatusCode)
 	}
 }
+
+func TestRemoteM32LocationsAlternatesProjectDocs(t *testing.T) {
+	db := testStore(t)
+	srv := server.New(db)
+	srv.Version = "test-1"
+	srv.BasePath = "/invc"
+	srv.Token = testToken
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	t.Setenv("INVC_DATA_DIR", t.TempDir())
+	cfg := config.Config{ServerURL: ts.URL + "/invc", Token: testToken, Operator: "laptop"}
+	var out bytes.Buffer
+	app := cli.New(remote.New(cfg.ServerURL, cfg.Token), cfg, &out, strings.NewReader(""), false,
+		"test", "source", config.DataDir())
+	run := func(line string) string {
+		out.Reset()
+		args, err := cli.SplitArgs(line)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := app.Exec(args); err != nil {
+			t.Fatalf("%q: %v (out=%s)", line, err, out.String())
+		}
+		return out.String()
+	}
+	run(`add "M3 bolt" x10 @1101`)
+	run(`add "M3 nut" x5 @1102`)
+	if got := run("split C-001 1202 4"); !strings.Contains(got, "split 4 x C-001") {
+		t.Fatalf("remote split = %q", got)
+	}
+	if got := run("locations C-001"); !strings.Contains(got, "1101") || !strings.Contains(got, "1202") || !strings.Contains(got, "6") || !strings.Contains(got, "4") {
+		t.Fatalf("remote locations = %q", got)
+	}
+	if got := run("locations C-001"); !strings.Contains(got, "1101") || !strings.Contains(got, "1202") {
+		t.Fatalf("remote locations = %q", got)
+	}
+	if got := run("move C-001 1301 2"); !strings.Contains(got, "moved 2 x C-001") {
+		t.Fatalf("remote move qty = %q", got)
+	}
+	if got := run("alternate add C-001 C-002"); !strings.Contains(got, "now an alternate") {
+		t.Fatalf("remote alternate add = %q", got)
+	}
+	if got := run("alternate C-001"); !strings.Contains(got, "C-002") {
+		t.Fatalf("remote alternate list = %q", got)
+	}
+	run(`project new "Top"`)
+	doc := filepath.Join(t.TempDir(), "board.pdf")
+	if err := os.WriteFile(doc, []byte("%PDF-1.4\nremote board\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := run(`project doc "Top" ` + doc); !strings.Contains(got, "doc #") {
+		t.Fatalf("remote project doc add = %q", got)
+	}
+	if got := run(`project doc "Top"`); !strings.Contains(got, "board.pdf") {
+		t.Fatalf("remote project doc list = %q", got)
+	}
+	if got := run("undo"); !strings.Contains(got, "undid") {
+		t.Fatalf("remote undo doc = %q", got)
+	}
+	if got := run(`project doc "Top"`); !strings.Contains(got, "no docs") {
+		t.Fatalf("remote project doc after undo = %q", got)
+	}
+	// Server-side read-back proves remote operations landed on the shared store.
+	locs, err := db.Locations(t.Context(), 1)
+	if err != nil || len(locs) != 3 {
+		t.Fatalf("server locations after remote move = %+v err=%v", locs, err)
+	}
+	alts, err := db.Alternates(t.Context(), 1)
+	if err != nil || len(alts) != 1 || alts[0].CID != 2 {
+		t.Fatalf("server alternates = %+v err=%v", alts, err)
+	}
+	if docs, _ := db.ProjectDocs(t.Context(), 1); len(docs) != 0 {
+		t.Fatalf("server project docs after undo = %+v", docs)
+	}
+}

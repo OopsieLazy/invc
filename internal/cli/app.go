@@ -113,6 +113,12 @@ func (a *App) Exec(args []string) error {
 		return a.cmdAttach(rest)
 	case "move":
 		return a.cmdMove(rest)
+	case "locations", "loc", "locs":
+		return a.cmdLocations(rest)
+	case "split":
+		return a.cmdSplit(rest)
+	case "alternate", "alternates", "alt":
+		return a.cmdAlternate(rest)
 	case "edit":
 		return a.cmdEdit(rest)
 	case "del", "rm", "delete":
@@ -498,7 +504,10 @@ func (a *App) help() {
 	a.println("  check [on] <ref> [actual] audit stock & count history; actual records a count")
 	a.println("  photo <C-ID> [file|rm]   attach/replace/remove a stored component image")
 	a.println("  attach <C-ID> [file|rm <id>]  list/add/remove datasheets/files")
-	a.println("  move <C-ID> <bin>        re-bin an item")
+	a.println("  move <C-ID> <bin> [qty]  re-bin/consolidate, or move qty from primary")
+	a.println("  split <C-ID> <bin> <qty> split stock from primary into another bin")
+	a.println("  locations <C-ID>         show per-bin stock (locs/loc)")
+	a.println("  alternate [add|rm] <C-ID> [<alt C-ID>]  substitute parts list")
 	a.println("  edit <C-ID> field=value  change name/bin/qty/min/value/pkg/part/supplier/notes")
 	a.println("  del <C-ID>               delete (undo puts it back with the same C-ID)")
 	a.println("  undo                     reverse the last change")
@@ -507,7 +516,8 @@ func (a *App) help() {
 	a.println("Projects:")
 	a.println("  project new <name> | project <name> | project list")
 	a.println("  project add <name> <C-ID> [need] | project rm <name> <C-ID>")
-	a.println("  project use <name> | build <name> [--partial]")
+	a.println("  project component <parent> <child> [qty] | project unlink <parent> <child>")
+	a.println("  project doc <name> [file|rm <id>] | project use <name> | build <name> [--partial]")
 	a.println("")
 	a.println("Stock and data:")
 	a.println("  count <C-ID|bin> [actual] | countlog")

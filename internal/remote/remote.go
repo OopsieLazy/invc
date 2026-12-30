@@ -252,6 +252,19 @@ func (s *Store) AddAttachment(ctx context.Context, cid int64, name, mime string,
 		map[string]any{"name": name, "mime": mime, "data": base64.StdEncoding.EncodeToString(data)}, &out)
 	return out, err
 }
+func (s *Store) ProjectDocs(ctx context.Context, pid int64) ([]store.Attachment, error) {
+	var out []store.Attachment
+	err := s.do(ctx, http.MethodGet, "projects/"+strconv.FormatInt(pid, 10)+"/docs", nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) AddProjectDoc(ctx context.Context, pid int64, name, mime string, data []byte) (store.Attachment, error) {
+	var out store.Attachment
+	err := s.do(ctx, http.MethodPost, "projects/"+strconv.FormatInt(pid, 10)+"/docs", nil,
+		map[string]any{"name": name, "mime": mime, "data": base64.StdEncoding.EncodeToString(data)}, &out)
+	return out, err
+}
+
 func (s *Store) DeleteAttachment(ctx context.Context, id int64) error {
 	return s.do(ctx, http.MethodDelete, "attachments/"+strconv.FormatInt(id, 10), nil, nil, nil)
 }
@@ -308,6 +321,26 @@ func (s *Store) AdjustQty(ctx context.Context, cid int64, delta int) (store.Item
 	var out store.Item
 	err := s.do(ctx, http.MethodPost, "items/"+strconv.FormatInt(cid, 10)+"/qty", nil,
 		map[string]int{"delta": delta}, &out)
+	return out, err
+}
+
+func (s *Store) Locations(ctx context.Context, cid int64) ([]store.ItemLocation, error) {
+	var out []store.ItemLocation
+	err := s.do(ctx, http.MethodGet, "items/"+strconv.FormatInt(cid, 10)+"/locations", nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) MoveStock(ctx context.Context, cid int64, fromBin, toBin, qty int) (store.Item, error) {
+	var out store.Item
+	err := s.do(ctx, http.MethodPost, "items/"+strconv.FormatInt(cid, 10)+"/locations/move", nil,
+		map[string]int{"from_bin": fromBin, "to_bin": toBin, "qty": qty}, &out)
+	return out, err
+}
+
+func (s *Store) SplitStock(ctx context.Context, cid int64, toBin, qty int) (store.Item, error) {
+	var out store.Item
+	err := s.do(ctx, http.MethodPost, "items/"+strconv.FormatInt(cid, 10)+"/locations/split", nil,
+		map[string]int{"bin": toBin, "qty": qty}, &out)
 	return out, err
 }
 
@@ -376,6 +409,24 @@ func (s *Store) SetActiveProject(ctx context.Context, pid int64) error {
 	return s.do(ctx, http.MethodPost, "projects/"+strconv.FormatInt(pid, 10)+"/active", nil, nil, nil)
 }
 
+func (s *Store) Alternates(ctx context.Context, cid int64) ([]store.Item, error) {
+	var out []store.Item
+	err := s.do(ctx, http.MethodGet, "items/"+strconv.FormatInt(cid, 10)+"/alternates", nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) AddAlternate(ctx context.Context, cid, alt int64) error {
+	return s.do(ctx, http.MethodPut,
+		"items/"+strconv.FormatInt(cid, 10)+"/alternates/"+strconv.FormatInt(alt, 10),
+		nil, map[string]any{}, nil)
+}
+
+func (s *Store) RemoveAlternate(ctx context.Context, cid, alt int64) error {
+	return s.do(ctx, http.MethodDelete,
+		"items/"+strconv.FormatInt(cid, 10)+"/alternates/"+strconv.FormatInt(alt, 10),
+		nil, nil, nil)
+}
+
 func (s *Store) Bom(ctx context.Context, pid int64) ([]store.BomLine, error) {
 	var out []store.BomLine
 	err := s.do(ctx, http.MethodGet, "projects/"+strconv.FormatInt(pid, 10)+"/bom", nil, nil, &out)
@@ -424,6 +475,22 @@ func (s *Store) Undo(ctx context.Context) (store.LogEntry, error) {
 		return store.LogEntry{}, store.ErrNotFound
 	}
 	return out.Entry, nil
+}
+
+func (s *Store) ProjectComponents(ctx context.Context, pid int64) ([]store.ProjectComponent, error) {
+	var out []store.ProjectComponent
+	err := s.do(ctx, http.MethodGet, "projects/"+strconv.FormatInt(pid, 10)+"/components", nil, nil, &out)
+	return out, err
+}
+func (s *Store) SetProjectComponent(ctx context.Context, parent, child int64, qty int) error {
+	return s.do(ctx, http.MethodPut,
+		"projects/"+strconv.FormatInt(parent, 10)+"/components/"+strconv.FormatInt(child, 10),
+		nil, map[string]int{"qty": qty}, nil)
+}
+func (s *Store) RemoveProjectComponent(ctx context.Context, parent, child int64) error {
+	return s.do(ctx, http.MethodDelete,
+		"projects/"+strconv.FormatInt(parent, 10)+"/components/"+strconv.FormatInt(child, 10),
+		nil, nil, nil)
 }
 
 func (s *Store) BuildProject(ctx context.Context, pid int64, partial bool) (int, []store.BomLine, error) {

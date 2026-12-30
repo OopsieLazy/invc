@@ -95,6 +95,36 @@ func (s *SQLite) init() error {
 	return s.backfill(ctx)
 }
 
+// shelfTriggerSQL recreates the location-based shelf counters on databases that
+// were created with the old items-bin triggers. SQLite's CREATE TRIGGER IF NOT
+// EXISTS would otherwise keep the stale items triggers under the same names.
+const shelfTriggerSQL = `
+DROP TRIGGER IF EXISTS shelf_ai;
+DROP TRIGGER IF EXISTS shelf_ad;
+DROP TRIGGER IF EXISTS shelf_au;
+CREATE TRIGGER shelf_ai AFTER INSERT ON item_locations BEGIN
+  INSERT INTO shelf_counts(dept, digit, items, qty)
+       VALUES (new.bin / 1000, (new.bin / 100) % 10, 1, new.qty)
+  ON CONFLICT(dept, digit) DO UPDATE
+     SET items = shelf_counts.items + 1,
+         qty   = shelf_counts.qty + new.qty;
+END;
+CREATE TRIGGER shelf_ad AFTER DELETE ON item_locations BEGIN
+  UPDATE shelf_counts
+     SET items = items - 1, qty = qty - old.qty
+   WHERE dept = old.bin / 1000 AND digit = (old.bin / 100) % 10;
+END;
+CREATE TRIGGER shelf_au AFTER UPDATE OF bin, qty ON item_locations BEGIN
+  UPDATE shelf_counts
+     SET items = items - 1, qty = qty - old.qty
+   WHERE dept = old.bin / 1000 AND digit = (old.bin / 100) % 10;
+  INSERT INTO shelf_counts(dept, digit, items, qty)
+       VALUES (new.bin / 1000, (new.bin / 100) % 10, 1, new.qty)
+  ON CONFLICT(dept, digit) DO UPDATE
+     SET items = shelf_counts.items + 1,
+         qty   = shelf_counts.qty + new.qty;
+END;`
+
 // migrate upgrades older schema versions in place. New tables are created by the
 // idempotent schema.sql; columns added after v1 need an explicit ALTER TABLE so an
 // existing shop database keeps all rows. Each step is idempotent and transactional.
@@ -130,9 +160,42 @@ func (s *SQLite) migrate(ctx context.Context) error {
 				return err
 			}
 		}
+		hasPID, err := hasCol(tx, "attachments", "pid")
+		if err != nil {
+			return err
+		}
+		if !hasPID {
+			if _, err := tx.ExecContext(ctx,
+				`ALTER TABLE attachments ADD COLUMN pid INTEGER NOT NULL DEFAULT 0`); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_attachments_pid ON attachments(pid, id)`); err != nil {
+			return err
+		}
+		// Seed every legacy one-bin item into item_locations. The old schema kept
+		// one bin/qty on items; M32 adds per-location rows without changing C-IDs.
+		if _, err := tx.ExecContext(ctx, `
+			INSERT OR IGNORE INTO item_locations(cid, bin, qty)
+			SELECT i.cid, i.bin, i.qty FROM items i
+			 WHERE NOT EXISTS (SELECT 1 FROM item_locations l WHERE l.cid = i.cid)`); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, shelfTriggerSQL); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM shelf_counts`); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO shelf_counts(dept, digit, items, qty)
+			SELECT bin / 1000, (bin / 100) % 10, COUNT(*), SUM(qty)
+			  FROM item_locations GROUP BY bin / 1000, (bin / 100) % 10`); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO meta(key,value) VALUES('schema_version','2')
-			 ON CONFLICT(key) DO UPDATE SET value=CASE WHEN CAST(value AS INTEGER) < 2 THEN '2' ELSE value END`); err != nil {
+			`INSERT INTO meta(key,value) VALUES('schema_version','3')
+			 ON CONFLICT(key) DO UPDATE SET value=CASE WHEN CAST(value AS INTEGER) < 3 THEN '3' ELSE value END`); err != nil {
 			return err
 		}
 		return nil
@@ -143,21 +206,21 @@ func (s *SQLite) migrate(ctx context.Context) error {
 // when a database predates them. Both are maintained by triggers from then on, so this
 // runs once and costs nothing on every later start.
 func (s *SQLite) backfill(ctx context.Context) error {
-	var items, counted int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM items`).Scan(&items); err != nil {
+	var locs, counted int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM item_locations`).Scan(&locs); err != nil {
 		return err
 	}
-	if items == 0 {
+	if locs == 0 {
 		return nil
 	}
 	if err := s.db.QueryRowContext(ctx,
 		`SELECT COALESCE(SUM(items),0) FROM shelf_counts`).Scan(&counted); err != nil {
 		return err
 	}
-	if counted == items {
+	if counted == locs {
 		return nil
 	}
-	slog.Info("rebuilding derived indexes", "items", items)
+	slog.Info("rebuilding derived indexes", "locations", locs)
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM shelf_counts`); err != nil {
 			return err
@@ -165,7 +228,7 @@ func (s *SQLite) backfill(ctx context.Context) error {
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO shelf_counts(dept, digit, items, qty)
 			SELECT bin / 1000, (bin / 100) % 10, COUNT(*), SUM(qty)
-			  FROM items GROUP BY bin / 1000, (bin / 100) % 10`); err != nil {
+			  FROM item_locations GROUP BY bin / 1000, (bin / 100) % 10`); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO items_fts(items_fts) VALUES('rebuild')`)
@@ -215,8 +278,14 @@ func (s *SQLite) seed(ctx context.Context) error {
 				return err
 			}
 		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO meta(key,value) VALUES('schema_version','3'),('shop_name','')`); err != nil {
+			return err
+		}
+		// Kept out of schema.sql because CREATE INDEX before the v2->v3 ALTER on
+		// an existing attachments table would fail before migrate can add pid.
 		_, err := tx.ExecContext(ctx,
-			`INSERT INTO meta(key,value) VALUES('schema_version','2'),('shop_name','')`)
+			`CREATE INDEX IF NOT EXISTS idx_attachments_pid ON attachments(pid, id)`)
 		return err
 	})
 }
@@ -565,6 +634,10 @@ func (s *SQLite) AddItem(ctx context.Context, it Item) (Item, error) {
 		if _, err = tx.ExecContext(ctx, `UPDATE items SET norm=? WHERE cid=?`, hay, it.CID); err != nil {
 			return err
 		}
+		if _, err = tx.ExecContext(ctx,
+			`INSERT INTO item_locations(cid,bin,qty) VALUES(?,?,?)`, it.CID, it.Bin, it.Qty); err != nil {
+			return err
+		}
 		undo, _ := json.Marshal(map[string]any{"cid": it.CID})
 		return appendLog(ctx, tx, "add",
 			fmt.Sprintf("added %s %s x%d to bin %04d", CIDStr(it.CID), it.Name, it.Qty, it.Bin),
@@ -645,9 +718,15 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 				labels[fmt.Sprintf("d%d", it.Dept())],
 				labels[fmt.Sprintf("%d%d", it.Dept(), it.Section())],
 			}, " "))
-			if _, err := ins.ExecContext(ctx, it.Name, hay, it.Bin, it.Qty, it.Min,
+			res, err := ins.ExecContext(ctx, it.Name, hay, it.Bin, it.Qty, it.Min,
 				it.CostCents, it.Value, it.Pkg, it.Part, it.Supplier, it.Source, it.Link, it.Notes,
-				now, now); err != nil {
+				now, now)
+			if err != nil {
+				return err
+			}
+			cid, _ := res.LastInsertId()
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO item_locations(cid,bin,qty) VALUES(?,?,?)`, cid, it.Bin, it.Qty); err != nil {
 				return err
 			}
 			next++
@@ -662,7 +741,7 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO shelf_counts(dept, digit, items, qty)
 			SELECT bin / 1000, (bin / 100) % 10, COUNT(*), SUM(qty)
-			  FROM items
+			  FROM item_locations
 			 WHERE cid BETWEEN ? AND ?
 			 GROUP BY bin / 1000, (bin / 100) % 10
 			ON CONFLICT(dept, digit) DO UPDATE
@@ -678,7 +757,7 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `
-			CREATE TRIGGER shelf_ai AFTER INSERT ON items BEGIN
+			CREATE TRIGGER shelf_ai AFTER INSERT ON item_locations BEGIN
 			  INSERT INTO shelf_counts(dept, digit, items, qty)
 			       VALUES (new.bin / 1000, (new.bin / 100) % 10, 1, new.qty)
 			  ON CONFLICT(dept, digit) DO UPDATE
@@ -836,6 +915,8 @@ func normalizeItemPatch(patch map[string]any) (map[string]any, error) {
 }
 
 // UpdateItem applies a partial edit and records the before-state for undo.
+// A bin edit consolidates the item into the new bin (the historical move
+// semantics); a qty edit resizes the distribution while preserving its split.
 func (s *SQLite) UpdateItem(ctx context.Context, cid int64, patch map[string]any) (Item, error) {
 	norm, err := normalizeItemPatch(patch)
 	if err != nil {
@@ -849,9 +930,16 @@ func (s *SQLite) UpdateItem(ctx context.Context, cid int64, patch map[string]any
 		} else if err != nil {
 			return err
 		}
+		beforeLocs, err := loadLocations(ctx, tx, cid)
+		if err != nil {
+			return err
+		}
+		if len(beforeLocs) == 0 {
+			beforeLocs = []ItemLocation{{CID: cid, Bin: before.Bin, Qty: before.Qty}}
+		}
 
 		// Sort the column names FIRST, then build the SET list and its arguments in
-		// that same order — a map iterates randomly, and sorting the SQL fragments
+		// that same order ? a map iterates randomly, and sorting the SQL fragments
 		// afterwards would silently pair each column with the wrong value.
 		cols := make([]string, 0, len(norm))
 		for col := range norm {
@@ -876,6 +964,29 @@ func (s *SQLite) UpdateItem(ctx context.Context, cid int64, patch map[string]any
 			`UPDATE items SET `+strings.Join(sets, ",")+` WHERE cid=?`, args...); err != nil {
 			return err
 		}
+
+		// Keep item_locations authoritative after edits that change quantity/bin.
+		newBin, binChanged := before.Bin, false
+		if v, ok := norm["bin"]; ok {
+			newBin, binChanged = v.(int), true
+		}
+		newQty, qtyChanged := before.Qty, false
+		if v, ok := norm["qty"]; ok {
+			newQty, qtyChanged = v.(int), true
+		}
+		if binChanged {
+			// Move/consolidate all stock into the requested bin.
+			if err := setItemLocations(ctx, tx, cid, newBin,
+				[]ItemLocation{{Bin: newBin, Qty: newQty}}, true); err != nil {
+				return err
+			}
+		} else if qtyChanged {
+			locs := resizeLocations(beforeLocs, before.Bin, newQty)
+			if err := setItemLocations(ctx, tx, cid, before.Bin, locs, true); err != nil {
+				return err
+			}
+		}
+
 		if out, err = scanItem(tx.QueryRowContext(ctx, `SELECT `+itemCols+` FROM items WHERE cid=?`, cid)); err != nil {
 			return err
 		}
@@ -886,14 +997,17 @@ func (s *SQLite) UpdateItem(ctx context.Context, cid int64, patch map[string]any
 		if _, err := tx.ExecContext(ctx, `UPDATE items SET norm=? WHERE cid=?`, hay, cid); err != nil {
 			return err
 		}
-		undo, _ := json.Marshal(map[string]any{"cid": cid, "before": before})
+		undo, _ := json.Marshal(map[string]any{
+			"cid": cid, "before": before, "locations": beforeLocs, "primary": before.Bin,
+		})
 		return appendLog(ctx, tx, "edit", "edited "+CIDStr(cid)+" "+out.Name, &cid, string(undo))
 	})
 	return out, err
 }
 
-// DeleteItem removes an item, stashing the whole row in the undo payload so a
-// mis-delete restores with its CID intact — the label on the drawer stays valid.
+// DeleteItem removes an item, stashing the whole row and its location split in
+// the undo payload so a mis-delete restores with its CID intact ? the label on
+// the drawer stays valid.
 func (s *SQLite) DeleteItem(ctx context.Context, cid int64) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		before, err := scanItem(tx.QueryRowContext(ctx, `SELECT `+itemCols+` FROM items WHERE cid=?`, cid))
@@ -902,28 +1016,54 @@ func (s *SQLite) DeleteItem(ctx context.Context, cid int64) error {
 		} else if err != nil {
 			return err
 		}
+		locs, err := loadLocations(ctx, tx, cid)
+		if err != nil {
+			return err
+		}
+		if len(locs) == 0 {
+			locs = []ItemLocation{{CID: cid, Bin: before.Bin, Qty: before.Qty}}
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM items WHERE cid=?`, cid); err != nil {
 			return err
 		}
-		undo, _ := json.Marshal(map[string]any{"cid": cid, "item": before})
+		undo, _ := json.Marshal(map[string]any{
+			"cid": cid, "item": before, "locations": locs, "primary": before.Bin,
+		})
 		return appendLog(ctx, tx, "del", "deleted "+CIDStr(cid)+" "+before.Name, &cid, string(undo))
 	})
 }
 
-// AdjustQty is take/stock as one atomic statement — the operation two tablets in the
-// same shop are most likely to run at the same instant. Doing it as read-modify-write
-// in Go would lose one of the two updates.
+// AdjustQty is take/stock as one atomic transaction. Positive deltas add to the
+// primary bin; negative deltas consume the primary bin first, then overflow
+// bins, and promote the lowest remaining bin when the primary empties.
 func (s *SQLite) AdjustQty(ctx context.Context, cid int64, delta int) (Item, error) {
 	var out Item
 	err := s.tx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx,
-			`UPDATE items SET qty = MAX(0, qty + ?), updated_at = ? WHERE cid = ?`,
-			delta, time.Now().UnixMilli(), cid)
+		before, err := scanItem(tx.QueryRowContext(ctx, `SELECT `+itemCols+` FROM items WHERE cid=?`, cid))
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		} else if err != nil {
+			return err
+		}
+		beforeLocs, err := loadLocations(ctx, tx, cid)
 		if err != nil {
 			return err
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return ErrNotFound
+		if len(beforeLocs) == 0 {
+			beforeLocs = []ItemLocation{{CID: cid, Bin: before.Bin, Qty: before.Qty}}
+		}
+		var afterLocs []ItemLocation
+		if delta >= 0 {
+			afterLocs = addToLocations(beforeLocs, before.Bin, delta)
+		} else {
+			take := -delta
+			if take > before.Qty {
+				take = before.Qty
+			}
+			afterLocs = consumeLocations(beforeLocs, before.Bin, take)
+		}
+		if err := setItemLocations(ctx, tx, cid, before.Bin, afterLocs, true); err != nil {
+			return err
 		}
 		if out, err = scanItem(tx.QueryRowContext(ctx, `SELECT `+itemCols+` FROM items WHERE cid=?`, cid)); err != nil {
 			return err
@@ -936,7 +1076,9 @@ func (s *SQLite) AdjustQty(ctx context.Context, cid int64, delta int) (Item, err
 		if n < 0 {
 			n = -n
 		}
-		undo, _ := json.Marshal(map[string]any{"cid": cid, "delta": delta})
+		undo, _ := json.Marshal(map[string]any{
+			"cid": cid, "delta": delta, "locations": beforeLocs, "primary": before.Bin,
+		})
 		return appendLog(ctx, tx, op,
 			fmt.Sprintf("%s %d %s (now %d)", verb, n, out.Name, out.Qty), &cid, string(undo))
 	})
@@ -1293,10 +1435,32 @@ func (s *SQLite) DeleteProject(ctx context.Context, pid int64) error {
 		if err := rows.Err(); err != nil {
 			return err
 		}
+		crows, err := tx.QueryContext(ctx,
+			`SELECT parent_pid, child_pid, qty FROM project_components WHERE parent_pid=? OR child_pid=? ORDER BY parent_pid, child_pid`, pid, pid)
+		if err != nil {
+			return err
+		}
+		var links []projCompLink
+		for crows.Next() {
+			var l projCompLink
+			if err := crows.Scan(&l.Parent, &l.Child, &l.Qty); err != nil {
+				crows.Close()
+				return err
+			}
+			links = append(links, l)
+		}
+		crows.Close()
+		if err := crows.Err(); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM project_components WHERE parent_pid=? OR child_pid=?`, pid, pid); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM projects WHERE pid=?`, pid); err != nil {
 			return err
 		}
-		undo, _ := json.Marshal(map[string]any{"projGone": p, "bomGone": lines})
+		undo, _ := json.Marshal(map[string]any{"projGone": p, "bomGone": lines, "projCompGone": links})
 		return appendLog(ctx, tx, "proj.del", "deleted project "+p.Name, nil, string(undo))
 	})
 }
@@ -1385,26 +1549,7 @@ func (s *SQLite) RemoveBomLine(ctx context.Context, pid, cid int64) error {
 // Like the other list methods here it returns an empty slice rather than nil, so the
 // JSON layer emits [] and clients never have to guard against null.
 func (s *SQLite) Bom(ctx context.Context, pid int64) ([]BomLine, error) {
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT b.pid, b.cid, i.name, i.bin, b.qty, i.qty, i.min
-		  FROM bom b
-		  JOIN items i ON i.cid = b.cid
-		 WHERE b.pid = ?
-		 ORDER BY i.bin, i.name COLLATE NOCASE`, pid)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := []BomLine{}
-	for rows.Next() {
-		var l BomLine
-		if err := rows.Scan(&l.PID, &l.CID, &l.Name, &l.Bin, &l.Need, &l.Have, &l.Min); err != nil {
-			return nil, err
-		}
-		out = append(out, l)
-	}
-	return out, rows.Err()
+	return expandBom(ctx, s.db, pid)
 }
 
 // ── log / undo ──────────────────────────────────────────────────────────────
@@ -1503,12 +1648,25 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 			ReminderID       int64           `json:"id"`
 			AttachmentID     int64           `json:"attachmentID"`
 			AttachmentBefore *attachmentBlob `json:"attachmentBefore"`
+			CompParent       int64           `json:"parent"`
+			CompChild        int64           `json:"child"`
+			CompBefore       int             `json:"compBefore"`
+			CompExisted      bool            `json:"compExisted"`
 
 			BuildTook []struct {
-				CID int64 `json:"cid"`
-				Qty int   `json:"qty"`
+				CID       int64          `json:"cid"`
+				Qty       int            `json:"qty"`
+				Locations []ItemLocation `json:"locations,omitempty"`
+				Primary   int            `json:"primary,omitempty"`
 			} `json:"buildTook"`
 			BuildStatus string `json:"buildStatus"`
+
+			Locations          []ItemLocation `json:"locations"`
+			LocationPrimary    int            `json:"primary"`
+			MergeKeepLocations []ItemLocation `json:"mergeKeepLocations"`
+			MergeDropLocations []ItemLocation `json:"mergeDropLocations"`
+			ProjCompGone       []projCompLink `json:"projCompGone"`
+			AltCID             int64          `json:"alt"`
 
 			CountBefore     int              `json:"countBefore"`
 			PhotoBefore     *photoBlob       `json:"photoBefore"`
@@ -1531,6 +1689,31 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 		}
 
 		switch e.Op {
+		case "alt.add":
+			_, err = tx.ExecContext(ctx, `DELETE FROM item_alternates WHERE cid=? AND alt_cid=?`, p.CID, p.AltCID)
+		case "alt.del":
+			_, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO item_alternates(cid,alt_cid) VALUES(?,?)`, p.CID, p.AltCID)
+		case "stock.move":
+			if p.Locations == nil {
+				return fmt.Errorf("undo payload for log %d has no locations", e.ID)
+			}
+			err = setItemLocations(ctx, tx, p.CID, p.LocationPrimary, p.Locations, true)
+		case "proj.comp.set":
+			if p.CompExisted {
+				_, err = tx.ExecContext(ctx,
+					`INSERT INTO project_components(parent_pid,child_pid,qty) VALUES(?,?,?)
+					 ON CONFLICT(parent_pid,child_pid) DO UPDATE SET qty=excluded.qty`,
+					p.CompParent, p.CompChild, p.CompBefore)
+			} else {
+				_, err = tx.ExecContext(ctx,
+					`DELETE FROM project_components WHERE parent_pid=? AND child_pid=?`,
+					p.CompParent, p.CompChild)
+			}
+		case "proj.comp.del":
+			_, err = tx.ExecContext(ctx,
+				`INSERT INTO project_components(parent_pid,child_pid,qty) VALUES(?,?,?)
+				 ON CONFLICT(parent_pid,child_pid) DO UPDATE SET qty=excluded.qty`,
+				p.CompParent, p.CompChild, p.CompBefore)
 		case "attach.add":
 			_, err = tx.ExecContext(ctx, `DELETE FROM attachments WHERE id=?`, p.AttachmentID)
 		case "attach.del":
@@ -1539,8 +1722,8 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 			}
 			b := *p.AttachmentBefore
 			_, err = tx.ExecContext(ctx,
-				`INSERT INTO attachments(id,cid,name,mime,bytes,data,added_at) VALUES(?,?,?,?,?,?,?)`,
-				b.ID, b.CID, b.Name, b.Mime, b.Bytes, b.Data, b.AddedAt)
+				`INSERT INTO attachments(id,cid,pid,name,mime,bytes,data,added_at) VALUES(?,?,?,?,?,?,?,?)`,
+				b.ID, b.CID, b.PID, b.Name, b.Mime, b.Bytes, b.Data, b.AddedAt)
 		case "remind.add":
 			_, err = tx.ExecContext(ctx, `DELETE FROM reminders WHERE id=?`, p.ReminderID)
 		case "remind.done":
@@ -1564,25 +1747,48 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 					_, err = tx.ExecContext(ctx, `UPDATE items SET norm=? WHERE cid=?`, hay, it.CID)
 				}
 			}
+			if err == nil {
+				locs := p.Locations
+				if locs == nil {
+					locs = []ItemLocation{{Bin: it.Bin, Qty: it.Qty}}
+				}
+				err = setItemLocations(ctx, tx, it.CID, it.Bin, locs, true)
+			}
 		case "build":
-			// put every part back and restore the status the project had before
+			// put every part back to the exact pre-build distribution
 			for _, b := range p.BuildTook {
 				if err != nil {
 					break
 				}
-				_, err = tx.ExecContext(ctx,
-					`UPDATE items SET qty = qty + ?, updated_at = ? WHERE cid = ?`,
-					b.Qty, time.Now().UnixMilli(), b.CID)
+				if b.Locations != nil {
+					err = setItemLocations(ctx, tx, b.CID, b.Primary, b.Locations, true)
+					continue
+				}
+				var bin int
+				if err = tx.QueryRowContext(ctx, `SELECT bin FROM items WHERE cid=?`, b.CID).Scan(&bin); err != nil {
+					break
+				}
+				locs, lerr := loadLocations(ctx, tx, b.CID)
+				if lerr != nil {
+					err = lerr
+					break
+				}
+				err = setItemLocations(ctx, tx, b.CID, bin, addToLocations(locs, bin, b.Qty), true)
 			}
 			if err == nil && p.BuildStatus != "" {
 				_, err = tx.ExecContext(ctx,
 					`UPDATE projects SET status=? WHERE pid=?`, p.BuildStatus, p.PID)
 			}
 		case "count":
-			// put the quantity back to what the system believed before the count
-			_, err = tx.ExecContext(ctx,
-				`UPDATE items SET qty=?, updated_at=? WHERE cid=?`,
-				p.CountBefore, time.Now().UnixMilli(), p.CID)
+			// put the distribution back to what the system believed before the count
+			if p.Locations != nil {
+				err = setItemLocations(ctx, tx, p.CID, p.LocationPrimary, p.Locations, true)
+			} else {
+				var bin int
+				if err = tx.QueryRowContext(ctx, `SELECT bin FROM items WHERE cid=?`, p.CID).Scan(&bin); err == nil {
+					err = setSingleLocation(ctx, tx, p.CID, bin, p.CountBefore)
+				}
+			}
 		case "photo.set":
 			if p.PhotoBefore == nil {
 				// no prior image: undo removes the one just attached
@@ -1618,6 +1824,9 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 						_, err = tx.ExecContext(ctx, `UPDATE items SET norm=? WHERE cid=?`, hay, b.CID)
 					}
 				}
+				if err == nil {
+					err = setSingleLocation(ctx, tx, b.CID, b.Bin, b.Qty)
+				}
 			}
 		case "merge":
 			// restore the survivor's own fields, bring the duplicate back with its
@@ -1628,10 +1837,17 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 			k := *p.MergeKeepBefore
 			d := *p.Item
 			_, err = tx.ExecContext(ctx,
-				`UPDATE items SET qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,supplier=?,source=?,link=?,notes=?,updated_at=?
+				`UPDATE items SET bin=?,qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,supplier=?,source=?,link=?,notes=?,updated_at=?
 				 WHERE cid=?`,
-				k.Qty, k.Min, k.CostCents, k.Value, k.Pkg, k.Part, k.Supplier, k.Source, k.Link, k.Notes,
+				k.Bin, k.Qty, k.Min, k.CostCents, k.Value, k.Pkg, k.Part, k.Supplier, k.Source, k.Link, k.Notes,
 				time.Now().UnixMilli(), k.CID)
+			if err == nil {
+				keepLocs := p.MergeKeepLocations
+				if keepLocs == nil {
+					keepLocs = []ItemLocation{{Bin: k.Bin, Qty: k.Qty}}
+				}
+				err = setItemLocations(ctx, tx, k.CID, k.Bin, keepLocs, true)
+			}
 			if err == nil {
 				_, err = tx.ExecContext(ctx,
 					`INSERT INTO items(cid,name,norm,bin,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
@@ -1644,6 +1860,13 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 				if hay, err = s.haystack(ctx, tx, d); err == nil {
 					_, err = tx.ExecContext(ctx, `UPDATE items SET norm=? WHERE cid=?`, hay, d.CID)
 				}
+			}
+			if err == nil {
+				dropLocs := p.MergeDropLocations
+				if dropLocs == nil {
+					dropLocs = []ItemLocation{{Bin: d.Bin, Qty: d.Qty}}
+				}
+				err = setItemLocations(ctx, tx, d.CID, d.Bin, dropLocs, true)
 			}
 			if err == nil && (p.MergeKeepBom != nil || p.MergeDropBom != nil) {
 				// Exact restore of both sides' BOM rows as they were before the merge.
@@ -1707,6 +1930,14 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 				_, err = tx.ExecContext(ctx,
 					`INSERT INTO bom(pid,cid,qty) VALUES(?,?,?)`, g.PID, l.CID, l.Qty)
 			}
+			for _, l := range p.ProjCompGone {
+				if err != nil {
+					break
+				}
+				_, err = tx.ExecContext(ctx,
+					`INSERT OR IGNORE INTO project_components(parent_pid,child_pid,qty) VALUES(?,?,?)`,
+					l.Parent, l.Child, l.Qty)
+			}
 		case "bom.set":
 			if p.BomExisted {
 				_, err = tx.ExecContext(ctx,
@@ -1734,9 +1965,23 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 			}
 			_, err = tx.ExecContext(ctx, `DELETE FROM items WHERE cid BETWEEN ? AND ?`, p.From, p.To)
 		case "take", "stock":
-			_, err = tx.ExecContext(ctx,
-				`UPDATE items SET qty = MAX(0, qty - ?), updated_at = ? WHERE cid = ?`,
-				p.Delta, time.Now().UnixMilli(), p.CID)
+			if p.Locations != nil {
+				err = setItemLocations(ctx, tx, p.CID, p.LocationPrimary, p.Locations, true)
+			} else {
+				var bin, qty int
+				if err = tx.QueryRowContext(ctx, `SELECT bin, qty FROM items WHERE cid=?`, p.CID).Scan(&bin, &qty); err == nil {
+					newQty := qty - p.Delta
+					if newQty < 0 {
+						newQty = 0
+					}
+					locs, lerr := loadLocations(ctx, tx, p.CID)
+					if lerr != nil {
+						err = lerr
+					} else {
+						err = setItemLocations(ctx, tx, p.CID, bin, resizeLocations(locs, bin, newQty), true)
+					}
+				}
+			}
 		case "edit":
 			if p.Before == nil {
 				return fmt.Errorf("undo payload for log %d has no before-state", e.ID)
@@ -1752,6 +1997,13 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 				if hay, err = s.haystack(ctx, tx, b); err == nil {
 					_, err = tx.ExecContext(ctx, `UPDATE items SET norm=? WHERE cid=?`, hay, b.CID)
 				}
+			}
+			if err == nil {
+				locs := p.Locations
+				if locs == nil {
+					locs = []ItemLocation{{Bin: b.Bin, Qty: b.Qty}}
+				}
+				err = setItemLocations(ctx, tx, b.CID, b.Bin, locs, true)
 			}
 		default:
 			return fmt.Errorf("no undo handler for op %q (log %d)", e.Op, e.ID)
@@ -1787,13 +2039,15 @@ func (s *SQLite) Stats(ctx context.Context) (Stats, error) {
 	// the three touches a full row. One read snapshot keeps the totals coherent while
 	// phones are writing.
 	err := s.view(ctx, func(q queryer) error {
+		// Items/Pieces come from the item table so a split across bins counts as
+		// one item; Bins counts every physical placement row.
 		if err := q.QueryRowContext(ctx,
-			`SELECT COALESCE(SUM(items),0), COALESCE(SUM(qty),0) FROM shelf_counts`).
+			`SELECT COUNT(*), COALESCE(SUM(qty),0) FROM items`).
 			Scan(&st.Items, &st.Pieces); err != nil {
 			return err
 		}
 		if err := q.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM (SELECT DISTINCT bin FROM items)`).Scan(&st.Bins); err != nil {
+			`SELECT COUNT(DISTINCT bin) FROM item_locations`).Scan(&st.Bins); err != nil {
 			return err
 		}
 		if err := q.QueryRowContext(ctx,

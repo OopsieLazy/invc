@@ -86,9 +86,14 @@ optional access token in that window profile's localStorage (`invc.token`).
 | GET | `/api/v1/items/{cid}` | item JSON |
 | PATCH | `/api/v1/items/{cid}` | partial fields: `name,bin,qty,min,value,pkg,part,supplier,source,link,notes`; invalid bins/quantities/names rejected 400 |
 | DELETE | `/api/v1/items/{cid}` | 204; undo restores same CID |
-| POST | `/api/v1/items/{cid}/qty` | `{delta}` non-zero; clamp at 0 |
+| POST | `/api/v1/items/{cid}/qty` | `{delta}` non-zero; clamp at 0; adds to primary bin, takes primary then overflow bins and promotes remaining bin |
+| GET | `/api/v1/items/{cid}/locations` | per-bin stock `[{cid,bin,qty}]` summing to item qty; primary bin is `items.bin` |
+| POST | `/api/v1/items/{cid}/locations/move` | `{from_bin,to_bin,qty}` move part of stock between bins; one undo restores exact distribution |
+| POST | `/api/v1/items/{cid}/locations/split` | `{bin,qty}` move qty from the item's primary bin to `bin` |
 | POST | `/api/v1/items/{cid}/count` | `{actual, scope}` → item with count log entry |
 | GET | `/api/v1/items/{cid}/countlog?limit=20` | item's count history, newest first |
+| GET | `/api/v1/items/{cid}/alternates` | substitute items `[]Item` |
+| PUT | `/api/v1/items/{cid}/alternates/{alt}` | add alternate (undoable); `DELETE` removes (undo restores) |
 | GET | `/api/v1/items/{cid}/attachments` | metadata list `{id,cid,name,mime,bytes,added_at}` (no blobs) |
 | POST | `/api/v1/items/{cid}/attachments` | `{name,mime,data:base64}` (max 8 MiB, allowlisted, active HTML/SVG rejected) → 201 |
 | GET | `/api/v1/attachments/{id}` | raw bytes with Content-Type + Content-Disposition attachment |
@@ -131,6 +136,11 @@ curl -s -X POST "$BASE/api/v1/items/1/qty" -H "X-INVC-Token: $TOKEN" \
 | PUT | `/api/v1/projects/{pid}/bom/{cid}` | `{need}` (≥1) |
 | DELETE | `/api/v1/projects/{pid}/bom/{cid}` | 204 |
 | POST | `/api/v1/projects/{pid}/build` | `{partial:false}`; shortage → 409 `{error, short:[...]}` and writes nothing; success `{taken, short}` |
+| GET | `/api/v1/projects/{pid}/components` | subassembly links `[{parent_pid,child_pid,child_name,qty}]` |
+| PUT | `/api/v1/projects/{pid}/components/{child}` | `{qty}` add/update subassembly (cycles/self rejected) |
+| DELETE | `/api/v1/projects/{pid}/components/{child}` | remove link (undo restores) |
+| GET | `/api/v1/projects/{pid}/docs` | project docs/gallery attachments metadata (no blobs) |
+| POST | `/api/v1/projects/{pid}/docs` | `{name,mime,data:base64}` (allowlist/8 MiB) ? 201; download/delete via `/api/v1/attachments/{id}` |
 
 ### Log, undo, meta
 

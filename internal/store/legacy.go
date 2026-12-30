@@ -79,6 +79,10 @@ func (s *SQLite) ImportLegacyItems(ctx context.Context, items []Item, source str
 				created, updated, it.CountedAt); err != nil {
 				return err
 			}
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO item_locations(cid,bin,qty) VALUES(?,?,?)`, it.CID, it.Bin, it.Qty); err != nil {
+				return err
+			}
 		}
 		// Keep the AUTOINCREMENT high-water mark at the highest legacy C-ID so the
 		// next new part never reuses an old label.

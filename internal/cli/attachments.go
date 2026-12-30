@@ -56,32 +56,47 @@ func (a *App) cmdAttach(args []string) error {
 	if len(args) != 2 {
 		return errors.New("usage: attach <C-ID> [file | rm <attachment-id>]")
 	}
-	path := args[1]
+	name, mimeType, data, err := readAttachmentFile(args[1])
+	if err != nil {
+		return err
+	}
+	at, err := a.St.AddAttachment(a.ctx(), it.CID, name, mimeType, data)
+	if err != nil {
+		return err
+	}
+	a.printf("attachment #%d %s (%s, %d bytes) added to %s — undo to remove\n",
+		at.ID, at.Name, at.Mime, at.Bytes, cidStr(it.CID))
+	return nil
+}
+
+// readAttachmentFile applies the same size/type/active-content checks for both
+// item attachments and project docs.
+func readAttachmentFile(path string) (name, mimeType string, data []byte, err error) {
 	fi, err := os.Stat(path)
 	if err != nil {
-		return err
+		return "", "", nil, err
 	}
 	if fi.IsDir() {
-		return fmt.Errorf("%s is a directory, not a file", path)
+		return "", "", nil, fmt.Errorf("%s is a directory, not a file", path)
 	}
 	if fi.Size() > store.MaxAttachmentBytes {
-		return fmt.Errorf("attachment %s is too large (%d bytes; max %d)", path, fi.Size(), store.MaxAttachmentBytes)
+		return "", "", nil, fmt.Errorf("attachment %s is too large (%d bytes; max %d)", path, fi.Size(), store.MaxAttachmentBytes)
 	}
-	data, err := os.ReadFile(path)
+	data, err = os.ReadFile(path)
 	if err != nil {
-		return err
+		return "", "", nil, err
 	}
 	if len(data) == 0 {
-		return fmt.Errorf("%s is empty", path)
+		return "", "", nil, fmt.Errorf("%s is empty", path)
 	}
-	mimeType := http.DetectContentType(data)
+	mimeType = http.DetectContentType(data)
 	if i := strings.IndexByte(mimeType, ';'); i >= 0 {
 		mimeType = mimeType[:i]
 	}
 	sniff := mimeType
 	if !store.AttachmentAllowedMime(mimeType) {
 		if sniff == "text/html" || strings.Contains(sniff, "svg") || strings.Contains(sniff, "javascript") || strings.Contains(sniff, "xml") {
-			return fmt.Errorf("unsupported active attachment type %q", sniff)
+			return "", "", nil, fmt.Errorf("unsupported active attachment type %q", sniff)
 		}
 		switch strings.ToLower(filepath.Ext(path)) {
 		case ".pdf":
@@ -99,11 +114,5 @@ func (a *App) cmdAttach(args []string) error {
 	if !store.AttachmentAllowedMime(mimeType) {
 		mimeType = "application/octet-stream"
 	}
-	at, err := a.St.AddAttachment(a.ctx(), it.CID, filepath.Base(path), mimeType, data)
-	if err != nil {
-		return err
-	}
-	a.printf("attachment #%d %s (%s, %d bytes) added to %s — undo to remove\n",
-		at.ID, at.Name, at.Mime, at.Bytes, cidStr(it.CID))
-	return nil
+	return filepath.Base(path), mimeType, data, nil
 }

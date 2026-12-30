@@ -196,6 +196,18 @@ invc station --no-window                       # headless serve mode
   `exit`/`quit` or Ctrl+C at the window prompt, or Ctrl+C / `Stop-Process` /
   service manager in its console.
 
+## Planned: Linux Arch/niri as the database host (post-M34)
+
+Current limitation: `invc station` always owns a local SQLite database and starts
+its own server, even when `invc config server` points at a remote host. Remote
+CLI commands and the `/app` browser page already work against a shared host; the
+full multi-client topology (Linux Arch+niri host + fullscreen kiosk + Windows
+`invc.exe` attached desktop + phone PWA) is planned in
+[`decisions/0027-linux-niri-host-multi-client.md`](decisions/0027-linux-niri-host-multi-client.md).
+That ADR records the systemd user service, Tailscale Serve HTTPS, `--attach`
+station mode, niri `spawn-at-startup`/window-rule kiosk setup, migration and
+rollback checklist. Not implemented yet; M33/M34 come first.
+
 ## Linux desktop PC checklist (tonight)
 
 1. Copy `dist/invc-v0.9.4-linux-amd64-install.tar.gz` (or build on the Linux PC

@@ -23,8 +23,9 @@ week" unless listed in `roadmap.md`.
 - **Camera scanning needs HTTPS or localhost and `BarcodeDetector`** (Chrome / Edge
   / Android). Safari/Firefox fall back to typing the bin/C-ID. QR payload max 14
   bytes (`INV:1101` fits).
-- **No native mobile app.** Phone use is the bare `/scan` page (plus CLI over SSH if
-  desired). The page is not a full inventory browser.
+- **No native mobile app.** Phone use is the `/phone` PWA (search/detail/actions/
+  attachments/reminders) plus `/scan` labels; no App Store app. iOS Web Push
+  requires Home Screen install over trusted HTTPS (iOS 16.4+).
 - **No browse/edit command completion or curses TUI.** Line input only; history/tab
   completion depend on the user's terminal shell, not INVC.
 - **`import` expects a header row** with recognized column names (synonyms table in
@@ -105,6 +106,13 @@ week" unless listed in `roadmap.md`.
   not tested on this Windows host (mock push endpoint verified VAPID headers and
   subscription flow); in-app reminders work on plain LAN HTTP.
 
+- **Linux host/desktop topology not built yet:** remote CLI and the web `/app`
+  already share one server, but `invc station` still forces a local database and
+  server, so the owner goal of Linux Arch/niri hosting the DB with a Windows
+  `invc.exe` attached desktop and always-fullscreen kiosk is planned in ADR 0027
+  for after M34. It still needs `station --attach`, niri Wayland kiosk/window-rule
+  support (no xdotool assumption), systemd user service + Tailscale Serve HTTPS,
+  migration runbook and a real Arch/niri cold-boot smoke test.
 - **Platform scripts/CI:** Linux shell helpers (`install-linux.sh`,
   `invc-station.sh`) passed `sh -n` and `install-linux.sh --service` was run
   against a temporary HOME in Git's POSIX sh on Windows (binary/launcher/desktop/

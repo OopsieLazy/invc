@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.17.0 ? 2026-12-30
+
+M32 multi-location stock + BOM depth + project docs/alternates (completes M32).
+Linux Arch/niri host + Windows attached desktop plan recorded in ADR 0027.
+
+### Added / changed
+
+- **Multi-location stock:** `item_locations(cid,bin,qty)` schema v3 migration
+  seeds every existing item from its one bin/qty; `items.bin/qty` mirror the
+  primary/total and shelf counters now derive from physical locations. Stock
+  take consumes primary bin then overflow and promotes the lowest remaining bin;
+  builds/counts/edits/merge/delete/undo all restore exact splits. CLI
+  `locations <C-ID>`, `split <C-ID> <bin> <qty>`, `move <C-ID> <bin> [qty]`;
+  API `GET /items/{cid}/locations`, `POST .../locations/move|split`; remote
+  Store parity. `stats` items/pieces count items, bins count placements.
+- **Recursive subassemblies (BOM depth):** `project_components(parent,child,qty)`
+  with recursive expansion, duplicate leaf summing, depth cap 12, self/cycle
+  rejection (including DAG-shared subassemblies), cycle-safe build and exact
+  one-step build undo; CLI `project component "<parent>" "<child>" [qty]` and
+  `project unlink`; API components routes; remote parity. Project delete undo
+  snapshots and restores component links and BOM.
+- **Alternates/substitutes:** `item_alternates` with CLI `alternate [add|rm]
+  <C-ID> [<alt>]`, API `GET/PUT/DELETE /api/v1/items/{cid}/alternates[/{alt}]`,
+  remote parity, undo; deleting an item keeps links for undo.
+- **Project docs/gallery storage:** project attachments reuse the attachment
+  allowlist/8 MiB limits/undo via `attachments.pid`; CLI
+  `project doc "<name>" [file|rm <id>]`; API `GET/POST
+  /api/v1/projects/{pid}/docs`; download/delete via `/api/v1/attachments/{id}`;
+  no graph UI.
+- **Tests:** `TestM32MultiLocationSplitMoveUndo` (split/move/take/edit/count/
+  build/delete/merge/split undo + trigger/shelf invariant helper),
+  `TestM32RecursiveBOMCycleAndDeleteUndo`, `TestM32AlternatesProjectDocsAndMigration`
+  (v2?v3 migration), CLI M32 test, server remote M32 parity test. Full Go gate
+  passed; build v0.17.0; live station restarted.
+- **Post-M34 Linux goal documented:** `docs/decisions/0027-linux-niri-host-multi-client.md`
+  plans Arch/niri as canonical DB host + fullscreen kiosk, Windows `invc.exe`
+  attached desktop (`station --attach`), Tailscale HTTPS, systemd user service,
+  and niri startup/window rules. Not implemented yet; M32 remains the current
+  milestone and M33/M34 follow.
+
+## v0.16.0 ? 2026-12-30
 ## v0.16.0 — 2026-12-30
 
 Station `/phone` phone-connection overlay + attachment UI (M31 finish).
