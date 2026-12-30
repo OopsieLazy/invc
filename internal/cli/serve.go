@@ -237,6 +237,7 @@ type localServer struct {
 	o       serveOptions
 
 	backupCancel context.CancelFunc
+	pushCancel   context.CancelFunc
 }
 
 func (a *App) startLocalServer(o serveOptions) (*localServer, error) {
@@ -252,6 +253,7 @@ func (a *App) startLocalServer(o serveOptions) (*localServer, error) {
 	srv.BasePath = o.basePath
 	srv.Version = a.Version
 	srv.Commander = a
+	srv.DataDir = a.DataDir
 	if !o.noUpdate {
 		srv.UpdateMgr = mgr
 		srv.OnUpdateReady = wakeCh
@@ -286,6 +288,9 @@ func (a *App) startLocalServer(o serveOptions) (*localServer, error) {
 		ls.backupCancel = bcancel
 		go a.backupLoop(bctx, o)
 	}
+	pctx, pcancel := context.WithCancel(context.Background())
+	ls.pushCancel = pcancel
+	go srv.PushLoop(pctx)
 	go func() {
 		var serveErr error
 		if o.certFile != "" {
@@ -311,6 +316,9 @@ func (ls *localServer) baseURL() string {
 func (ls *localServer) shutdown() error {
 	if ls.backupCancel != nil {
 		ls.backupCancel()
+	}
+	if ls.pushCancel != nil {
+		ls.pushCancel()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

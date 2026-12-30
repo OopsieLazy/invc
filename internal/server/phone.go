@@ -21,10 +21,16 @@ func (s *Server) phoneManifest(w http.ResponseWriter, r *http.Request) {
 func (s *Server) phoneServiceWorker(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	fmt.Fprint(w, `const CACHE='invc-phone-v1';
+	fmt.Fprint(w, `const CACHE='invc-phone-v2';
 const SHELL=['./phone','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
+self.addEventListener('push',e=>{
+  let title='INVC reminder',body='A reminder is due — tap to open INVC';
+  try{ if(e.data){ const d=e.data.json(); if(d.title)title=d.title; if(d.body)body=d.body; } }catch(_){}
+  e.waitUntil(self.registration.showNotification(title,{body,icon:'./icons/icon-192.png',badge:'./icons/icon-192.png',tag:'invc-reminders',renotify:false}));
+});
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if(c.url.includes('/phone')){return c.focus();}}return clients.openWindow('./phone');}));});
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=='GET'||u.pathname.includes('/api/')) return;
@@ -142,6 +148,10 @@ const phonePageHTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="INVC">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <title>INVC Phone</title>
@@ -154,6 +164,7 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
 .item .name{color:#fff;overflow-wrap:anywhere}.item .meta{color:#888;font-size:12px}.low{color:#f9f1a5}
 #gate{padding:24px 16px;max-width:520px;margin:0 auto}#gate h1{font-size:18px;color:#9ccc65}#gate input{width:100%;margin:10px 0}
 #detail{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:5}#detail.open{display:flex}
+.rem{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:6}.rem.open{display:flex}.rem .top{display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid #333;background:#0c0c0c}.rem .body{flex:1;overflow:auto;padding:12px}.remrow{display:flex;gap:8px;align-items:center;border-bottom:1px solid #222;padding:8px 0}.remrow .t{flex:1}.remrow.due .t{color:#f9f1a5}.remform{display:flex;flex-direction:column;gap:8px;margin:10px 0}.remform input{width:100%}
 #detail .top{display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid #333;background:#0c0c0c}
 #detail .body{flex:1;overflow:auto;padding:12px;padding-bottom:90px}
 .fields div{margin:4px 0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.actions button{flex:1;min-width:80px}
@@ -172,10 +183,23 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
 <p class="dim" style="margin-top:18px">Writes go straight to the shared station database. Install via browser menu when served over HTTPS.</p>
 </div>
 <div id="app" style="display:none">
-<header><b>INVC</b><input id="q" type="search" placeholder="search parts / bins" autocomplete="off" aria-label="Search inventory"><button id="clearq" type="button" aria-label="Clear search">×</button></header>
+<header><b>INVC</b><input id="q" type="search" placeholder="search parts / bins" autocomplete="off" aria-label="Search inventory"><button id="rembtn" type="button" aria-label="Reminders" title="Reminders">🔔</button><button id="clearq" type="button" aria-label="Clear search">×</button></header>
 <div id="tokenrow"><input id="tok" type="password" placeholder="access token" aria-label="Access token"><button id="savetok" type="button">Save</button></div>
 <main><div id="status" role="status" aria-live="polite">Loading…</div><div id="list"></div></main>
 <footer><span id="stat">INVC phone · shared store</span></footer>
+<div id="reminders" class="rem" role="dialog" aria-modal="true" aria-label="Reminders">
+<div class="top"><button id="remback" type="button">← Back</button><b style="color:#9ccc65;font-size:12px">REMINDERS</b></div>
+<div class="body">
+<p class="dim" style="font-size:12px">Reminders are stored in the station database. Enable notifications to get phone alerts when due (iPhone: install this page to the Home Screen over HTTPS first).</p>
+<button id="notifbtn" type="button">Enable phone notifications</button>
+<div id="notifmsg" class="dim" style="font-size:12px;margin:6px 0"></div>
+<div class="remform">
+<input id="remtext" placeholder="reminder text (e.g. reorder solder)" maxlength="500" aria-label="Reminder text">
+<input id="remdue" type="datetime-local" aria-label="Reminder due date and time">
+<button id="remadd" type="button">Add reminder</button>
+</div>
+<div id="remlist"></div>
+</div></div>
 <div id="detail" role="dialog" aria-modal="true" aria-label="Item detail">
 <div class="top"><button id="back" type="button" aria-label="Back to list">← Back</button><b id="dt-credit" style="color:#9ccc65;font-size:12px">ITEM</b></div>
 <div class="body"><h2 id="dt-name" style="font-size:18px;color:#fff;overflow-wrap:anywhere"></h2>
@@ -261,7 +285,43 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
   $('takeN').addEventListener('click',function(){ var n=parseInt($('qty').value,10); if(n>0) adjust(-n); });
   $('stockN').addEventListener('click',function(){ var n=parseInt($('qty').value,10); if(n>0) adjust(n); });
   $('countbtn').addEventListener('click',countNow);
+  function b64urlToU8(s){var pad='='.repeat((4-s.length%4)%4); var b=atob((s+pad).replace(/-/g,'+').replace(/_/g,'/')); var u=new Uint8Array(b.length); for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i); return u;}
+  async function loadReminders(){
+    try{
+      var rs=await req('reminders?all=1'); var list=$('remlist'); list.textContent='';
+      var now=Date.now();
+      rs.forEach(function(r){
+        var row=el('div',null,'remrow'+((!r.done_at&&r.due_at<=now)?' due':''));
+        var due=new Date(r.due_at); var txt=r.text+'  ·  '+due.toLocaleString();
+        row.appendChild(el('div',txt+(r.done_at?'  (done)':''),'t'));
+        if(!r.done_at){ var b=el('button','done'); b.type='button'; b.addEventListener('click',async function(){ try{ await req('reminders/'+r.id+'/done',{method:'POST',body:'{}'}); loadReminders(); }catch(e){ $('notifmsg').textContent=e.message; } }); row.appendChild(b); }
+        list.appendChild(row);
+      });
+      if(!rs.length) list.appendChild(el('p','No reminders yet.','dim'));
+    }catch(e){ $('notifmsg').textContent='reminders: '+e.message; }
+  }
+  async function enableNotifications(){
+    var msg=$('notifmsg');
+    if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){ msg.textContent='This browser needs the PWA installed to the Home Screen (iOS 16.4+) over HTTPS for push.'; return; }
+    var perm=await Notification.requestPermission(); if(perm!=='granted'){ msg.textContent='Notification permission was not granted.'; return; }
+    try{
+      var key=await req('push/key'); var reg=await navigator.serviceWorker.ready;
+      var sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64urlToU8(key.publicKey)});
+      var j=sub.toJSON();
+      await req('push/subscribe',{method:'POST',body:JSON.stringify({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth})});
+      msg.textContent='Notifications enabled on this device.'; try{ var k=localStorage.getItem('invc.token')||''; await req('push/test',{method:'POST',body:'{}'}); }catch(e){}
+    }catch(e){ msg.textContent='Could not enable notifications: '+e.message; }
+  }
+  $('notifbtn').addEventListener('click',enableNotifications);
+  $('rembtn').addEventListener('click',function(){ $('reminders').classList.add('open'); loadReminders(); });
+  $('remback').addEventListener('click',function(){ $('reminders').classList.remove('open'); });
+  $('remadd').addEventListener('click',async function(){
+    var t=$('remtext').value.trim(); if(!t){ $('notifmsg').textContent='enter reminder text'; return; }
+    var dv=$('remdue').value; var due=dv?new Date(dv).getTime():Date.now();
+    try{ await req('reminders',{method:'POST',body:JSON.stringify({text:t,due_at:due})}); $('remtext').value=''; $('remdue').value=''; loadReminders(); }
+    catch(e){ $('notifmsg').textContent='error: '+e.message; }
+  });
   if('serviceWorker' in navigator){ try{ navigator.serviceWorker.register('./sw.js'); }catch(e){} }
-  if(token) loadItems(); else loadItems().catch(function(){});
+  if(token){ loadItems(); setInterval(function(){ if(!document.hidden && $('reminders').classList.contains('open')) loadReminders(); },30000); } else { loadItems().catch(function(){}); }
 })();
 </script></body></html>`

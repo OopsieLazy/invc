@@ -133,6 +133,8 @@ func (a *App) Exec(args []string) error {
 		return a.cmdCountLog(rest)
 	case "set", "setup":
 		return a.cmdSet(rest)
+	case "remind", "reminder", "reminders":
+		return a.cmdRemind(rest)
 	case "report":
 		return a.cmdReport(rest)
 	case "tutorial", "tour":
@@ -509,6 +511,7 @@ func (a *App) help() {
 	a.println("  map | bins | stats | health | doctor | merge <keep> <drop>")
 	a.println("  import <file.csv|tsv|xlsx|paste> | import legacy <file.json> [confirm]")
 	a.println("  export [file.csv|xlsx] | template | backup <file> | report [scope] | tutorial")
+	a.println("  remind [add <text> --in 2h|--due 2026-12-30T09:00 | done <id> | list]")
 	a.println("  cost: edit <C-ID> cost=12.50 or add ... --cost 12.50 (report valuation)")
 	a.println("  labels [scope] [-o file.html] | scan <code>")
 	a.println("  db | who <name|-> | config server <url>")

@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -219,7 +220,7 @@ func TestPhonePwaRoutes(t *testing.T) {
 		t.Fatalf("manifest code=%d type=%s", code, ctype)
 	}
 	code, body, _ = get("/invc/sw.js")
-	if code != 200 || !strings.Contains(body, "invc-phone-v1") {
+	if code != 200 || !strings.Contains(body, "invc-phone-v2") || !strings.Contains(body, "addEventListener('push'") {
 		t.Fatalf("sw code=%d", code)
 	}
 	code, _, ctype = get("/invc/icons/icon-192.png")
@@ -229,6 +230,71 @@ func TestPhonePwaRoutes(t *testing.T) {
 	code, body, _ = get("/invc/api/v1/phone/info")
 	if code != 200 || !strings.Contains(body, "/invc/phone") || strings.Contains(body, "token") {
 		t.Fatalf("phone info code=%d body=%s", code, body)
+	}
+}
+
+func TestRemindersAndPush(t *testing.T) {
+	db := testStore(t)
+	var pushed int
+	var authHeader string
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pushed++
+		authHeader = r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer mock.Close()
+	srv := server.New(db)
+	srv.DataDir = t.TempDir()
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	post := func(path, body string) (int, string) {
+		resp, err := http.Post(ts.URL+path, "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		data, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(data)
+	}
+	code, body := post("/api/v1/reminders", `{"text":"reorder solder","due_at":1}`)
+	if code != http.StatusCreated || !strings.Contains(body, "reorder solder") {
+		t.Fatalf("add reminder = %d %s", code, body)
+	}
+	resp, err := http.Get(ts.URL + "/api/v1/reminders?due=" + strconv.FormatInt(time.Now().UnixMilli(), 10))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(string(data), "reorder solder") {
+		t.Fatalf("due reminders = %d %s", resp.StatusCode, data)
+	}
+	// Push key + subscription + test send.
+	resp, _ = http.Get(ts.URL + "/api/v1/push/key")
+	data, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(string(data), "publicKey") {
+		t.Fatalf("push key = %d %s", resp.StatusCode, data)
+	}
+	code, body = post("/api/v1/push/subscribe", `{"endpoint":"`+mock.URL+`/push","p256dh":"k","auth":"a"}`)
+	if code != http.StatusCreated {
+		t.Fatalf("subscribe = %d %s", code, body)
+	}
+	code, body = post("/api/v1/push/test", `{}`)
+	if code != 200 || !strings.Contains(body, `"sent":1`) || pushed != 1 {
+		t.Fatalf("push test = %d %s pushed=%d", code, body, pushed)
+	}
+	if !strings.HasPrefix(authHeader, "vapid t=") || !strings.Contains(authHeader, ", k=") {
+		t.Fatalf("vapid auth header = %q", authHeader)
+	}
+	// Mark done and undo leaves it open again.
+	code, body = post("/api/v1/reminders/1/done", `{}`)
+	if code != 200 {
+		t.Fatalf("done reminder = %d %s", code, body)
+	}
+	code, body = post("/api/v1/undo", `{}`)
+	if code != 200 || !strings.Contains(body, `"undone":true`) {
+		t.Fatalf("undo reminder = %d %s", code, body)
 	}
 }
 

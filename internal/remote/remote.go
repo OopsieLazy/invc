@@ -203,6 +203,44 @@ func (s *Store) ImportLegacyItems(ctx context.Context, items []store.Item, sourc
 	return out.Added, err
 }
 
+func (s *Store) Reminders(ctx context.Context, includeDone bool) ([]store.Reminder, error) {
+	var out []store.Reminder
+	v := url.Values{}
+	if includeDone {
+		v.Set("all", "1")
+	}
+	err := s.do(ctx, http.MethodGet, "reminders", v, nil, &out)
+	return out, err
+}
+func (s *Store) DueReminders(ctx context.Context, now int64) ([]store.Reminder, error) {
+	var out []store.Reminder
+	v := url.Values{"due": {strconv.FormatInt(now, 10)}}
+	err := s.do(ctx, http.MethodGet, "reminders", v, nil, &out)
+	return out, err
+}
+func (s *Store) AddReminder(ctx context.Context, text string, dueAt int64, cid *int64) (store.Reminder, error) {
+	var out store.Reminder
+	err := s.do(ctx, http.MethodPost, "reminders", nil, map[string]any{"text": text, "due_at": dueAt, "cid": cid}, &out)
+	return out, err
+}
+func (s *Store) DoneReminder(ctx context.Context, id int64) error {
+	return s.do(ctx, http.MethodPost, "reminders/"+strconv.FormatInt(id, 10)+"/done", nil, map[string]any{}, nil)
+}
+func (s *Store) MarkReminderNotified(ctx context.Context, id int64) error {
+	return s.do(ctx, http.MethodPost, "reminders/"+strconv.FormatInt(id, 10)+"/notified", nil, map[string]any{}, nil)
+}
+func (s *Store) PushSubscriptions(ctx context.Context) ([]store.PushSubscription, error) {
+	var out []store.PushSubscription
+	err := s.do(ctx, http.MethodGet, "push/subscriptions", nil, nil, &out)
+	return out, err
+}
+func (s *Store) SavePushSubscription(ctx context.Context, sub store.PushSubscription) error {
+	return s.do(ctx, http.MethodPost, "push/subscribe", nil, sub, nil)
+}
+func (s *Store) DeletePushSubscription(ctx context.Context, endpoint string) error {
+	return s.do(ctx, http.MethodPost, "push/unsubscribe", nil, map[string]string{"endpoint": endpoint}, nil)
+}
+
 func (s *Store) UpdateItem(ctx context.Context, cid int64, patch map[string]any) (store.Item, error) {
 	var out store.Item
 	err := s.do(ctx, http.MethodPatch, "items/"+strconv.FormatInt(cid, 10), nil, patch, &out)

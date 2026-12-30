@@ -126,6 +126,7 @@ No arguments opens the interactive prompt. Piping lines runs them as a script.
 | `check [on] <C-ID\|bin\|text> [actual]` · `verify` | audit stock/count history; with actual records a count like `count` |
 | `photo <C-ID> [file\|rm]` | attach/replace/remove the stored component image (shown in ITEM BIBLIOGRAPHY; undoable) |
 | `report [dept\|section\|bin]` · `tutorial` | stock/valuation report grouped by department/supplier + low list; guided tour |
+| `remind [add <text> --in 2h\|--due 2026-12-30T09:00]` · `remind done <id>` | reminders stored in SQLite; phone PWA Web Push alerts when due (iPhone requires installed HTTPS PWA, iOS 16.4+) |
 | `settings [list\|get <key>\|set <key> <value>]` | shop name, operator, department names (`dept.0..9`), prompt template, title, page size, UI colours |
 | `move <C-ID> <bin>` · `edit <C-ID> field=value` · `del <C-ID>` | re-bin, edit, delete (undo restores) |
 | `undo` · `recent [by <name>] [n]` · `who <name\|->` | reverse last change, activity log, attribution |

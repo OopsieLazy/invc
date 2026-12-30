@@ -336,11 +336,13 @@ node graph/visual fluff. Methodology + senior audit:
     `cost_cents` schema v2 migration + `--cost`/`edit cost=`; `report [scope]`
     stock/valuation/dept/supplier/low; `tutorial`; ADR 0026.
 - [ ] **M30 — Phone PWA + automatic LAN/TLS (slice 2, partial v0.10.0)**
-  - Done: `/phone` PWA page/token gate/search/detail/actions/photo, manifest,
-    service worker, icons, `/api/v1/phone/info` URL list, station `phone`
-    command, auto self-signed TLS for non-loopback bind.
+  - Done v0.11.0: `/phone` PWA page/token gate/search/detail/actions/photo,
+    manifest, service worker, icons, `/api/v1/phone/info` URL list, station
+    `phone` command, auto self-signed TLS, reminders + Web Push notifications
+    (VAPID, 30s push loop, service worker notifications, phone reminders modal,
+    CLI `remind`).
   - Remaining: built-in start/stop phone host toggle, word-passphrase rotation,
-    QR address codes/dialog, tighten token/role interaction.
+    QR address codes/dialog; physical iPhone push verification over HTTPS.
 - [ ] **M31 — Attachments + labels/scanning depth (slice 3)**
   - Multiple attachments per item (allowlist/caps/undo/merge policy); Code128 +
     label templates/sizes/batch reprint; continuous scan loop/`scan --watch`.

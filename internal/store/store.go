@@ -159,6 +159,28 @@ type LogEntry struct {
 	Undone   bool   `json:"undone"`
 }
 
+// Reminder is a dated note (optionally tied to an item) that the phone PWA can
+// show and the station push scheduler notifies when due.
+type Reminder struct {
+	ID         int64  `json:"id"`
+	CID        *int64 `json:"cid,omitempty"`
+	Text       string `json:"text"`
+	DueAt      int64  `json:"due_at"`
+	DoneAt     *int64 `json:"done_at,omitempty"`
+	NotifiedAt *int64 `json:"notified_at,omitempty"`
+	CreatedAt  int64  `json:"created_at"`
+	Operator   string `json:"operator,omitempty"`
+}
+
+// PushSubscription is an opaque browser/phone Web Push endpoint (VAPID keys are
+// handled by the server; the subscription itself is stored per device).
+type PushSubscription struct {
+	Endpoint  string `json:"endpoint"`
+	P256DH    string `json:"p256dh"`
+	Auth      string `json:"auth"`
+	CreatedAt int64  `json:"created_at,omitempty"`
+}
+
 // Stats is the home-screen summary. It is computed by the database with aggregate
 // queries, never by walking rows in Go.
 type Stats struct {
@@ -229,6 +251,16 @@ type Store interface {
 	Photo(ctx context.Context, cid int64) (mime string, data []byte, err error)
 	DeletePhoto(ctx context.Context, cid int64) error
 	PhotoIDs(ctx context.Context) ([]int64, error)
+
+	// reminders and phone push
+	Reminders(ctx context.Context, includeDone bool) ([]Reminder, error)
+	DueReminders(ctx context.Context, now int64) ([]Reminder, error)
+	AddReminder(ctx context.Context, text string, dueAt int64, cid *int64) (Reminder, error)
+	DoneReminder(ctx context.Context, id int64) error
+	MarkReminderNotified(ctx context.Context, id int64) error
+	PushSubscriptions(ctx context.Context) ([]PushSubscription, error)
+	SavePushSubscription(ctx context.Context, sub PushSubscription) error
+	DeletePushSubscription(ctx context.Context, endpoint string) error
 
 	// Backup writes a consistent copy of the whole database to destPath, safe to take
 	// while the shop is using it.

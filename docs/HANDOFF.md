@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-29 (v0.9.4 Linux deploy readiness: shared data dir, launcher/installer fixes, bundle)
+**Last updated:** 2026-12-29 (v0.11.0 reminders + iPhone Web Push notifications)
 
 ## What exists and works
 
@@ -766,6 +766,28 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   legacy/undo smoke and `serve --lan --token` HTTPS asset smoke. Build v0.10.0
   6 binaries + 6 zips + 12-entry SHA256SUMS. Live station PID **23316**, health
   v0.10.0. Review: `docs/reviews/2026-12-29-v010-m29-m30-review.md`.
+
+## v0.11.0 — reminders + iPhone Web Push notifications (2026-12-29)
+
+- Store: `reminders` + `push_subscriptions` tables; `Reminder`,
+  `PushSubscription`, Store/remote methods; `remind.add`/`remind.done` logged
+  undoable; due query and notified marker.
+- Server: reminders GET/POST/done routes, push key/subscribe/unsubscribe/test,
+  VAPID P-256 key generated/persisted under DataDir (vapid-private.key 0600),
+  RFC8030 empty-payload push with `Authorization: vapid t=..., k=...`,
+  30s `PushLoop` started/stopped with localServer, marks notified on success.
+- Phone PWA: bell/reminders modal add/done/due highlight; Enable phone
+  notifications requests permission, subscribes `pushManager` with VAPID key,
+  stores subscription; service worker caches v2, `push` shows notification,
+  `notificationclick` focuses/opens `/phone`; apple meta/touch icon.
+- CLI: `remind [list]`, `remind add <text> [--in 2h|--due timestamp]`,
+  `remind done <id>`; help/palette. Tests: `TestRemindersAndPush` (mock push
+  endpoint, VAPID header, sent=1, done/undo), `TestPhonePwaRoutes` updated;
+  CLI smoke add/list/done/undo. `gofmt`/`vet`/`go test ./...` pass.
+- iPhone caveat: physical iPhone push not tested here; requires installed HTTPS
+  PWA iOS 16.4+; in-app reminders work HTTP; documented known-issues.
+- Build `scripts/build.ps1 -Version v0.11.0`; live station restart recorded below
+  after build.
 
 ## Next step
 

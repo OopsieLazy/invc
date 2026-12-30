@@ -93,6 +93,13 @@ week" unless listed in `roadmap.md`.
   are still queued for M30; attachments, Code128 labels, multi-bin, recursive BOM,
   redo/rollback, roles, custom fields, metrics/committed CI remain M31–M34.
 
+- **Phone PWA/iPhone limits (v0.11.0):** Web Push uses empty-payload VAPID
+  wakeups + service-worker notifications; iPhone requires installing `/phone` to
+  Home Screen over trusted HTTPS (iOS 16.4+); self-signed cert must be trusted on
+  the phone or use Tailscale/Caddy. Physical iPhone notification delivery was
+  not tested on this Windows host (mock push endpoint verified VAPID headers and
+  subscription flow); in-app reminders work on plain LAN HTTP.
+
 - **Platform scripts/CI:** Linux shell helpers (`install-linux.sh`,
   `invc-station.sh`) passed `sh -n` and `install-linux.sh --service` was run
   against a temporary HOME in Git's POSIX sh on Windows (binary/launcher/desktop/

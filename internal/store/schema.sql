@@ -165,3 +165,24 @@ CREATE TABLE IF NOT EXISTS photos (
   data     BLOB    NOT NULL,
   added_at INTEGER NOT NULL
 );
+
+-- Reminders and phone web-push subscriptions (M30 notifications).
+CREATE TABLE IF NOT EXISTS reminders (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  cid        INTEGER,
+  text       TEXT    NOT NULL,
+  due_at     INTEGER NOT NULL,
+  done_at    INTEGER,
+  notified_at INTEGER,
+  created_at INTEGER NOT NULL,
+  operator   TEXT    NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders(due_at, done_at);
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  endpoint  TEXT PRIMARY KEY,
+  p256dh    TEXT NOT NULL,
+  auth      TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_ok_at INTEGER,
+  last_err   TEXT NOT NULL DEFAULT ''
+);

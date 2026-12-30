@@ -44,6 +44,9 @@ type Server struct {
 	windowMu      sync.RWMutex
 	windowControl func(fullscreen bool) error
 	quit          func() error
+	pushMu        sync.Mutex
+	push          *phonePush
+	DataDir       string
 }
 
 // New builds a Server with the given store.

@@ -237,6 +237,18 @@ phone page writes to the same SQLite store as the station; there is no offline
 replica. Remaining Ularis-style helpers (built-in phone host toggle, word
 passphrase rotation, QR codes) are on the v1.0 roadmap.
 
+### Reminders and iPhone notifications
+
+`remind` lists open reminders; `remind add "reorder solder" --in 2h` (or
+`--due 2026-12-30T09:00`) creates one; `remind done <id>` completes it (undo
+reverts). On `/phone`, the bell opens reminders and **Enable phone
+notifications** subscribes the device to Web Push (VAPID key stored once in
+DataDir). The station push loop checks every 30s and wakes due reminders once;
+the service worker shows the notification and opens `/phone` on tap. iPhones
+need iOS 16.4+ and `/phone` installed to the Home Screen from a trusted HTTPS
+origin (Tailscale/Caddy or a trusted self-signed cert); in-app reminder lists
+work over plain LAN HTTP.
+
 ## systemd user unit
 
 A ready template is in `deploy/invc.service` and `deploy/INVC.env.example`. Copy to

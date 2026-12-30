@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.11.0 — 2026-12-29
+
+iPhone-friendly reminders + Web Push notifications on the phone PWA.
+
+### Added / changed
+
+- **Reminders:** `reminders` table/Store+remote methods (`Reminders`,
+  `DueReminders`, `AddReminder`, `DoneReminder`, `MarkReminderNotified`,
+  undoable `remind.add`/`remind.done` log ops); CLI `remind [list]`,
+  `remind add <text> [--in 2h | --due 2026-12-30T09:00]`, `remind done <id>`;
+  HTTP routes `GET/POST /api/v1/reminders`, `POST /api/v1/reminders/{id}/done`.
+- **Phone reminders UI:** bell button/modal in `/phone` with add/done list,
+  due highlighting, polling while open.
+- **Web Push / iPhone:** VAPID P-256 key persisted under DataDir
+  (`vapid-private.key` 0600), `/api/v1/push/key`, `/subscribe`, `/unsubscribe`,
+  `/push/test`; background `PushLoop` (30s) ticks due reminders once to all
+  subscriptions using empty-payload VAPID pushes; service worker `push` shows
+  notification and `notificationclick` focuses/opens `/phone`; manifest/apple
+  meta icons. Phone page “Enable phone notifications” requests permission +
+  subscribes. iPhone requires installing the HTTPS PWA to Home Screen (iOS 16.4+);
+  in-app reminders work over plain LAN HTTP. Physical iPhone push is not tested
+  on this Windows host.
+
+### Verification
+
+- `gofmt`/`vet`/`go test ./...` pass; `TestRemindersAndPush` covers add/due/
+  done/undo, VAPID key/subscribe vs mock push endpoint (Authorization
+  `vapid t=..., k=...`, sent=1), `TestPhonePwaRoutes` checks sw push handler;
+  CLI remind add/list/done/undo smoke PASS.
+- `scripts/build.ps1 -Version v0.11.0` (see HANDOFF); live station restarted.
+
 ## v0.10.0 — 2026-12-29
 
 v1.0 workshop platform slice 1 (M29) + first half of M30: data interchange,

@@ -1493,13 +1493,14 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 		}
 
 		var p struct {
-			CID    int64   `json:"cid"`
-			Delta  int     `json:"delta"`
-			Item   *Item   `json:"item"`
-			Before *Item   `json:"before"`
-			From   int64   `json:"from"`
-			To     int64   `json:"to"`
-			Cids   []int64 `json:"cids"`
+			CID        int64   `json:"cid"`
+			Delta      int     `json:"delta"`
+			Item       *Item   `json:"item"`
+			Before     *Item   `json:"before"`
+			From       int64   `json:"from"`
+			To         int64   `json:"to"`
+			Cids       []int64 `json:"cids"`
+			ReminderID int64   `json:"id"`
 
 			BuildTook []struct {
 				CID int64 `json:"cid"`
@@ -1528,6 +1529,10 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 		}
 
 		switch e.Op {
+		case "remind.add":
+			_, err = tx.ExecContext(ctx, `DELETE FROM reminders WHERE id=?`, p.ReminderID)
+		case "remind.done":
+			_, err = tx.ExecContext(ctx, `UPDATE reminders SET done_at=NULL WHERE id=?`, p.ReminderID)
 		case "add":
 			_, err = tx.ExecContext(ctx, `DELETE FROM items WHERE cid=?`, p.CID)
 		case "del":

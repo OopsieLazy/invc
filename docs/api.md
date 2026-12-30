@@ -49,6 +49,10 @@ curl -s -H "X-INVC-Token: $TOKEN" "$BASE/api/v1/health"
 | GET | `/phone` | mobile PWA phone page (token gate, search/detail/take/stock/count, service worker) |
 | GET | `/manifest.webmanifest`, `/sw.js`, `/icons/icon-192.png`, `/icons/icon-512.png` | PWA shell assets |
 | GET | `/api/v1/phone/info` | `{urls:[{label,url}], tls, manifest}` phone-reachable URLs; never contains the token |
+| GET/POST | `/api/v1/reminders` | list (`?all=1`) / `{text,due_at,cid?}` add reminder |
+| POST | `/api/v1/reminders/{id}/done` | mark reminder done (undo restores) |
+| GET | `/api/v1/push/key` | VAPID public key for `pushManager.subscribe` |
+| POST | `/api/v1/push/subscribe`, `/unsubscribe`, `/push/test` | save/remove phone Web Push subscription; test send returns `{sent,failed}` |
 | GET | `/info` | plain text server info |
 
 ### Command window endpoint

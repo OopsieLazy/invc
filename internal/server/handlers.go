@@ -56,6 +56,13 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/meta/{key}", s.putMeta)
 
 	mux.HandleFunc("GET /api/v1/scan", s.scanLookup)
+	mux.HandleFunc("GET /api/v1/reminders", s.listReminders)
+	mux.HandleFunc("POST /api/v1/reminders", s.addReminder)
+	mux.HandleFunc("POST /api/v1/reminders/{id}/done", s.doneReminder)
+	mux.HandleFunc("GET /api/v1/push/key", s.pushKey)
+	mux.HandleFunc("POST /api/v1/push/subscribe", s.pushSubscribe)
+	mux.HandleFunc("POST /api/v1/push/unsubscribe", s.pushUnsubscribe)
+	mux.HandleFunc("POST /api/v1/push/test", s.pushTest)
 	mux.HandleFunc("POST /api/v1/command", s.runCommand)
 	mux.HandleFunc("POST /api/v1/window/fullscreen", s.windowFullscreen)
 	mux.HandleFunc("POST /api/v1/station/quit", s.stationQuit)
