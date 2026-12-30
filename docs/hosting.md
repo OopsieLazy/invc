@@ -256,8 +256,8 @@ starting it while `serve --lan` is already listening works on its own port
 Phones click through the one-time self-signed warning (or use Tailscale/Caddy
 for a trusted cert). PWA install/service worker needs HTTPS or localhost. The
 phone page writes to the same SQLite store as the station; there is no offline
-replica. Remaining Ularis-style helpers (built-in phone host toggle, word
-passphrase rotation, QR codes) are on the v1.0 roadmap.
+replica. The built-in phone host toggle, 8-word passphrase rotation and QR codes
+shipped in v0.15.0–v0.16.0.
 
 ### Reminders and iPhone notifications
 

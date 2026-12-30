@@ -939,7 +939,7 @@ func (s *SQLite) UpdateItem(ctx context.Context, cid int64, patch map[string]any
 		}
 
 		// Sort the column names FIRST, then build the SET list and its arguments in
-		// that same order ? a map iterates randomly, and sorting the SQL fragments
+		// that same order — a map iterates randomly, and sorting the SQL fragments
 		// afterwards would silently pair each column with the wrong value.
 		cols := make([]string, 0, len(norm))
 		for col := range norm {
@@ -1006,7 +1006,7 @@ func (s *SQLite) UpdateItem(ctx context.Context, cid int64, patch map[string]any
 }
 
 // DeleteItem removes an item, stashing the whole row and its location split in
-// the undo payload so a mis-delete restores with its CID intact ? the label on
+// the undo payload so a mis-delete restores with its CID intact — the label on
 // the drawer stays valid.
 func (s *SQLite) DeleteItem(ctx context.Context, cid int64) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
@@ -2034,10 +2034,9 @@ func toInt64(v any) (int64, bool) {
 // Stats is the home summary, computed entirely by aggregate queries.
 func (s *SQLite) Stats(ctx context.Context) (Stats, error) {
 	var st Stats
-	// Item and piece totals come from the counter table; only the distinct-bin count
-	// needs the item index, and the low count is served by its partial index. None of
-	// the three touches a full row. One read snapshot keeps the totals coherent while
-	// phones are writing.
+	// Item/piece totals come from items, physical bin count from item_locations,
+	// and low stock from the partial index. One read snapshot keeps the totals
+	// coherent while phones are writing.
 	err := s.view(ctx, func(q queryer) error {
 		// Items/Pieces come from the item table so a split across bins counts as
 		// one item; Bins counts every physical placement row.

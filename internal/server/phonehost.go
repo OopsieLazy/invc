@@ -38,7 +38,7 @@ func (s *Server) phoneLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	info := status()
-	if info.Passphrase == "" || strings.TrimSpace(body.Passphrase) != info.Passphrase {
+	if info.Passphrase == "" || !tokenOK(info.Passphrase, strings.TrimSpace(body.Passphrase)) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "incorrect passphrase"})
 		return
 	}

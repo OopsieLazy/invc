@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -868,6 +867,3 @@ func (a *App) cmdMerge(args []string) error {
 	a.printf("merged %s into %s — undo puts both back\n", cidStr(drop.CID), cidStr(keep.CID))
 	return nil
 }
-
-// ensure os import stays available for build tags / future interactive prompts
-var _ = os.Stdin

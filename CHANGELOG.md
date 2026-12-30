@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.17.0 ? 2026-12-30
+## v0.17.0 — 2026-12-30
 
 M32 multi-location stock + BOM depth + project docs/alternates (completes M32).
 Linux Arch/niri host + Windows attached desktop plan recorded in ADR 0027.
@@ -40,7 +40,6 @@ Linux Arch/niri host + Windows attached desktop plan recorded in ADR 0027.
   and niri startup/window rules. Not implemented yet; M32 remains the current
   milestone and M33/M34 follow.
 
-## v0.16.0 ? 2026-12-30
 ## v0.16.0 — 2026-12-30
 
 Station `/phone` phone-connection overlay + attachment UI (M31 finish).

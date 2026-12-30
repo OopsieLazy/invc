@@ -5,35 +5,19 @@ audit. `docs/roadmap.md` records owner-approved milestones;
 this file records the ordered engineering phases, acceptance gates, effort and
 dependencies so another agent can pick up without chat history.
 
-**Current release line:** v0.10.x (Go, command-first, single binary, SQLite).
+**Current release line:** v0.17.0 (Go, command-first, single binary, SQLite; M33 next).
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-29 · v0.10.0)
+## Where we are now (updated 2026-12-30 · v0.17.0)
 
-| Phase | Status | Notes |
-| --- | --- | --- |
-| 0 — Baseline | **Done** (v0.1.0) | CLI/store/server/updates/scanning/docs/skills |
-| 1 — Audit hardening | **Done** (v0.1.1) | CID reuse, validation, undo fidelity, git updater safety, URL validation |
-| 2 — Polish/hardening | **Done** (v0.1.2) | CSV formula guard, remote client caps/errors, exit-on-update coverage, backups, item labels, API docs |
-| 2.5 — Station app | **Done** (v0.1.3) | `invc station` owns DB + in-process server; terminal TUI, Linux launcher, updater restart |
-| 2.6 — Command window | **Done** (v0.1.4) | Embedded UI (`/` + `/app`) in Chromium/Edge app-mode `INVC` window; CLI bridge |
-| 2.7 — Original shell UI | **Done** (v0.1.5) | Original INV.OS terminal-shell behaviours (home index, live search, `/` palette, ghost, block cursor, clickable rows, prompt-in-flow) |
-| 2.8 — Black cmd palette | **Done** (v0.1.6) | No blue; pure `#000000` cmd background, square corners, crisp monospace, hidden cursor while typing; screenshot/ADR 0009 |
-| 2.9 — Streamlined chrome | **Done** (v0.1.7) | Removed top stats banner and home intro/scan lines; no middle-dot separators; home starts at DEPARTMENTS; ADR 0010 |
-| 2.10 — Keyboard list nav + scheduled backups | **Done** (v0.1.8) | Arrow-key row selection + Enter/Space activation + PageUp/PageDown scroll in window; `--backup-dir/--backup-interval/--backup-keep` verified scheduled backups; ADR 0011/0012 |
-| 2.11 — Linux terminal window chrome | **Done** (v0.1.9) | GNOME-style dark titlebar (icon, invc, version, key, decorative min/max/close) + 13px black terminal pane; default 1024×640 window; ADR 0013 (titlebar later superseded by ADR 0014) |
-| 2.12 — Fullscreen UX + codebase audit trim | **Done** (v0.2.0) | Real fullscreen hides OS bar; Esc returns to normal 1024×640 window via station window endpoint/F11; fake titlebar/controls removed; unused galaxy/bulk-update code trimmed; middle dots removed from CLI/scan output; stripped `/app` `/info` routing fixed; ADR 0014 |
-| 2.13 — Taste-guided item inspector | **Done** (v0.3.0) | Quiet 310px item rail on wide screens: selection preview, pinned info, grouped location/stock/fields/recent activity, take 1/stock 1/count/edit actions, close; hidden <=900px; pure black terminal identity kept; ADR 0015 |
-| 2.14 — Full-size-shop backend hardening | **Done** (v0.4.0) | Transactional bulk-import trigger fast path, sort/log/count indexes, 30s busy timeout + immediate write tx + capped pool, read snapshots for Items/Log/Stats, lightweight health, opt-in 100k scale probe; ADR 0016 |
-| 2.15 — `/fullscreen` command + release archives | **Done** (v0.5.0) | Palette/prompt `/fullscreen` enters fullscreen via window endpoint (Esc returns); build scripts emit 6 binaries + 6 zip/tar.gz archives with docs/LICENSE + 12-entry SHA256SUMS; roadmap installer status corrected; ADR 0017 |
-| 2.16 — `look` + `check` word-friendly commands | **Done** (v0.6.0) | Owner-requested; `look` context viewer (map/item/bin/scope/search/scan code; examine/inspect/x); `check` audit + optional count (verify), indexed per-item count history via `CountLogFor` + HTTP route; palette/help/docs/tests; ADR 0018 |
-| 5 — Listing robustness & department navigation | **In progress** (v0.7.0) | Department click swaps to department view with 100-row pages + `more` row; keyset cursor (`Cursor`/`NextCursor`), stable `(bin,name,cid)` index/order, `count=0` skip-count, cursor-aware `allItems`; ADR 0019. Next candidates: SQL `Bins` aggregate, streaming export/labels, page-size setting/response gzip |
-| 6 – Fallout department table + bibliography photos | **In progress** (v0.9.4) | v0.8.0: department table + ITEM BIBLIOGRAPHY HUD photo upload/remove + undoable DB photos/API/CLI `photo`; v0.9.0: centered banner/pieces, demo-parts fixture, `settings` tokens/menu + `/vim`/`/nano` editor, classic scrollbar; v0.9.1: single native OS bar (no in-page duplicate), clean grid lines (green header line + 2px white C-ID/BIN divider), `name@name>` prompt template; v0.9.3 fullscreen toggle/windowed/exit/Ctrl+C close; v0.9.4 Linux installer data-dir/launcher fixes + bundle; ADR 0020/0021/0022/0023/0024/0025 |
-| 3 — ML Scan Identifier | **Gated** | Owner approval required; plan only in `docs/scanning.md` |
-| 4 — Packaging/deploy | **In progress** | Done: CI workflow, Linux/Windows install helpers, Windows Task Scheduler service wrapper. Remaining: native Windows service binary, signing (blocked), GitHub release publish |
-
-Full narrative roadmap: `docs/roadmap.md`.
+Phases 0–6 and v1.0 slices M29–M32 are shipped: v0.17.0 is the current
+release (single binary, pure-Go SQLite, station app, phone PWA/HTTPS toggle,
+attachments, labels/scan watch, multi-location stock, recursive BOM, alternates,
+project docs). Next is M33 (redo/rollback + scoped tokens/roles), then M34
+(custom fields/tags, metrics, hardening/CI) and planned M35 (Linux Arch/niri host
++ Windows attached desktop + fullscreen kiosk, ADR 0027). See roadmap/ADR 0026 for
+the ordered v1.0 contract and known-issues for honest limits.
 
 ## Phase 0 — Baseline (done, v0.1.0)
 

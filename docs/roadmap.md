@@ -1,59 +1,15 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-29 · v0.10.0):**
-> **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
-> v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
-> v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
-> keyboard list nav + scheduled backups, v0.1.9 Linux terminal window chrome,
-> v0.2.0 real fullscreen (hides OS bar) + Esc returns to normal 1024×640 window;
-> fake in-page titlebar/controls removed; codebase audit trimmed galaxy/bulk-edit
-> leftovers, middle dots from CLI/scan output, stripped `/app` `/info` routing;
-> SQLite-vs-Postgres decision documented; v0.3.0 taste-guided item inspector rail
-> (selection preview, grouped item evidence/recent activity, take 1/stock 1/
-> count/edit actions, close; hidden on narrow screens; v0.2.0 preserved as
-> `ui-baseline-v0.2.0`); **v0.4.0 full-size-shop backend hardening (bulk import
-> fast path ~2.2-2.5x faster, sort/log/index fixes, 30s busy timeout + immediate
-> writes + capped pool, read snapshots, lightweight health, opt-in 100k scale
-> probe); **v0.5.0 `/fullscreen` palette/prompt command + packaged release
-> archives (6 zip/tar.gz with docs/LICENSE + 12-entry SHA256SUMS; roadmap
-> install-helper status corrected); **v0.6.0 owner-requested `look` context
-> viewer and `check` stock audit + optional count word-friendly commands
-> (examine/inspect/x/verify aliases; indexed per-item count history endpoint);
-> **v0.7.0 new Phase 5 opening slice: department click swaps the index for that
-> department's paged view (`more` loads 100-row pages), keyset cursor listing
-> (`Cursor`/`NextCursor`), stable `(bin,name,cid)` shelf order/index,
-> `count=0` skip-count, cursor-aware allItems; **v0.8.0 Phase 6 Fallout-style
-> department table with labelled BIN/CATEGORY/TYPE/QTY/MIN/VALUE/STATE/NAME
-> headers + ITEM BIBLIOGRAPHY panel with HUD-framed stored component image
-> (upload/replace/remove), undoable SQLite photo storage, `/api/v1/photos` and
-> photo endpoints, CLI `photo`; **v0.9.0 Phase 6 refinement: centered/large
-> department banner with spelled-out `pieces`, aligned Excel-like grid columns,
-> tracked `scripts/demo-parts.csv` dummy-parts fixture, classic Command Prompt
-> `#winbar` titlebar (min/max/close via window control endpoint) and classic
-> scrollbar; `settings` token command/menu (`shop_name`, `operator`, `dept.0..9`,
-> prompt/page size/title/colours) and `/vim`/`/nano` `settings.cfg` editor;
-> **v0.9.1 follow-up: single native OS bar (duplicate in-page `#winbar` and
-> `window/control` removed, native title follows `ui.title`/`shop_name`), clean
-> department grid lines (green header line + 2px white C-ID/BIN divider, no grey
-> Excel borders), `name@name>` prompt template `{operator}@{shop}>` with fallback
-> `invc@shop>` and echoed-line prompt; **v0.9.2 selector navigation:
-> `department`/`departments` (aliases `dept`/`depts`/`home` + slash forms) and
-> `clear`/`cls` clear the view and return to the department selector menu (no
-> blank terminal; stale rows/banner removed); **v0.9.3 window lifecycle:
-> `/fullscreen`/`fullscreen` toggles fullscreen/windowed, `windowed`/`/windowed`
-> forces windowed, `exit`/`quit` (+ slash) and Ctrl+C at the prompt close the
-> window and stop the local station via `/api/v1/station/quit` (headless serve
-> 501); **v0.9.4 Linux deployment readiness: installer/station/service share
-> `~/.config/invc`, launcher resolves sibling binary without PATH, portable
-> installer with Chromium/xdotool warnings, Linux install bundle tar.gz.** Node
-> graph still excluded.** Native Windows
-> service/code signing deferred by owner.
-> **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval needed).
-> **Next up:** Phase 6 optional polish (merge photo transfer, photo export/
-> indicator, mobile bibliography, SQL aggregate Bins/streaming export, response
-> gzip) only if a real dataset needs it; Phase 4 owner ops later. Detailed
-> ordered phases, acceptance gates and non-goals: [`BUILDPLAN.md`](BUILDPLAN.md).
-
+> **WHERE WE ARE (updated 2026-12-30 · v0.17.0):** command-first Go/SQLite
+> inventory terminal through **v0.17.0**. Shipped since v0.10.0: M29 data
+> interchange/valuation/tutorial, M30 phone PWA + toggleable HTTPS/passphrase/QR/
+> notifications, M31 attachments + Code128 labels + scan watch, M32 multi-location
+> stock, recursive BOM/subassemblies, alternates and project docs. M33
+> (redo/rollback/roles) is next; M34 (custom fields/metrics/CI) follows; M35 is
+> the planned Linux Arch/niri host plus Windows attached desktop/kiosk
+> (`decisions/0027-linux-niri-host-multi-client.md`). Node graph remains excluded;
+> ML Scan Identifier is gated on owner approval; native Windows service/code
+> signing remain owner ops.
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
 > from the INV.OS graph program). Only the owner can approve, reorder, remove, or
 > add milestones; the agent may propose changes.
@@ -350,7 +306,7 @@ node graph/visual fluff. Methodology + senior audit:
     continuous scanner loop. Tests `TestAttachmentsAddListUndo`,
     `TestCode128LabelsAndScanWatch`, live Playwright inspector upload/remove.
   - Optional later: label printer presets/batch reprint UI beyond CLI scope.
-- [x] **M32 ? Multi-location stock + BOM depth (done v0.17.0)**
+- [x] **M32 — Multi-location stock + BOM depth (done v0.17.0)**
   - `item_locations(cid,bin,qty)` + schema v3 seed migration; atomic
     split/move/take/build/count/edit/merge/delete undo exact distribution;
     shelf counters derive from locations; CLI `locations`/`split`/`move [qty]`,
@@ -368,7 +324,7 @@ node graph/visual fluff. Methodology + senior audit:
 - [ ] **M34 — Customization + observability/release (slice 6)**
   - Custom fields/tags, tokens; metrics/structured access log; systemd hardening;
     committed Playwright tests + CI; release artifacts/docs.
-- [ ] **M35 ? Linux Arch/niri host + Windows attached desktop + fullscreen kiosk (post-M34, planned)**
+- [ ] **M35 — Linux Arch/niri host + Windows attached desktop + fullscreen kiosk (post-M34, planned)**
   - Owner goal: Linux PC hosts the canonical SQLite store; regular Windows
     `invc.exe` attaches like Ularis; Linux display shows fullscreen INVC from
     session launch; phone joins via Tailscale HTTPS. Current CLI remote mode and

@@ -1,7 +1,7 @@
-# ADR 0027 ? Linux Arch/niri host, Windows desktop client, and fullscreen kiosk (post-M34 plan)
+# ADR 0027 — Linux Arch/niri host, Windows desktop client, and fullscreen kiosk (post-M34 plan)
 
 - **Status:** Proposed (owner direction 2026-12-30); implement after M34
-- **Supersedes/extends:** ADR 0003 (shared store, no replica), ADR 0026 (M30?M34)
+- **Supersedes/extends:** ADR 0003 (shared store, no replica), ADR 0026 (M30–M34)
 - **Target host:** Arch Linux + niri (Wayland), with a Windows desktop `invc.exe`
   and the `/phone` PWA as the three synced clients.
 

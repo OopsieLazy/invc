@@ -135,10 +135,13 @@ page, other CLI devices, and verified software updates.
   variables, prompt, title and page size. `ui.prompt` defaults to the template
   `{operator}@{shop}>` (placeholders `{operator}`/`{user}`/`{name}` and
   `{shop}`/`{station}`/`{host}`; blank names fall back to `invc`/`shop`).
-- **SQLite schema v2 (v0.10.0):** `items.cost_cents INTEGER NOT NULL DEFAULT 0`
-  stores unit cost in minor currency units for reports; startup migration adds
-  the column to existing v1 databases and bumps `meta.schema_version` to 2.
-  `report` sums qty*cost; component `value` remains the electrical value text.
+- **SQLite schema v3 (v0.17.0):** v2 added
+  `items.cost_cents INTEGER NOT NULL DEFAULT 0` for reports (component `value`
+  remains the electrical text); v3 adds `item_locations(cid,bin,qty)` seeded
+  from each legacy single bin, derives `shelf_counts` triggers from physical
+  locations, adds `attachments.pid` for project docs and `item_alternates`,
+  and adds `project_components` subassembly links. Startup migrations are
+  idempotent and transactional; `meta.schema_version` is 3.
   Legacy import (`import legacy`) parses old INVOS JSON envelopes client-side into
   `Store.ImportLegacyItems`, which preserves explicit C-IDs only into an empty
   inventory in one transaction/log/undo entry.
