@@ -223,7 +223,9 @@ invc station --no-window                       # headless serve mode
 token gate, search, item detail/photo, take/stock/count, PWA manifest (`manifest.webmanifest`),
 service-worker shell (`sw.js`) and local icons. The station `phone` command prints
 phone-reachable Tailscale/Wi-Fi/localhost URLs (the token is never placed in the
-URL). `/phone` on the station has a **PHONE CONNECTION** panel: **Start phone
+URL). `/phone` on the station has a **PHONE CONNECTION** panel; typing `phone` or
+`/phone` in the station terminal opens the same controls as a full-screen overlay
+without leaving the terminal window. **Start phone
 connection** opens a separate HTTPS listener on `0.0.0.0` using the first free
 port in `8140–8149` (self-signed cert generated under DataDir), shows
 Tailscale/Wi-Fi URLs, an 8-word **passphrase** and a **Show QR** button; **Stop**

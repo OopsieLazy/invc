@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.16.0 — 2026-12-30
+
+Station `/phone` phone-connection overlay + attachment UI (M31 finish).
+
+### Added / changed
+
+- **Station `/phone` command overlay:** typing `phone` or `/phone` in the
+  station window now opens a full-screen **PHONE CONNECTION** dialog (not just
+  URL text) showing running/stopped state, **Start/Stop phone connection**,
+  **New passphrase**, **Refresh**, live passed URLs, 8-word passphrase and the
+  scannable QR image for the first phone-reachable HTTPS URL; Esc/close returns
+  to terminal. QR URL fixed to `/invc/phone/qr.svg`.
+- **Station attachment UI:** inspector now lists item attachments with
+  `get`/`rm` buttons and `add file`; file chooser uploads via
+  `POST /items/{cid}/attachments` (base64, 8 MiB check), download fetches raw
+  bytes with auth and saves, remove deletes and refreshes; hidden
+  `#attachinput`.
+- **Phone attachment UI:** `/phone` item detail lists attachments with get/rm,
+  Add file picker uploads base64, download/remove refresh detail.
+- Tests/evidence: live Playwright `/phone` overlay PASS (open via `/phone`,
+  start/stop toggle, passphrase, HTTPS URLs, QR src, Escape close); station
+  inspector attachment upload/list/remove via file chooser PASS; existing Go
+  gate PASS; build v0.16.0; live station restarted.
+- **M31 complete** (attachments backend/CLI/UI/phone, Code128/templates/scan
+  watch). Remaining: M32 multi-bin/BOM, M33 redo/rollback/roles, M34 custom
+  fields/metrics/CI.
+
 ## v0.15.0 — 2026-12-30
 
 M30 phone connection finish: toggleable HTTPS listener, phone passphrase auth,

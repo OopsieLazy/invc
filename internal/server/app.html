@@ -199,6 +199,20 @@
   }
   #editor-status.ok{color:var(--green)}
   #editor-status.err{color:var(--red)}
+  #phonebox{position:fixed; inset:0; z-index:45; display:none; flex-direction:column; background:var(--bg); color:var(--fg)}
+  #phonebox.open{display:flex}
+  #phonebox-head{flex:0 0 auto; height:32px; display:flex; align-items:center; gap:10px; padding:0 10px; background:var(--title-bg); color:var(--title-fg); border-bottom:1px solid var(--title-border); font-size:12px; user-select:none}
+  #phonebox-head b{color:var(--green); letter-spacing:.08em}
+  #phonebox-head .sp{flex:1}
+  #phonebox-body{flex:1 1 auto; overflow:auto; padding:14px 16px; display:flex; flex-direction:column; gap:10px; max-width:560px; width:100%; margin:0 auto}
+  #phonebox-body .prow{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  #phonebox-body .urls{color:var(--green); word-break:break-all; font-size:12px}
+  #phonebox-body code{color:var(--bright); background:#080808; border:1px solid var(--line); padding:4px 7px; word-break:break-all; display:inline-block}
+  #phone-qr{width:240px; height:240px; align-self:center; background:#fff; border:1px solid var(--line); display:none}
+  #phonebox-body .hint{color:var(--dim); font-size:12px}
+  .insp-attach-row{display:flex; gap:6px; align-items:center; font-size:11px; margin:2px 0}
+  .insp-attach-row .an{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .insp-attach-row .tbtn{height:24px; padding:2px 6px; font-size:11px}
   #tokenbar input{
     flex:1; min-width:120px; max-width:380px; background:var(--bg); color:var(--bright);
     border:1px solid var(--line); border-radius:0; padding:3px 6px; font:inherit;
@@ -244,6 +258,18 @@
   <button class="tbtn" id="tokencancel" type="button">cancel</button>
 </div>
 <input id="photoinput" type="file" accept="image/*" capture="environment" style="display:none">
+<input id="attachinput" type="file" style="display:none">
+<div id="phonebox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Phone connection">
+  <div id="phonebox-head"><b>PHONE CONNECTION</b><span class="sp"></span><button class="tbtn" id="phone-refresh" type="button">refresh</button><button class="tbtn" id="phone-rotate" type="button">new passphrase</button><button class="tbtn" id="phone-close" type="button">close</button></div>
+  <div id="phonebox-body">
+    <div class="prow"><span id="phone-status">checking…</span></div>
+    <div class="prow"><button class="tbtn" id="phone-toggle" type="button">Start phone connection</button></div>
+    <div id="phone-urls" class="urls"></div>
+    <div id="phone-passwrap" style="display:none"><div class="hint">Passphrase (enter once on the phone; spaces or hyphens work)</div><code id="phone-pass"></code></div>
+    <img id="phone-qr" alt="QR code for phone access">
+    <div class="hint">Start opens a temporary HTTPS listener on port 8140–8149. Scan the QR with the phone, open /phone and enter the passphrase once. Stop closes the listener completely; the QR never contains the passphrase or station token.</div>
+  </div>
+</div>
 <div id="editor" aria-hidden="true">
   <div id="editor-top">
     <b>settings.cfg</b>
@@ -275,6 +301,12 @@
       inspectorName=document.getElementById('inspector-name'), inspectorBody=document.getElementById('inspector-body'),
       inspectorPhoto=document.getElementById('inspector-photo'),
       inspectorClose=document.getElementById('inspector-close'), photoInput=document.getElementById('photoinput'),
+      attachInput=document.getElementById('attachinput'),
+      phonebox=document.getElementById('phonebox'), phoneStatus=document.getElementById('phone-status'),
+      phoneToggle=document.getElementById('phone-toggle'), phoneUrls=document.getElementById('phone-urls'),
+      phonePassWrap=document.getElementById('phone-passwrap'), phonePass=document.getElementById('phone-pass'),
+      phoneQR=document.getElementById('phone-qr'), phoneRefresh=document.getElementById('phone-refresh'),
+      phoneRotate=document.getElementById('phone-rotate'), phoneClose=document.getElementById('phone-close'),
       ps1=document.getElementById('ps1'), editor=document.getElementById('editor'),
       editorText=document.getElementById('editor-text'), editorGutter=document.getElementById('editor-gutter'),
       editorStatus=document.getElementById('editor-status');
@@ -284,7 +316,8 @@
       deptLabels={}, deptMeta={}, sectionLabels={}, sectionsLoaded=false,
       view={kind:'home'}, viewSeq=0, deptLoading=false, moreRow=null,
       photoTargetCid=0, currentPhotoUrl='', photoIds={}, photoIdsLoaded=false, photoIdsLoading=null,
-      settingsMap={}, pageSize=100, editorOpen=false, editorOriginal='', editorEscArmed=false, settingsChanged=false;
+      settingsMap={}, pageSize=100, editorOpen=false, editorOriginal='', editorEscArmed=false, settingsChanged=false,
+      attachTargetCid=0, lastInspectorCid=0, phoneOpen=false;
   function promptText(){
     var tpl=settingsMap['ui.prompt'];
     if(!tpl) tpl='{operator}@{shop}>';
@@ -335,7 +368,7 @@
     {k:'import',    d:'import a CSV/TSV spreadsheet — import file.csv', fill:'import '},
     {k:'export',    d:'export inventory CSV — export [file]', fill:'export '},
     {k:'template',  d:'print a blank import CSV header'},
-    {k:'phone',     d:'show phone access URLs (PWA at /phone)'},
+    {k:'phone',     d:'phone connection panel: start/stop, passphrase, QR, URLs'},
     {k:'remind',    d:'reminders for phone notifications — remind add text --in 2h'},
     {k:'report',    d:'stock and valuation report — report [dept|section|bin]'},
     {k:'tutorial',  d:'one-minute guided tour'},
@@ -663,6 +696,111 @@
     scrollBottom(); cmd.focus();
   }
 
+  async function phoneHostRequest(action){
+    try{
+      var res=await fetch(apiBase+'phone/host/'+action,{method:'POST',headers:headers(),body:'{}'});
+      var body=null; try{ body=await res.json(); }catch(e){}
+      if(!res.ok) throw new Error((body&&body.error)||('HTTP '+res.status));
+      await loadPhoneHost();
+    }catch(e){
+      phoneStatus.textContent='phone connection: '+(e&&e.message?e.message:String(e));
+    }
+  }
+  function renderPhoneHost(info){
+    if(!info || !info.available){
+      phoneStatus.textContent='Phone host is not available in this process.';
+      phoneToggle.disabled=true; phoneRotate.disabled=true; phoneUrls.textContent='';
+      phonePassWrap.style.display='none'; phoneQR.style.display='none'; return;
+    }
+    phoneToggle.disabled=false; phoneRotate.disabled=false;
+    phoneStatus.textContent=info.running?('RUNNING on HTTPS port '+info.port):'STOPPED (phone listener is closed)';
+    phoneToggle.textContent=info.running?'Stop phone connection':'Start phone connection';
+    phoneUrls.textContent='';
+    if(info.running && info.urls && info.urls.length){
+      info.urls.forEach(function(u){
+        var row=el('div'); row.appendChild(el('span',u.label+': ','d')); row.appendChild(el('span',u.url,'g')); phoneUrls.appendChild(row);
+      });
+    } else if(info.running){
+      phoneUrls.appendChild(el('div','No Wi-Fi/Tailscale address found — connect this PC to the network, then stop/start the connection.','d'));
+    }
+    phonePassWrap.style.display=info.running?'block':'none';
+    phonePass.textContent=info.passphrase||'';
+    if(info.running && info.urls && info.urls.length){
+      var target=info.urls[0].url;
+      phoneQR.src=apiBase.replace(/api\/v1\/$/,'')+'phone/qr.svg?url='+encodeURIComponent(target);
+      phoneQR.style.display='block';
+    } else { phoneQR.style.display='none'; phoneQR.removeAttribute('src'); }
+  }
+  async function loadPhoneHost(){
+    try{
+      var res=await fetch(apiBase+'phone/host/status',{headers:headers()});
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      renderPhoneHost(await res.json());
+    }catch(e){
+      phoneStatus.textContent='Phone host unavailable: '+(e&&e.message?e.message:String(e));
+    }
+  }
+  function openPhonePanel(){
+    phoneOpen=true; phonebox.classList.add('open'); phonebox.setAttribute('aria-hidden','false');
+    phoneStatus.textContent='checking…'; phoneQR.style.display='none';
+    loadPhoneHost(); phoneClose.focus();
+  }
+  function closePhonePanel(){
+    phoneOpen=false; phonebox.classList.remove('open'); phonebox.setAttribute('aria-hidden','true');
+    clearInput(); cmd.focus();
+  }
+  phoneToggle.addEventListener('click',function(){ phoneHostRequest(phoneToggle.textContent.indexOf('Stop')===0?'stop':'start'); });
+  phoneRotate.addEventListener('click',function(){ phoneHostRequest('passphrase'); });
+  phoneRefresh.addEventListener('click',function(){ loadPhoneHost(); });
+  phoneClose.addEventListener('click',closePhonePanel);
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape' && phoneOpen && !editorOpen){ e.preventDefault(); closePhonePanel(); }
+  });
+
+  function chooseAttachment(cid){
+    attachTargetCid=cid; attachInput.value=''; attachInput.click();
+  }
+  function fileToBase64(f){
+    return new Promise(function(resolve,reject){
+      var r=new FileReader();
+      r.onload=function(){ var s=String(r.result||''); var i=s.indexOf(','); resolve(i>=0?s.slice(i+1):''); };
+      r.onerror=function(){ reject(new Error('read file')); };
+      r.readAsDataURL(f);
+    });
+  }
+  attachInput.addEventListener('change',async function(){
+    var f=attachInput.files&&attachInput.files[0], cid=attachTargetCid; attachTargetCid=0;
+    if(!f||!cid) return;
+    if(f.size>8*1024*1024){ appendLine('attach: file too large (max 8 MiB)','d'); scrollBottom(); return; }
+    try{
+      var b64=await fileToBase64(f);
+      var mime=f.type||'application/octet-stream';
+      var res=await fetch(apiBase+'items/'+cid+'/attachments',{method:'POST',headers:headers(),body:JSON.stringify({name:f.name,mime:mime,data:b64})});
+      var body=null; try{ body=await res.json(); }catch(e){}
+      if(!res.ok) throw new Error((body&&body.error)||('HTTP '+res.status));
+      if(lastInspectorCid===cid) loadInspector(cid);
+    }catch(err){ appendLine('attach: '+(err&&err.message?err.message:String(err)),'d'); scrollBottom(); }
+  });
+  async function downloadAttachment(id){
+    try{
+      var res=await fetch(apiBase+'attachments/'+id,{headers:headers()});
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      var blob=await res.blob();
+      var cd=res.headers.get('Content-Disposition')||'';
+      var m=cd.match(/filename="?([^";]+)"?/i); var name=m?m[1]:('attachment-'+id);
+      var a=document.createElement('a'); var url=URL.createObjectURL(blob);
+      a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); },1000);
+    }catch(err){ appendLine('attach: '+(err&&err.message?err.message:String(err)),'d'); scrollBottom(); }
+  }
+  async function removeAttachment(id,cid){
+    try{
+      var res=await fetch(apiBase+'attachments/'+id,{method:'DELETE',headers:headers()});
+      if(!res.ok && res.status!==404){ var b=null; try{ b=await res.json(); }catch(e){} throw new Error((b&&b.error)||('HTTP '+res.status)); }
+      if(lastInspectorCid===cid) loadInspector(cid);
+    }catch(err){ appendLine('attach: '+(err&&err.message?err.message:String(err)),'d'); scrollBottom(); }
+  }
+
   function parseCidNum(ref){
     var m=String(ref==null?'':ref).match(/^(?:C-?)?(\d+)$/i);
     return m?parseInt(m[1],10):0;
@@ -732,6 +870,13 @@
       }catch(e){}
       await ensurePhotoIds();
       if(seq!==inspectSeq) return;
+      var attachments=[];
+      try{
+        var ar=await fetch(apiBase+'items/'+cid+'/attachments',{headers:headers()});
+        if(ar.ok) attachments=await ar.json();
+      }catch(e){}
+      if(seq!==inspectSeq) return;
+      lastInspectorCid=cid;
       var photoUrl='';
       if(photoIds[cid]){
         try{
@@ -741,7 +886,7 @@
       }
       if(seq!==inspectSeq) return;
       currentPhotoUrl=photoUrl;
-      renderInspector(item,rows,photoUrl);
+      renderInspector(item,rows,photoUrl,attachments);
     }catch(e){}
   }
   function ensurePhotoIds(){
@@ -845,7 +990,7 @@
     }
     inspectorPhoto.appendChild(frame);
   }
-  function renderInspector(item,rows,photoUrl){
+  function renderInspector(item,rows,photoUrl,attachments){
     inspectorCid.textContent=fmtCID(item.cid);
     inspectorName.textContent=item.name;
     inspectorBody.textContent='';
@@ -894,6 +1039,19 @@
     if(String(item.notes||'').trim()!==''){
       section('description').appendChild(el('div',item.notes,'insp-notes'));
     }
+    var asec=section('attachments');
+    (attachments||[]).forEach(function(at){
+      var row=el('div',undefined,'insp-attach-row');
+      row.appendChild(el('span',at.name+' ('+Math.max(1,Math.round(at.bytes/1024))+'k)','an'));
+      var dl=el('button','get','tbtn'); dl.type='button'; dl.setAttribute('aria-label','Download attachment '+at.name);
+      dl.addEventListener('click',function(){ downloadAttachment(at.id); }); row.appendChild(dl);
+      var rm=el('button','rm','tbtn'); rm.type='button'; rm.setAttribute('aria-label','Remove attachment '+at.name);
+      rm.addEventListener('click',function(){ removeAttachment(at.id,item.cid); }); row.appendChild(rm);
+      asec.appendChild(row);
+    });
+    var addAttach=el('button','add file','tbtn'); addAttach.type='button'; addAttach.setAttribute('aria-label','Add attachment to '+fmtCID(item.cid));
+    addAttach.addEventListener('click',function(){ chooseAttachment(item.cid); });
+    asec.appendChild(addAttach);
     if(rows && rows.length){
       var rsec=section('recent activity'), list=el('div',undefined,'insp-recent');
       rows.slice(0,4).forEach(function(e){
@@ -1083,19 +1241,7 @@
     }
     if(low==='phone'||low==='/phone'){
       clearBrowseSelection(); closeMenu(); clearLive(); clearInput();
-      fetch(apiBase+'phone/info',{headers:headers()}).then(function(res){
-        if(!res.ok) throw new Error('HTTP '+res.status);
-        return res.json();
-      }).then(function(info){
-        appendLine('PHONE ACCESS','w');
-        (info.urls||[]).forEach(function(u){ appendLine('  '+u.label.padEnd(14,' ')+u.url,'g'); });
-        appendLine('  open /phone on the phone and enter the access token once (it is never put in the URL).','d');
-        appendLine('  for HTTPS over LAN start with --lan/--token; Tailscale or a reverse proxy is recommended for camera PWA install.','d');
-        appendLine('','d'); scrollBottom(); cmd.focus();
-      }).catch(function(e){
-        appendLine('phone: '+(e&&e.message?e.message:String(e)),'d'); scrollBottom(); cmd.focus();
-      });
-      return;
+      openPhonePanel(); return;
     }
     if(low==='exit'||low==='quit'||low==='/exit'||low==='/quit'){
       clearBrowseSelection(); clearLiveTimer(); closeMenu(); clearLive(); clearInput();

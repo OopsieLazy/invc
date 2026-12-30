@@ -249,6 +249,7 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
 <div class="actions"><input id="qty" type="number" min="1" value="1" inputmode="numeric" aria-label="Quantity" style="flex:1"><button id="takeN" type="button">take N</button><button id="stockN" type="button">stock N</button></div>
 <div class="actions"><input id="actual" type="number" min="0" inputmode="numeric" aria-label="Counted quantity" style="flex:1"><button id="countbtn" type="button">count</button></div>
 <div class="dim" style="font-size:12px">Changes are logged with the current token/operator and update the station immediately.</div>
+<div style="margin-top:14px;border-top:1px solid #222;padding-top:10px"><b style="color:#9ccc65;font-size:12px">ATTACHMENTS</b><div id="dt-attach"></div><input id="dt-file" type="file" style="display:none" aria-label="Add attachment"><button id="dt-addfile" type="button" style="margin-top:6px">Add file</button></div>
 </div></div>
 <script>
 (function(){
@@ -320,9 +321,38 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
       if(it.notes) f.appendChild(field('notes',it.notes));
       $('qty').value='1'; $('actual').value=String(it.qty);
       $('photo').style.display='none'; photo(it.cid);
+      loadPhoneAttachments(it.cid);
       $('detail').classList.add('open'); $('back').focus();
     }catch(e){ $('status').textContent='error: '+e.message; }
   }
+  function fileB64(f){ return new Promise(function(resolve,reject){ var r=new FileReader(); r.onload=function(){ var s=String(r.result||''); var i=s.indexOf(','); resolve(i>=0?s.slice(i+1):''); }; r.onerror=function(){reject(new Error('read file'));}; r.readAsDataURL(f); }); }
+  async function downloadAtt(id){
+    try{ var res=await fetch(api+'attachments/'+id,{headers:headers()}); if(!res.ok) throw new Error('HTTP '+res.status);
+      var blob=await res.blob(); var cd=res.headers.get('Content-Disposition')||''; var m=cd.match(/filename="?([^";]+)"?/i); var name=m?m[1]:('attachment-'+id);
+      var a=document.createElement('a'); var u=URL.createObjectURL(blob); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(u);},1000);
+    }catch(e){ $('status').textContent='attachment: '+e.message; }
+  }
+  async function loadPhoneAttachments(cid){
+    var box=$('dt-attach'); if(!box) return; box.textContent='';
+    try{
+      var list=await req('items/'+cid+'/attachments');
+      if(!list.length){ box.appendChild(el('div','No attachments.','dim')); }
+      list.forEach(function(at){
+        var row=el('div',null,'fieldrow'); row.style.cssText='display:flex;gap:6px;align-items:center;margin:4px 0';
+        row.appendChild(el('span',at.name+' ('+Math.max(1,Math.round(at.bytes/1024))+'k)'));
+        var dl=el('button','get'); dl.type='button'; dl.setAttribute('aria-label','Download '+at.name); dl.addEventListener('click',function(){downloadAtt(at.id);}); row.appendChild(dl);
+        var rm=el('button','rm'); rm.type='button'; rm.setAttribute('aria-label','Remove '+at.name); rm.addEventListener('click',async function(){ try{ await req('attachments/'+at.id,{method:'DELETE'}); loadPhoneAttachments(cid); }catch(e){ $('status').textContent='attachment: '+e.message; } }); row.appendChild(rm);
+        box.appendChild(row);
+      });
+    }catch(e){ if(e.message!=='unauthorized') box.appendChild(el('div','attachments: '+e.message,'dim')); }
+  }
+  $('dt-addfile').addEventListener('click',function(){ $('dt-file').value=''; $('dt-file').click(); });
+  $('dt-file').addEventListener('change',async function(){
+    var f=$('dt-file').files&&$('dt-file').files[0]; if(!selected||!f) return;
+    if(f.size>8*1024*1024){ $('status').textContent='attachment too large (max 8 MiB)'; return; }
+    try{ var b64=await fileB64(f); await req('items/'+selected.cid+'/attachments',{method:'POST',body:JSON.stringify({name:f.name,mime:f.type||'application/octet-stream',data:b64})}); loadPhoneAttachments(selected.cid); }
+    catch(e){ $('status').textContent='attachment: '+e.message; }
+  });
   $('back').addEventListener('click',function(){ $('detail').classList.remove('open'); $('q').focus(); });
   async function adjust(delta){ if(!selected) return; try{ var out=await req('items/'+selected.cid+'/qty',{method:'POST',body:JSON.stringify({delta:delta})}); await openItem(selected.cid); $('status').textContent='qty now '+out.qty; loadItemsQuiet(); }catch(e){ $('status').textContent='error: '+e.message; } }
   async function countNow(){ if(!selected) return; var n=parseInt($('actual').value,10); if(!(n>=0)) return; try{ var out=await req('items/'+selected.cid+'/count',{method:'POST',body:JSON.stringify({actual:n,scope:'phone'})}); await openItem(selected.cid); $('status').textContent='counted → qty '+out.qty; loadItemsQuiet(); }catch(e){ $('status').textContent='error: '+e.message; } }

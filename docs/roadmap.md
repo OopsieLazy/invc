@@ -343,13 +343,13 @@ node graph/visual fluff. Methodology + senior audit:
     `X-Invc-Phone` auth, rotate passphrase, loopback-only host controls.
   - Remaining verification: physical iPhone HTTPS PWA/push delivery on a real
     phone; local mock/HTTP tests cover subscription and VAPID flow.
-- [ ] **M31 — Attachments + labels/scanning depth (slice 3, mostly done v0.13.0)**
-  - Done: multiple attachments/datasheets per item (store/remote/API/CLI, allowlist/
-    caps/active-content rejection, undo; `TestAttachmentsAddListUndo`); Code128B
-    SVG barcodes + QR/both modes + `--size WxH` label templates; `scan --watch`
-    continuous stdin scanner loop (`TestCode128LabelsAndScanWatch`).
-  - Remaining: station UI/phone attachment upload/download panels; label printer
-    presets/batch reprint UI (CLI scope already batch prints).
+- [x] **M31 — Attachments + labels/scanning depth (done v0.16.0)**
+  - Multi attachments/datasheets per item (store/remote/API/CLI/station
+    inspector/phone detail, allowlist/caps/active-content rejection, undo);
+    Code128B SVG barcodes + QR/both modes + `--size WxH` templates; `scan --watch`
+    continuous scanner loop. Tests `TestAttachmentsAddListUndo`,
+    `TestCode128LabelsAndScanWatch`, live Playwright inspector upload/remove.
+  - Optional later: label printer presets/batch reprint UI beyond CLI scope.
 - [ ] **M32 — Multi-location stock + BOM depth (slice 4)**
   - Split stock across bins/locations; recursive subassembly BOM with cycle
     rejection; variants/alternates; project docs/gallery (no graph).

@@ -853,6 +853,21 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   hides passphrase when stopped). Full Go gate PASS. Build v0.15.0; live PID
   in final chat.
 
+## v0.16.0 — station /phone overlay + attachment UI (2026-12-30)
+
+- Station app.html: `/phone`/`phone` opens `#phonebox` overlay with host
+  status, Start/Stop, New passphrase, Refresh, URLs, passphrase and QR image
+  (apiBase root + `/phone/qr.svg`); Esc/close. Inspector attachments section
+  with list/get/rm/add file + hidden `#attachinput` + base64 upload/download/
+  remove; matches `insp-attach-row` styling.
+- Phone PWA detail: attachment list get/rm/add file, base64 upload, refresh.
+- Live Playwright v0.16.0 PASS: station `/phone` overlay start/stop/passphrase/
+  QR/escape; station inspector attachment file chooser add/list/remove;
+  previous phone PWA/toggle/QR checks pass. Go gate PASS; build v0.16.0; live
+  station restart PID in final chat. dev.db clean (test attachment removed).
+- M31 marked complete; queue continues M32 multi-bin/BOM, M33 redo/rollback/
+  roles, M34 custom fields/metrics/CI.
+
 ## Next step
 
 Owner review of v0.9 INVC, then decide whether to:
