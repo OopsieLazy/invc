@@ -175,18 +175,47 @@ invc station --no-window                       # headless serve mode
   `invc-backup-YYYYMMDD-HHMMSS.db` (pruning touches only those files). Keep the
   directory private; copies are unencrypted SQLite.
 - **Install helpers:** `scripts/install-linux.sh` installs the binary, launcher
-  and desktop entry under `~/.local` (optional `--service` installs/enables the
-  systemd user unit and creates `~/.config/invc/invc.env` for the token);
-  `scripts/install-windows.ps1` installs to `%LOCALAPPDATA%\Programs\invc` and
-  creates Desktop/Start Menu shortcuts for `invc station`;
-  `scripts/install-windows-service.ps1` registers a Task Scheduler at-logon hidden
-  restart loop for headless `serve --exit-on-update` (`-Start`, `-Uninstall`).
-  `.github/workflows/ci.yml` runs gofmt/vet/tests and cross-build artifacts on
-  Linux, plus Windows tests/build. Shell scripts were syntax-checked on Windows
-  (no WSL distro available here); PowerShell wrappers parsed clean; CI runs once
-  the repo is pushed to GitHub.
+  and desktop entry under `~/.local` (optional `--service` installs the systemd
+  user unit and creates `~/.config/invc/invc.env` for the token); source binary
+  detection checks `INVC_BIN`, repo/bundle `./invc`, then
+  `dist/invc-linux-{amd64,arm64}` without requiring an executable bit; the
+  launcher resolves the sibling `invc` so the desktop entry works without
+  `~/.local/bin` on the session PATH. CLI, station and service share the default
+  data dir `~/.config/invc`; the installer warns when Chromium/Chrome/Edge or
+  `xdotool` is missing. A copyable bundle is built as
+  `dist/invc-v0.9.4-linux-amd64-install.tar.gz`. `scripts/install-windows.ps1`
+  installs to `%LOCALAPPDATA%\Programs\invc` and creates Desktop/Start Menu
+  shortcuts for `invc station`; `scripts/install-windows-service.ps1` registers a
+  Task Scheduler at-logon hidden restart loop for headless
+  `serve --exit-on-update` (`-Start`, `-Uninstall`). `.github/workflows/ci.yml`
+  runs gofmt/vet/tests and cross-build artifacts on Linux, plus Windows
+  tests/build. Linux shell syntax + `install-linux.sh --service` were exercised in
+  Git sh on Windows with a temp HOME; real Linux desktop/systemd smoke remains for
+  the target PC. CI runs once the repo is pushed to GitHub.
 - **Closing the command window** does not stop the station server; stop with
-  Ctrl+C / `Stop-Process` / service manager.
+  `exit`/`quit` or Ctrl+C at the window prompt, or Ctrl+C / `Stop-Process` /
+  service manager in its console.
+
+## Linux desktop PC checklist (tonight)
+
+1. Copy `dist/invc-v0.9.4-linux-amd64-install.tar.gz` (or build on the Linux PC
+   with `./scripts/build.sh v0.9.4`).
+2. `tar -xzf invc-v0.9.4-linux-amd64-install.tar.gz && cd
+   invc-v0.9.4-linux-amd64 && ./scripts/install-linux.sh`.
+3. Ensure a Chromium-family browser (`chromium`, `google-chrome` or
+   `microsoft-edge`) and `xdotool` are installed (`sudo apt install chromium
+   xdotool` on Debian/Ubuntu families; package names vary).
+4. Put real data in the shared DB (`~/.config/invc/invc.db` default):
+   `invc template`, `invc import items.csv`, `invc settings set operator ...`,
+   `invc settings set shop_name ...`, `invc backup`.
+5. Smoke test `invc version`, `invc health`, then `invc station` (windowed) or
+   `invc-station` (fullscreen launcher/desktop entry); check department view,
+   take/stock, settings, `exit` and Ctrl+C.
+6. For phone `/scan`, either run `invc station --addr 0.0.0.0:8139 --token
+   <long-random>` (LAN HTTP; typing works, camera needs HTTPS) or use the
+   systemd `serve` behind Caddy/nginx or Tailscale with `tailscale cert` as
+   described above. Do not run a separate `serve` on 8139 while `station` owns
+   that port.
 
 ## systemd user unit
 

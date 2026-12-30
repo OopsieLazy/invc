@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-29 (v0.9.3 fullscreen toggle/windowed + exit/quit/Ctrl+C close)
+**Last updated:** 2026-12-29 (v0.9.4 Linux deploy readiness: shared data dir, launcher/installer fixes, bundle)
 
 ## What exists and works
 
@@ -709,6 +709,41 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   items / 2054 pieces / 16 low unchanged.
 - ADR 0024 + review; README/MANUAL/hosting/ARCHITECTURE/known-issues/API/
   roadmap/BUILDPLAN/CHANGELOG updated.
+
+## v0.9.4 verification — Linux deploy readiness (2026-12-29)
+
+- `scripts/install-linux.sh`: resolves `ROOT` from script path; checks
+  `INVC_BIN`, `$ROOT/invc`, `dist/invc-linux-{amd64,arm64}` by file existence
+  (no +x required; installs 0755); single data dir `~/.config/invc` (env file
+  `INVC_DATA_DIR` matches CLI/station default); POSIX-safe
+  `${USER:-$(id -un ...)}`; warns when Chromium/Chrome/Edge, xdotool or PATH are
+  missing; supports running from repo or extracted bundle.
+- `scripts/invc-station.sh`: resolves `INVC_BIN` -> sibling `invc` ->
+  `$(dirname $0)/invc` -> PATH, so installed desktop entry works without
+  `~/.local/bin` on session PATH.
+- `deploy/INVC.env.example`, `deploy/invc.service` comment, `deploy/README.md`:
+  data dir aligned to `~/.config/invc`; docs/hosting Linux desktop checklist
+  added (install, deps, import/settings, smoke, phone/LAN modes).
+- `sh -n` passes for `install-linux.sh`, `invc-station.sh`, `build.sh`.
+  `sh test` in Git sh: `install-linux.sh --service` with temp HOME created
+  `~/.local/bin/invc`, `invc-station`, desktop entry, systemd unit, `invc.env`,
+  exit 0 (temp removed). Extracted bundle in Git sh also installed cleanly from
+  bundle root; `invc` binary sha matched dist binary (ruleset mode caveats on
+  Windows NTFS ignored).
+- `scripts/build.ps1 -Version v0.9.4`: 6 binaries + 6 release zips + 12-entry
+  `SHA256SUMS`. Linux install bundle:
+  `dist/invc-v0.9.4-linux-amd64-install.tar.gz` (5,525,384 bytes, SHA-256
+  `E32FF15EEDAA625C1BA517AC634E89E5C7136DBC71BAD7ABC2CBCEE796B21564`),
+  contains `invc` (0755), `scripts/install-linux.sh` + `invc-station.sh` (0755),
+  `deploy/` templates, README/MANUAL/LICENSE, `docs/hosting.md`.
+- `gofmt`/`vet`/`go test ./...` pass (no Go behavior change). Root `invc.exe`
+  rebuilt v0.9.4; live station PID **27288**, Edge window PID **39264** title
+  `Command Prompt - INVC`, health `version v0.9.4`; dev.db unchanged 74 items /
+  2054 pieces.
+- Real Linux target smoke (Chromium app window, xdotool fullscreen, systemd user
+  service, phone/TLS) remains to run on the Linux PC tonight; Windows host has no
+  WSL distro/docker. ADR 0025 + review; README/MANUAL/hosting/known-issues/deploy
+  README/BUILDPLAN/roadmap/CHANGELOG updated.
 
 ## Next step
 

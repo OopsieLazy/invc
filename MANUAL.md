@@ -124,7 +124,13 @@ the windowed 1024x640 frame (Esc also leaves fullscreen). `--tui` (alias `tui`)
 runs the native full-screen terminal UI instead (alternate screen, header,
 scrollback, prompt) for SSH/kiosk TTYs or when no browser window is available;
 `--no-window` runs headless serve mode. On Linux `scripts/invc-station.sh` runs
-`invc station --fullscreen`. Leaving fullscreen with Esc works out of the box on
+`invc station --fullscreen`; the station expects Chromium/Chrome/Edge for the
+dedicated app window and `xdotool` (X11/XWayland) for synthetic F11 used by
+Esc/windowed/fullscreen. Without them use `invc station` windowed, `invc tui` /
+`--tui`, or native F11; `exit`/`quit`/Ctrl+C close still work without xdotool.
+`scripts/install-linux.sh [--service]` installs the binary, sibling-resolving
+launcher and desktop entry under `~/.local`; all modes share the default data dir
+`~/.config/invc` (same DB/config/env). Leaving fullscreen with Esc works out of the box on
 Windows; on Linux it needs `xdotool` (macOS needs Accessibility permission for
 System Events), and the browser's own F11 (Linux/Windows) or Ctrl+Cmd+F (macOS)
 always works as a fallback. Typing `exit`/`quit` or Ctrl+C at the station prompt

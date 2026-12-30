@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.9.4 — 2026-12-29
+
+Linux deployment readiness: single data dir, desktop launcher fix, installer
+portability and install bundle.
+
+### Added / changed
+
+- **Single Linux data dir:** `install-linux.sh` and `deploy/INVC.env.example`
+  now use `~/.config/invc` for CLI, station and systemd service
+  (`INVC_DATA_DIR` aligned) so they open the same SQLite database instead of
+  `~/.config/invc` vs `~/.local/share/invc`.
+- **Desktop launcher:** `invc-station.sh` resolves `INVC_BIN`, then sibling
+  `$(dirname $0)/invc`, then PATH; installed launcher works from desktop entry
+  even when `~/.local/bin` is absent from the session PATH.
+- **Installer:** resolves repo root from script location, accepts source binary
+  by file existence (extracted zip without +x still installs 0755), POSIX-safe
+  `${USER:-$(id -un ...)}`, warns when Chromium/Chrome/Edge or `xdotool` is
+  missing, prints shared data dir and install paths.
+- **Bundle:** `dist/invc-v0.9.4-linux-amd64-install.tar.gz` contains Linux amd64
+  binary, installer/launcher, desktop/unit/env templates and README/MANUAL/LICENSE.
+- Docs: ADR 0025 + review; README/MANUAL/hosting/known-issues/deploy README/
+  BUILDPLAN/roadmap/CHANGELOG/HANDOFF updated.
+
+### Verification
+
+- `sh -n scripts/install-linux.sh`, `sh -n scripts/invc-station.sh`, `sh -n
+  scripts/build.sh` clean in Git sh.
+- `install-linux.sh --service` run with temp `HOME` in Git sh: binary, sibling
+  launcher, desktop entry, systemd unit and env file created, exit 0 (temp dir
+  removed). Real Linux desktop/Chromium/xdotool/systemd smoke remains for the
+  target PC.
+- `gofmt`/`vet`/`go test ./...` pass; `scripts/build.ps1 -Version v0.9.4`
+  produces 6 binaries + 6 zips + 12-entry SHA256SUMS; bundle tar listing shows
+  0755 modes for `invc`/scripts.
+
 ## v0.9.3 — 2026-12-29
 
 Station window lifecycle commands: toggle fullscreen/windowed, exit/quit, Ctrl+C.

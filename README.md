@@ -169,8 +169,21 @@ ADR 0008 (original terminal shell layout), ADR 0009 (pure-black cmd palette),
 ADR 0014 (real fullscreen + Esc), ADR 0015 (taste-guided item inspector) and
 ADR 0021/0022 (settings tokens/editor, Excel department grid, single native OS bar).
 
-Install helpers: `scripts/install-linux.sh [--service]` and
+Install helpers: `scripts/install-linux.sh [--service]` (needs Chromium/Chrome/Edge
+for the app window and `xdotool` for Linux fullscreen Esc/windowed; otherwise use
+`invc station` windowed, `--tui`, or the default browser fallback) and
 `scripts/install-windows.ps1`; CI workflow in `.github/workflows/ci.yml`.
+
+Quick Linux install from the bundled tarball (built on Windows as
+`dist/invc-v0.9.4-linux-amd64-install.tar.gz`):
+
+```bash
+tar -xzf invc-v0.9.4-linux-amd64-install.tar.gz
+cd invc-v0.9.4-linux-amd64
+./scripts/install-linux.sh            # adds --service for systemd user unit
+invc-station                          # fullscreen station window
+# or: invc station / invc -db ~/.config/invc/invc.db station / invc --tui
+```
 
 ## Hosting beside other apps
 

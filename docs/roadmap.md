@@ -1,6 +1,6 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-29 · v0.9.3):**
+> **WHERE WE ARE (updated 2026-12-29 · v0.9.4):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
 > v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
@@ -43,7 +43,10 @@
 > `/fullscreen`/`fullscreen` toggles fullscreen/windowed, `windowed`/`/windowed`
 > forces windowed, `exit`/`quit` (+ slash) and Ctrl+C at the prompt close the
 > window and stop the local station via `/api/v1/station/quit` (headless serve
-> 501).** Node graph still excluded.** Native Windows
+> 501); **v0.9.4 Linux deployment readiness: installer/station/service share
+> `~/.config/invc`, launcher resolves sibling binary without PATH, portable
+> installer with Chromium/xdotool warnings, Linux install bundle tar.gz.** Node
+> graph still excluded.** Native Windows
 > service/code signing deferred by owner.
 > **Gated:** Phase 3 ML Scan Identifier (plan only; owner approval needed).
 > **Next up:** Phase 6 optional polish (merge photo transfer, photo export/
@@ -309,6 +312,15 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
   - ADR 0024 + review; Go endpoint test, Playwright toggle + quit UI tests, real
     temp station window quit closes window/process; existing suites; cross-build
     v0.9.3
+
+- [x] **M28 — Linux deployment readiness (v0.9.4)**
+  - single `~/.config/invc` data dir across CLI/station/systemd env; `invc.service`
+    comment + `INVC.env.example` + deploy README aligned
+  - `invc-station.sh` sibling-binary resolution (desktop without PATH);
+    `install-linux.sh` repo-root/relative source detection (no +x needed),
+    POSIX-safe `$USER`, Chromium/xdotool warnings; Git-sh temp-HOME install PASS
+  - `dist/invc-v0.9.4-linux-amd64-install.tar.gz` bundle with binary, scripts,
+    deploy templates and docs; ADR 0025 + review; cross-build v0.9.4
 
 ## Deferred / proposed next (owner decides)
 

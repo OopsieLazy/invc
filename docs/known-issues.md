@@ -87,8 +87,12 @@ week" unless listed in `roadmap.md`.
   headless `serve` returns 501 there, and the OS window close button still leaves
   the server running.
 - **Platform scripts/CI:** Linux shell helpers (`install-linux.sh`,
-  `invc-station.sh`) could not be executed on this Windows-only test host (no WSL
-  distro); PowerShell installer syntax was parsed, not run against a user profile.
+  `invc-station.sh`) passed `sh -n` and `install-linux.sh --service` was run
+  against a temporary HOME in Git's POSIX sh on Windows (binary/launcher/desktop/
+  unit/env installed); the actual Linux desktop session, Chromium app window,
+  xdotool fullscreen, systemd user service and phone scan/TLS still need a smoke
+  test on the target Linux PC (no WSL distro/docker on this Windows host).
+  PowerShell installer syntax was parsed, not run against a user profile.
   `.github/workflows/ci.yml` has not run on GitHub yet because the local repo has no
   remote/push.
 - **ML Scan Identifier is not implemented.** Plan only in `docs/scanning.md`.
