@@ -646,6 +646,45 @@ func (s *Store) PhotoIDs(ctx context.Context) ([]int64, error) {
 
 // Backup is deliberately local-only: writing a server-consistent copy must run
 // on the machine that owns the SQLite file.
+func (s *Store) CustomFields(ctx context.Context) ([]store.CustomField, error) {
+	var out []store.CustomField
+	err := s.do(ctx, http.MethodGet, "fields", nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) SetCustomField(ctx context.Context, key, label string) error {
+	return s.do(ctx, http.MethodPut, "fields/"+url.PathEscape(key), nil,
+		map[string]string{"label": label}, nil)
+}
+
+func (s *Store) ItemFields(ctx context.Context, cid int64) ([]store.ItemField, error) {
+	var out []store.ItemField
+	err := s.do(ctx, http.MethodGet, "items/"+strconv.FormatInt(cid, 10)+"/fields", nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) SetItemField(ctx context.Context, cid int64, key, value string) error {
+	return s.do(ctx, http.MethodPut,
+		"items/"+strconv.FormatInt(cid, 10)+"/fields/"+url.PathEscape(key), nil,
+		map[string]string{"value": value}, nil)
+}
+
+func (s *Store) Tags(ctx context.Context, cid int64) ([]string, error) {
+	var out []string
+	err := s.do(ctx, http.MethodGet, "items/"+strconv.FormatInt(cid, 10)+"/tags", nil, nil, &out)
+	return out, err
+}
+
+func (s *Store) AddTag(ctx context.Context, cid int64, tag string) error {
+	return s.do(ctx, http.MethodPost, "items/"+strconv.FormatInt(cid, 10)+"/tags", nil,
+		map[string]string{"tag": tag}, nil)
+}
+
+func (s *Store) RemoveTag(ctx context.Context, cid int64, tag string) error {
+	return s.do(ctx, http.MethodDelete,
+		"items/"+strconv.FormatInt(cid, 10)+"/tags/"+url.PathEscape(tag), nil, nil, nil)
+}
+
 func (s *Store) APITokens(ctx context.Context) ([]store.APIToken, error) {
 	var out []store.APIToken
 	err := s.do(ctx, http.MethodGet, "tokens", nil, nil, &out)

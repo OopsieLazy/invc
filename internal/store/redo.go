@@ -86,6 +86,25 @@ func (s *SQLite) updateItemAll(ctx context.Context, tx *sql.Tx, it Item) error {
 func (s *SQLite) captureRedo(ctx context.Context, tx *sql.Tx, op string, p *logPayload) ([]byte, error) {
 	enc := func(v logPayload) ([]byte, error) { return json.Marshal(v) }
 	switch op {
+	case "field.def":
+		var label string
+		var createdAt int64
+		err := tx.QueryRowContext(ctx, `SELECT label, created_at FROM custom_fields WHERE key=?`, p.FieldKey).Scan(&label, &createdAt)
+		existed := err == nil
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		return enc(logPayload{FieldKey: p.FieldKey, FieldAfter: label, FieldAfterExisted: existed, FieldCreatedAt: createdAt})
+	case "field.set":
+		var value string
+		err := tx.QueryRowContext(ctx, `SELECT value FROM item_fields WHERE cid=? AND key=?`, p.CID, p.FieldKey).Scan(&value)
+		existed := err == nil
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		return enc(logPayload{CID: p.CID, FieldKey: p.FieldKey, FieldAfter: value, FieldAfterExisted: existed})
+	case "tag.add", "tag.del":
+		return enc(logPayload{CID: p.CID, Tag: p.Tag})
 	case "token.add":
 		var t apiTokenRow
 		err := tx.QueryRowContext(ctx,
@@ -321,6 +340,40 @@ func (s *SQLite) Redo(ctx context.Context) (LogEntry, error) {
 			return fmt.Errorf("redo payload for log %d is unreadable: %w", e.ID, err)
 		}
 		switch e.Op {
+		case "field.def":
+			if p.FieldAfterExisted {
+				_, err = tx.ExecContext(ctx,
+					`INSERT INTO custom_fields(key,label,created_at) VALUES(?,?,?)
+					 ON CONFLICT(key) DO UPDATE SET label=excluded.label`,
+					p.FieldKey, p.FieldAfter, p.FieldCreatedAt)
+			} else {
+				_, err = tx.ExecContext(ctx, `DELETE FROM custom_fields WHERE key=?`, p.FieldKey)
+			}
+			if err == nil {
+				err = s.reindexFieldTx(ctx, tx, p.FieldKey)
+			}
+		case "field.set":
+			if p.FieldAfterExisted {
+				_, err = tx.ExecContext(ctx,
+					`INSERT INTO item_fields(cid,key,value) VALUES(?,?,?)
+					 ON CONFLICT(cid,key) DO UPDATE SET value=excluded.value`,
+					p.CID, p.FieldKey, p.FieldAfter)
+			} else {
+				_, err = tx.ExecContext(ctx, `DELETE FROM item_fields WHERE cid=? AND key=?`, p.CID, p.FieldKey)
+			}
+			if err == nil {
+				err = s.reindexItemTx(ctx, tx, p.CID)
+			}
+		case "tag.add":
+			_, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO item_tags(cid,tag) VALUES(?,?)`, p.CID, p.Tag)
+			if err == nil {
+				err = s.reindexItemTx(ctx, tx, p.CID)
+			}
+		case "tag.del":
+			_, err = tx.ExecContext(ctx, `DELETE FROM item_tags WHERE cid=? AND tag=?`, p.CID, p.Tag)
+			if err == nil {
+				err = s.reindexItemTx(ctx, tx, p.CID)
+			}
 		case "token.add":
 			if p.TokenAfter == nil {
 				return errors.New("redo token.add: missing token snapshot")

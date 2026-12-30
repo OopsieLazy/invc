@@ -94,6 +94,11 @@ network does not.
 - **Automatic updates** — `serve` can poll a git repo (fast-forward + rebuild) or
   accept verified pushed binaries; both stage, checksum, validate, activate and
   restart automatically.
+- **Custom fields + tags** ? define workflow fields (`field add material Material`),
+  set values on items (`field set C-001 material PLA`), tag them, and search all
+  of it; values are reindexed on change and undo/redo with the item history.
+- **Observability** ? `/api/v1/metrics` counters + optional JSON access log
+  (`--access-log`), with no tokens/bodies logged.
 - **Shared store for phones/laptops** — another `invc` can attach to the station over
   HTTP (`-server`), and the phone scan page writes the same SQLite database. No
   local-only replica drift.
@@ -137,6 +142,8 @@ No arguments opens the interactive prompt. Piping lines runs them as a script.
 | `redo` | reapply last undone change (new mutation clears redo) |
 | `snapshot [name]` / `rollback <name> --yes` | verified snapshots and offline rollback with safety backup |
 | `token [list\|add\|revoke]` | scoped API tokens: readonly/editor/admin |
+| `field [list\|add\|set\|show\|rm]` | custom fields (searchable, undoable) |
+| `tag <C-ID> [add\|rm <tag>]` | searchable item tags |
 | `project new/<name>/add/use/rm/del/done` · `build <name>` | bill of materials and atomic build |
 | `count <C-ID\|bin> <actual>` · `countlog` | cycle count and discrepancy history |
 | `import <file.csv\|tsv>` · `export [file]` · `template` | spreadsheet in/out |

@@ -38,6 +38,7 @@ type serveOptions struct {
 	backupDir      string
 	backupInterval time.Duration
 	backupKeep     int
+	accessLog      bool
 }
 
 func parseServeOptions(args []string, fallbackToken string) (serveOptions, error) {
@@ -45,6 +46,7 @@ func parseServeOptions(args []string, fallbackToken string) (serveOptions, error
 		addr: "127.0.0.1:8139", port: 8139, basePath: "", token: fallbackToken,
 		gitRemote: "origin", gitBranch: "main", updateInterval: 5 * time.Minute,
 		backupInterval: 24 * time.Hour, backupKeep: 7,
+		accessLog: os.Getenv("INVC_ACCESS_LOG") == "1",
 	}
 	value := func(i *int, flag string, eq string) (string, error) {
 		if eq != "" {
@@ -140,6 +142,8 @@ func parseServeOptions(args []string, fallbackToken string) (serveOptions, error
 				return o, fmt.Errorf("update-interval must be a duration >= 100ms, got %q", v)
 			}
 			o.updateInterval = d
+		case "--access-log", "-access-log":
+			o.accessLog = true
 		case "--no-update", "-no-update":
 			o.noUpdate = true
 		case "--exit-on-update", "-exit-on-update":
@@ -255,6 +259,7 @@ func (a *App) startLocalServer(o serveOptions) (*localServer, error) {
 	srv.Version = a.Version
 	srv.Commander = a
 	srv.DataDir = a.DataDir
+	srv.AccessLog = o.accessLog
 	if !o.noUpdate {
 		srv.UpdateMgr = mgr
 		srv.OnUpdateReady = wakeCh
@@ -367,6 +372,9 @@ func (a *App) runServeOptions(o serveOptions) error {
 	}
 	if o.openInternet {
 		a.println("  WARNING   --open-to-internet is on: this station answers ANY address")
+	}
+	if o.accessLog {
+		a.println("  access log JSON to stderr (--access-log / INVC_ACCESS_LOG=1)")
 	}
 	if !o.noUpdate {
 		a.printf("  updates   interval %s", o.updateInterval)

@@ -7,6 +7,7 @@
 [Unit]
 Description=INVC inventory command server
 After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple
@@ -14,7 +15,29 @@ EnvironmentFile=%h/.config/invc/invc.env
 ExecStart=%h/.local/bin/invc serve --addr 127.0.0.1:8139 --base-path /invc --require-key --exit-on-update
 Restart=always
 RestartSec=2
-# Restrict further if you like: ProtectSystem=strict, ReadWritePaths=%h/.config/invc
+# Hardening: the service only needs its data directory read-write, loopback/LAN
+# sockets and the outbound HTTPS needed for optional update push checks.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.config/invc
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+# If INVC_DATA_DIR/INVC_DB points somewhere other than ~/.config/invc, add that
+# path to ReadWritePaths= as well.
 
 [Install]
 WantedBy=default.target

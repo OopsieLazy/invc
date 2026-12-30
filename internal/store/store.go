@@ -210,6 +210,20 @@ type PushSubscription struct {
 	CreatedAt int64  `json:"created_at,omitempty"`
 }
 
+// CustomField is a workshop-defined item attribute key + display label.
+type CustomField struct {
+	Key       string `json:"key"`
+	Label     string `json:"label"`
+	CreatedAt int64  `json:"created_at"`
+}
+
+// ItemField is one custom field value on an item, with its definition label.
+type ItemField struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
 // APIToken is a named, scoped API credential. The token secret and its hash
 // are never included in listings; the secret is shown once at creation.
 type APIToken struct {
@@ -321,6 +335,15 @@ type Store interface {
 	PushSubscriptions(ctx context.Context) ([]PushSubscription, error)
 	SavePushSubscription(ctx context.Context, sub PushSubscription) error
 	DeletePushSubscription(ctx context.Context, endpoint string) error
+
+	// custom fields + tags (M34)
+	CustomFields(ctx context.Context) ([]CustomField, error)
+	SetCustomField(ctx context.Context, key, label string) error
+	ItemFields(ctx context.Context, cid int64) ([]ItemField, error)
+	SetItemField(ctx context.Context, cid int64, key, value string) error
+	Tags(ctx context.Context, cid int64) ([]string, error)
+	AddTag(ctx context.Context, cid int64, tag string) error
+	RemoveTag(ctx context.Context, cid int64, tag string) error
 
 	// scoped API tokens (M33)
 	APITokens(ctx context.Context) ([]APIToken, error)

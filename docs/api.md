@@ -60,6 +60,7 @@ curl -s -H "X-INVC-Token: $TOKEN" "$BASE/api/v1/health"
 | --- | --- | --- |
 | GET | `/api/v1/health` | `{ok, service, version, basePath, pendingUpdate?}` |
 | GET | `/api/v1/stats` | `{items, pieces, bins, low, projects, log, dbBytes}` |
+| GET | `/api/v1/metrics` | `{version, uptime_seconds, requests, errors, client_errors, server_errors, in_flight, latency_avg_ms, latency_max_ms, status_counts, items, pieces, bins, low, projects, log_entries, db_size_bytes}` (readonly GET allowed; counters reset on process restart; optional JSON access log via `--access-log` / `INVC_ACCESS_LOG=1` redacts tokens/bodies/query) |
 | GET | `/api/v1/scan?code=INV:1101` | resolves `INV:1101`, `1101`, `C-001` → `{code, kind, bin, cid, item, items, message}` |
 | GET | `/` or `<base>/` | embedded command window UI (`app.html`, single file; also at `/app`) |
 | GET | `/phone` | mobile PWA phone page (token gate, search/detail/take/stock/count, service worker) |
@@ -104,6 +105,14 @@ optional access token in that window profile's localStorage (`invc.token`).
 | DELETE | `/api/v1/items/{cid}` | 204; undo restores same CID |
 | POST | `/api/v1/items/{cid}/qty` | `{delta}` non-zero; clamp at 0; adds to primary bin, takes primary then overflow bins and promotes remaining bin |
 | GET | `/api/v1/items/{cid}/locations` | per-bin stock `[{cid,bin,qty}]` summing to item qty; primary bin is `items.bin` |
+| GET | `/api/v1/fields` | custom field definitions `[{key,label,created_at}]` |
+| PUT | `/api/v1/fields/{key}` | `{label}` define/rename custom field (undoable; reindexes affected items) |
+| GET | `/api/v1/items/{cid}/fields` | item custom fields `[{key,label,value}]` |
+| PUT | `/api/v1/items/{cid}/fields/{key}` | `{value}` set field value (empty clears; fold into search haystack; undoable) |
+| DELETE | `/api/v1/items/{cid}/fields/{key}` | clear a field value (same as PUT `{value:""}`) |
+| GET | `/api/v1/items/{cid}/tags` | sorted lowercase tags `["..."]` |
+| POST | `/api/v1/items/{cid}/tags` | `{tag}` add tag (normalized lowercase, optional leading `#`; undoable) |
+| DELETE | `/api/v1/items/{cid}/tags/{tag}` | remove tag (undo restores) |
 | POST | `/api/v1/items/{cid}/locations/move` | `{from_bin,to_bin,qty}` move part of stock between bins; one undo restores exact distribution |
 | POST | `/api/v1/items/{cid}/locations/split` | `{bin,qty}` move qty from the item's primary bin to `bin` |
 | POST | `/api/v1/items/{cid}/count` | `{actual, scope}` → item with count log entry |

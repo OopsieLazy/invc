@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-30 (v0.18.0 M33 redo/snapshots/offline rollback/scoped tokens + audit cleanup; M34 next; Linux Arch/niri host plan ADR 0027)
+**Last updated:** 2026-12-30 (v0.19.0 M34 custom fields/tags + metrics/access log + systemd hardening + committed Playwright smoke/CI; M35 Linux/niri next per ADR 0027)
 
 ## What exists and works
 
@@ -936,6 +936,37 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   v0.18.0 (health + schema 4 + /app redo smoke checked); M34 (custom fields/tags,
   metrics/access log, systemd hardening, committed Playwright/CI, release docs)
   is next; M35 Linux/niri plan waits in ADR 0027.
+
+## v0.19.0 — M34 customization/observability/release (2026-12-30)
+
+- Schema v5: `custom_fields`, `item_fields`, `item_tags` (no FK cascade so item
+  delete/undo keeps them); meta schema_version 5.
+- Store `custom.go`: field key/label/value validation; `SetCustomField`
+  (define/rename + reindex affected items), `SetItemField`/clear (+reindex),
+  `Tags`/`AddTag`/`RemoveTag` (+reindex), undo/redo `field.def`/`field.set`/
+  `tag.add`/`tag.del`, haystack folds keys/labels/values/tags; CLI `field`/`tag`,
+  `info` shows them; station inspector fetches/displays custom fields + tags.
+- API/remote `fields`, `items/{cid}/fields`, `items/{cid}/tags` routes.
+- Server metrics: `server/metrics.go` status-recording observer with atomic
+  request/error/latency/in-flight/status counters; `GET /api/v1/metrics` combines
+  with live Stats; `--access-log` / `INVC_ACCESS_LOG=1` writes structured JSON
+  lines to stderr (method/path/status/bytes/duration/remote/ts only; no tokens,
+  bodies or query strings). Serve options/printed status updated.
+- Systemd hardening in `deploy/invc.service` (ProtectSystem=strict,
+  ProtectHome=read-only + ReadWritePaths=%h/.config/invc, NoNewPrivileges,
+  PrivateTmp/Devices, restricted namespaces/address families, no capabilities,
+  MemoryDenyWriteExecute, UMask=0077); deploy README/env example updated.
+- Committed `test/ui/smoke.mjs` + `test/ui/package.json`; GitHub Actions adds
+  `ui-smoke` job (build binary, install Playwright/Chromium, run smoke with
+  INVC_BIN). Local Playwright run via existing playwright-core PASS; GitHub run
+  awaits first push. `.gitignore` excludes test/ui/node_modules and PNGs.
+- Tests: store `TestM34CustomFieldsTagsSearchAndRedo`; CLI
+  `TestM34CLIFieldsTagsAndSearch`; server `TestM34MetricsAccessLogFieldsAndTags`
+  (API/remote parity, counters, log redaction, readonly enforcement). Full gate
+  PASS; build v0.19.0; live station restarted & UI smoke checked.
+- Metadata docs updated: CHANGELOG, roadmap (M29–M34 complete, M35 next), BUILDPLAN,
+  API, MANUAL, README, ARCHITECTURE, hosting, known-issues, development,
+  `docs/reviews/2026-12-30-m34-release-review.md`.
 
 ## Next step
 

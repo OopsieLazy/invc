@@ -23,6 +23,10 @@ labels*.html
 !deploy/*.env.example
 *.token
 
+# committed UI test deps/local artifacts
+test/ui/node_modules/
+test/ui/*.png
+
 # editor/OS junk
 .DS_Store
 Thumbs.db

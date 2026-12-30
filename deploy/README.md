@@ -4,7 +4,11 @@ Small copy-ready templates; edit placeholders before use. Nothing here is instal
 automatically.
 
 - `invc.service` — systemd user unit running loopback on 8139 with `--base-path
-  /invc`, `--require-key`, and `--exit-on-update` + `Restart=always`.
+  /invc`, `--require-key`, `--exit-on-update` + `Restart=always`, and hardening
+  (`ProtectSystem=strict`, `ProtectHome=read-only`, `ReadWritePaths=%h/.config/invc`,
+  `NoNewPrivileges`, private tmp/devices, restricted address families, empty
+  capability sets, `MemoryDenyWriteExecute`, `UMask=0077`). Add your data path to
+  `ReadWritePaths` if it is not under `~/.config/invc`.
 - `INVC.env.example` – copy to `~/.config/invc/invc.env`, `chmod 600`, set
   `INVC_DATA_DIR` to the same data dir as the CLI/station (`/home/you/.config/invc`
   by default) and a long random `INVC_TOKEN` (`openssl rand -hex 32`).

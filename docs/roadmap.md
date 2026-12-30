@@ -1,12 +1,13 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-30 · v0.18.0):** command-first Go/SQLite
+> **WHERE WE ARE (updated 2026-12-30 · v0.19.0):** command-first Go/SQLite
 > inventory terminal through **v0.17.0**. Shipped since v0.10.0: M29 data
 > interchange/valuation/tutorial, M30 phone PWA + toggleable HTTPS/passphrase/QR/
 > notifications, M31 attachments + Code128 labels + scan watch, M32 multi-location
 > stock, recursive BOM/subassemblies, alternates and project docs; M33 adds
-> redo, verified snapshots/offline rollback and scoped API tokens/roles. M34
-> (custom fields/metrics/CI) is next; M35 is
+> redo, verified snapshots/offline rollback and scoped API tokens/roles; M34 adds
+> custom fields/tags, metrics/JSON access log, systemd hardening and committed
+> Playwright UI smoke/CI. The M29–M34 v1.0 roadmap is complete; M35 is
 > the planned Linux Arch/niri host plus Windows attached desktop/kiosk
 > (`decisions/0027-linux-niri-host-multi-client.md`). Node graph remains excluded;
 > ML Scan Identifier is gated on owner approval; native Windows service/code
@@ -332,9 +333,16 @@ node graph/visual fluff. Methodology + senior audit:
     roles, revocation/undo, static `--token` admin, role enforcement on API and
     `/command`, token-name attribution fallback; CLI/API/remote token admin.
   - Tests `TestM33*` in store/server/CLI; audit cleanup review added.
-- [ ] **M34 — Customization + observability/release (slice 6)**
-  - Custom fields/tags, tokens; metrics/structured access log; systemd hardening;
-    committed Playwright tests + CI; release artifacts/docs.
+- [x] **M34 — Customization + observability/release (done v0.19.0)**
+  - Custom fields (`custom_fields`/`item_fields`) + tags (`item_tags`) schema v5,
+    searchable via reindexed haystacks, CLI/API/remote/station inspector/`info`,
+    undo/redo covers definitions/values/tags, delete undo preserves values.
+  - `/api/v1/metrics` atomic request/error/latency/status stats + live DB stats;
+    optional structured JSON access log (`--access-log`/`INVC_ACCESS_LOG=1`)
+    with token/body/query redaction.
+  - Hardened `deploy/invc.service`; committed `test/ui/smoke.mjs` + `package.json`
+    and GitHub Actions `ui-smoke` job (local Playwright run PASS; GitHub run
+    awaits first push); release archives/checksums/docs updated.
 - [ ] **M35 — Linux Arch/niri host + Windows attached desktop + fullscreen kiosk (post-M34, planned)**
   - Owner goal: Linux PC hosts the canonical SQLite store; regular Windows
     `invc.exe` attaches like Ularis; Linux display shows fullscreen INVC from
@@ -357,8 +365,9 @@ node graph/visual fluff. Methodology + senior audit:
 - [x] **Local component photo attachments (done v0.8.0)** — one stored image per
   item in SQLite for the ITEM BIBLIOGRAPHY, undoable, CLI `photo` + web upload;
   ML training/reference use still requires explicit owner approval and policy.
-- [ ] **Per-device keys / read-only keys** — the current single token is a door
-  lock, not an account system.
+- [x] **Scoped API tokens / roles (done v0.18.0)** — readonly/editor/admin
+  tokens with revocation; static token stays admin. Still not a per-user account
+  system (free `who` attribution).
 - [x] **Scheduled backups (done v0.1.8):** `serve`/`station --backup-dir`
   startup + interval verified backups with `--backup-interval`/`--backup-keep`,
   scoped pruning, tests/docs.

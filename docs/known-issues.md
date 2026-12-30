@@ -21,6 +21,19 @@ week" unless listed in `roadmap.md`.
   listener, spawns the new binary with the same arguments, and exits. Under systemd
   use `--exit-on-update` with `Restart=always` (see `deploy/invc.service`) so the
   service manager starts the new binary instead of a child in a stopping unit.
+- **M34 customization/observability limits:** custom field definitions can be
+  added/renamed but not deleted (keys stay for undo/history); tags are lowercase,
+  single-token (no spaces), optional leading `#`; item delete/merge keeps field
+  values/tags keyed by permanent CID but merge does not merge a dropped item's
+  custom fields/tags into the survivor. Search includes field keys/labels/values
+  and tags via reindexing. `/api/v1/metrics` counters are in-memory per process
+  (reset on restart) and aggregate, not per-route; access log has no query/body/
+  token by design, no rotation (use the service manager/journal or redirect), and
+  is optional. `deploy/invc.service` hardening is syntax-reviewed only, not yet
+  run on a real Arch/systemd host; `ReadWritePaths` must include any custom data
+  dir. Committed Playwright `test/ui/smoke.mjs` passed locally via existing
+  playwright-core, but the GitHub Actions `ui-smoke` job has not run yet because
+  the repo has no remote/push.
 - **M33 history/snapshot limits:** `redo` captures the post-mutation state before
   an undo and stores it in `log.redo` (large bulk imports can therefore make a
   large redo payload while undone); any new mutation (including token audit
@@ -105,17 +118,16 @@ week" unless listed in `roadmap.md`.
   Ctrl+C at the prompt closes the window and shuts down the station process);
   headless `serve` returns 501 there, and the OS window close button still leaves
   the server running.
-- **v0.12.0 limits:** attachments are managed by CLI/API (not yet in station UI or
-  phone PWA), are not copied into CSV/xlsx export, and merge does not auto-transfer
-  a dropped item's attachments; FTS/search does not index attachment names yet.
-  M31 remainder: Code128/label templates/`scan --watch`; M32–M34 still queued.
-
-- **v0.10.0 limits:** xlsx reads the first worksheet only (ODS not yet);
-  legacy import handles items/C-IDs into an empty inventory and reports but does
-  not import old projects/sections; phone PWA/auto self-signed TLS exist but the
-  Ularis-style start/stop phone host toggle, word passphrase rotation and QR codes
-  are still queued for M30; attachments, Code128 labels, multi-bin, recursive BOM,
-  redo/rollback, roles, custom fields, metrics/committed CI remain M31–M34.
+- **Attachments/project docs limits (v0.19.0):** attachments are managed by
+  CLI/API, station inspector and `/phone` detail (list/add/get/remove); project
+  docs reuse the same table via `pid` (CLI/API only, no dedicated gallery UI).
+  Attachments are not copied into CSV/xlsx export, merge does not auto-transfer
+  a dropped item's attachments, and FTS/search does not index attachment names.
+- **Import limits:** xlsx reads the first worksheet only (ODS not yet); legacy
+  import handles items/C-IDs into an empty inventory and reports but does not
+  import old projects/sections. Label printing still labels the primary bin and
+  `labels` scans up to item query limits (very large shops should pass a scope);
+  `export`/`labels` hold matching rows in memory.
 
 - **Phone PWA/iPhone limits (v0.11.0):** Web Push uses empty-payload VAPID
   wakeups + service-worker notifications; iPhone requires installing `/phone` to
@@ -128,18 +140,19 @@ week" unless listed in `roadmap.md`.
   already share one server, but `invc station` still forces a local database and
   server, so the owner goal of Linux Arch/niri hosting the DB with a Windows
   `invc.exe` attached desktop and always-fullscreen kiosk is planned in ADR 0027
-  for after M34. It still needs `station --attach`, niri Wayland kiosk/window-rule
+  for M35 (next; M29–M34 are complete). It still needs `station --attach`, niri Wayland kiosk/window-rule
   support (no xdotool assumption), systemd user service + Tailscale Serve HTTPS,
   migration runbook and a real Arch/niri cold-boot smoke test.
 - **Platform scripts/CI:** Linux shell helpers (`install-linux.sh`,
   `invc-station.sh`) passed `sh -n` and `install-linux.sh --service` was run
   against a temporary HOME in Git's POSIX sh on Windows (binary/launcher/desktop/
   unit/env installed); the actual Linux desktop session, Chromium app window,
-  xdotool fullscreen, systemd user service and phone scan/TLS still need a smoke
+  xdotool fullscreen, hardened systemd unit and phone scan/TLS still need a smoke
   test on the target Linux PC (no WSL distro/docker on this Windows host).
   PowerShell installer syntax was parsed, not run against a user profile.
-  `.github/workflows/ci.yml` has not run on GitHub yet because the local repo has no
-  remote/push.
+  `.github/workflows/ci.yml` (including the M34 `ui-smoke` Playwright job) has
+  not run on GitHub yet because the local repo has no remote/push; the committed
+  `test/ui/smoke.mjs` passed locally with playwright-core/Chromium.
 - **ML Scan Identifier is not implemented.** Plan only in `docs/scanning.md`.
 - **Windows service/signing deferred:** install helpers and the Task Scheduler
   wrapper exist (`scripts/install-windows.ps1`, `install-windows-service.ps1`,

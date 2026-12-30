@@ -207,6 +207,10 @@ searches still work.
 | `split <C-ID> <bin> <qty>` | split qty from the primary bin into another bin; undo restores the split |
 | `locations <C-ID>` (`loc`, `locs`) | list per-bin quantities and mark the primary bin |
 | `alternate <C-ID>` / `alternate add\|rm <C-ID> <alt C-ID>` | list/add/remove substitute parts (undoable) |
+| `field [list]` / `field add <key> <label>` | list or define/rename a custom field (key starts a-z, then a-z/0-9/_/-; label required) |
+| `field set <C-ID> <key> <value>` / `field show <C-ID>` / `field rm <C-ID> <key>` | set/list/clear a searchable custom field value (undoable; reindexed) |
+| `tag <C-ID>` / `tag <C-ID> add\|rm <tag>` | list/add/remove lowercase searchable tags (optional leading `#`; undoable) |
+| `snapshot ...` / `rollback ...` / `token ...` | see history/snapshots/tokens section below |
 | `edit <C-ID> field=value ...` | edit `name, bin, qty, min, value, pkg, part, supplier, source, link, notes` (`field value` pairs also accepted) |
 | `del <C-ID>` Â· `rm` Â· `delete` | delete; `undo` restores the same C-ID and fields |
 | `undo` (`u`) | reverse the most recent reversible mutation |
@@ -282,6 +286,15 @@ reports and `build` expand leaf items recursively, multiply quantities and sum
 duplicates; cycles/self-links and nesting over 12 levels are refused. Project docs
 are stored in the same `attachments` table with a project id (earlier item
 attachments remain visible in station inspector and `/phone`).
+
+### Observability and access logs
+
+`GET <base>/api/v1/metrics` returns process counters (requests, client/server
+errors, latency avg/max, in-flight, status buckets, uptime) plus live database
+counts/bytes. Start serve/station with `--access-log` (or `INVC_ACCESS_LOG=1`) to
+emit one JSON line per request to stderr: `ts`, `method`, `path`, `status`,
+`bytes`, `duration_ms`, `remote`. Tokens, request bodies and query strings are
+never logged. Metrics are in-memory per process and reset on restart.
 
 ### Data in and out
 

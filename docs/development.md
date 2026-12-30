@@ -12,7 +12,9 @@
 gofmt -l .                 # must print nothing
 go vet ./...
 go test ./...
-go build -ldflags "-X main.version=v0.1.0" -o invc ./cmd/invc
+go build -ldflags "-X main.version=v0.19.0" -o invc ./cmd/invc
+# committed Playwright UI smoke (needs Node + Playwright; temp binary/DB):
+INVC_BIN=./invc node test/ui/smoke.mjs
 ```
 
 On Windows use `invc.exe` as the output path. The `verify-invc` skill in
@@ -69,7 +71,10 @@ binaries and six archives for that version.
 | `internal/store/scale_test.go` | opt-in 100k-item scale probe (`INVC_SCALE_TEST=1`, `INVC_SCALE_N` override) |
 | `internal/cli/cli_test.go` | command workflows, projects, scan, labels, import/export, REPL, config, QR |
 | `internal/server/server_test.go` | base-path co-hosting/headers, network guard/auth/CSRF, remote store + phone additions, scan API, push-update endpoint |
+| `internal/store/m33_test.go`, `m34_test.go` | redo/snapshots/rollback, scoped tokens, custom fields/tags/search/reindex |
+| `internal/server/m33_test.go`, `m34_test.go` | role matrix, tokens/snapshots/redo API, metrics/access-log redaction, fields/tags API/remote |
 | `internal/update/update_test.go` | stage/validate/tamper/activate, inbox, real git repository ff + dirty refusal, build-failure retry |
+| `test/ui/smoke.mjs` | committed Playwright station `/app` fields/tags inspector/search, metrics and JSON access-log smoke (spawns temp binary/DB) |
 
 ## Architecture rules in one line
 

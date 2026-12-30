@@ -196,7 +196,8 @@ invc station --no-window                       # headless serve mode
   Task Scheduler at-logon hidden restart loop for headless
   `serve --exit-on-update` (`-Start`, `-Uninstall`). `.github/workflows/ci.yml`
   runs gofmt/vet/tests and cross-build artifacts on Linux, plus Windows
-  tests/build. Linux shell syntax + `install-linux.sh --service` were exercised in
+  tests/build, and a committed Playwright `ui-smoke` job (not yet run on GitHub
+  because the local repo has no remote/push). Linux shell syntax + `install-linux.sh --service` were exercised in
   Git sh on Windows with a temp HOME; real Linux desktop/systemd smoke remains for
   the target PC. CI runs once the repo is pushed to GitHub.
 - **Closing the command window** does not stop the station server; stop with
@@ -283,10 +284,32 @@ need iOS 16.4+ and `/phone` installed to the Home Screen from a trusted HTTPS
 origin (Tailscale/Caddy or a trusted self-signed cert); in-app reminder lists
 work over plain LAN HTTP.
 
+## Observability and UI smoke
+
+Set `--access-log` (or `INVC_ACCESS_LOG=1`) on `serve`/`station` to emit one
+structured JSON line per request to stderr with `ts`, `method`, `path`, `status`,
+`bytes`, `duration_ms` and `remote`. Tokens, request bodies and query strings
+are never logged. `GET <base>/api/v1/metrics` returns request/error/latency/
+status counters plus live DB/item counts and DB bytes (readonly token GET is
+allowed); counters reset on process restart.
+
+The committed Playwright smoke is `test/ui/smoke.mjs` (`test/ui/package.json`).
+It builds nothing itself: point `INVC_BIN` at a built binary (or use root
+`invc`/`invc.exe`), then run `node test/ui/smoke.mjs` with Playwright available
+(`npm install` in `test/ui`, `npx playwright install chromium`, or set
+`PLAYWRIGHT_CORE`/`CHROME_PATH`). It spawns a throwaway `serve` + temp DB,
+exercises `/app` fields/tags/inspector/search, metrics and JSON access-log
+redaction. GitHub Actions runs the same script in the `ui-smoke` job; it has not
+run on GitHub yet because this local repo has no remote/push.
+
 ## systemd user unit
 
-A ready template is in `deploy/invc.service` and `deploy/INVC.env.example`. Copy to
-`~/.config/systemd/user/`, edit paths/env file, then
+A ready template is in `deploy/invc.service` and `deploy/INVC.env.example`. It
+includes systemd hardening (`ProtectSystem=strict`, `ProtectHome=read-only` +
+`ReadWritePaths=%h/.config/invc`, `NoNewPrivileges`, private tmp/devices,
+restricted address families/namespaces, empty capability sets,
+`MemoryDenyWriteExecute`, `UMask=0077`); add any custom data path to
+`ReadWritePaths=`. Copy to `~/.config/systemd/user/`, edit paths/env file, then
 `systemctl --user daemon-reload && systemctl --user enable --now invc`.
 Use `systemctl --user enable-linger <user>` if it must start before login.
 The template pairs `--exit-on-update` with `Restart=always`: after a verified update

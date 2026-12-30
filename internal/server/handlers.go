@@ -15,6 +15,7 @@ import (
 func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/health", s.health)
 	mux.HandleFunc("GET /api/v1/stats", s.stats)
+	mux.HandleFunc("GET /api/v1/metrics", s.metricsHandler)
 
 	mux.HandleFunc("GET /api/v1/items", s.listItems)
 	mux.HandleFunc("POST /api/v1/items", s.addItem)
@@ -26,6 +27,14 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/items/{cid}", s.deleteItem)
 	mux.HandleFunc("POST /api/v1/items/{cid}/qty", s.adjustQty)
 	mux.HandleFunc("GET /api/v1/items/{cid}/locations", s.listLocations)
+	mux.HandleFunc("GET /api/v1/fields", s.listFields)
+	mux.HandleFunc("PUT /api/v1/fields/{key}", s.putFieldDef)
+	mux.HandleFunc("GET /api/v1/items/{cid}/fields", s.listItemFields)
+	mux.HandleFunc("PUT /api/v1/items/{cid}/fields/{key}", s.putItemField)
+	mux.HandleFunc("DELETE /api/v1/items/{cid}/fields/{key}", s.deleteItemField)
+	mux.HandleFunc("GET /api/v1/items/{cid}/tags", s.listTags)
+	mux.HandleFunc("POST /api/v1/items/{cid}/tags", s.addTag)
+	mux.HandleFunc("DELETE /api/v1/items/{cid}/tags/{tag}", s.removeTag)
 	mux.HandleFunc("GET /api/v1/items/{cid}/alternates", s.listAlternates)
 	mux.HandleFunc("PUT /api/v1/items/{cid}/alternates/{alt}", s.addAlternate)
 	mux.HandleFunc("DELETE /api/v1/items/{cid}/alternates/{alt}", s.removeAlternate)

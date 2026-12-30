@@ -1,5 +1,43 @@
 # Changelog
 
+## v0.19.0 — 2026-12-30
+
+M34 customization + observability/release (completes the v1.0 M29–M34 roadmap).
+
+### Added / changed
+
+- **Custom fields (searchable, undoable):** schema v5 `custom_fields(key,label,
+  created_at)`, `item_fields(cid,key,value)`; CLI `field [list] | field add
+  <key> <label> | field set <C-ID> <key> <value> | field show <C-ID> | field rm
+  <C-ID> <key>`; API `GET/PUT /api/v1/fields`, `GET/PUT/DELETE
+  /api/v1/items/{cid}/fields[/{key}]`; remote Store parity. Field keys,
+  labels and values fold into the item search haystack (renames/clears reindex);
+  station inspector shows custom fields and `info` prints them.
+- **Tags (searchable, undoable):** schema v5 `item_tags(cid,tag)`; normalized
+  lowercase `#`-optional tags; CLI `tag <C-ID> [add|rm <tag>]`; API
+  `GET/POST /api/v1/items/{cid}/tags`, `DELETE .../tags/{tag}`; station
+  inspector shows tags; redo/undo cover `field.def`, `field.set`, `tag.add`,
+  `tag.del`; item delete undo keeps values/tags.
+- **Observability:** `/api/v1/metrics` reports atomic request/error/latency/
+  in-flight counters, status buckets, uptime + live DB/item/piece/bin/low/
+  project/log/db-size stats. Optional structured JSON access log via
+  `--access-log` or `INVC_ACCESS_LOG=1` (stderr; method, path, status, bytes,
+  duration_ms, remote, ts only — never tokens, bodies or query strings).
+- **Systemd hardening:** `deploy/invc.service` adds ProtectSystem=strict,
+  ProtectHome=read-only + ReadWritePaths=%h/.config/invc, NoNewPrivileges,
+  PrivateTmp/PrivateDevices, restricted address families/namespaces,
+  empty capability sets, MemoryDenyWriteExecute, UMask=0077 and boot ordering.
+- **Committed Playwright smoke + CI:** `test/ui/smoke.mjs` + `package.json`
+  spins a throwaway `invc serve` binary/DB, drives `/app` (fields/tags/inspector/
+  search), checks metrics counters and JSON access-log redaction; GitHub Actions
+  `ui-smoke` job builds, installs Playwright/Chromium and runs it. Local run
+  passed with the existing playwright-core; GitHub run still awaits first push.
+- **Tests:** store `TestM34CustomFieldsTagsSearchAndRedo` (normalization,
+  search/reindex, undo/redo, delete undo), CLI `TestM34CLIFieldsTagsAndSearch`,
+  server `TestM34MetricsAccessLogFieldsAndTags` (counters, JSON log redaction,
+  API/remote parity, readonly enforcement). Full Go gate PASS; build v0.19.0;
+  live station restarted.
+
 ## v0.18.0 — 2026-12-30
 
 M33 redo/rollback + scoped API tokens/roles; audit cleanup of stale docs and

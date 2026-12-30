@@ -454,6 +454,16 @@ func (a *App) cmdInfo(args []string) error {
 	if it.Notes != "" {
 		a.printf("  notes    %s\n", it.Notes)
 	}
+	if flds, ferr := a.St.ItemFields(a.ctx(), it.CID); ferr == nil && len(flds) > 0 {
+		parts := make([]string, 0, len(flds))
+		for _, f := range flds {
+			parts = append(parts, f.Key+"="+f.Value)
+		}
+		a.printf("  fields   %s\n", strings.Join(parts, "  "))
+	}
+	if tags, terr := a.St.Tags(a.ctx(), it.CID); terr == nil && len(tags) > 0 {
+		a.printf("  tags     %s\n", strings.Join(tags, " "))
+	}
 	if it.CountedAt != nil {
 		a.printf("  counted  %s\n", fmtTime(*it.CountedAt))
 	}

@@ -121,6 +121,10 @@ func (a *App) Exec(args []string) error {
 		return a.cmdAlternate(rest)
 	case "token", "tokens":
 		return a.cmdToken(rest)
+	case "field", "fields":
+		return a.cmdField(rest)
+	case "tag", "tags":
+		return a.cmdTag(rest)
 	case "snapshot", "snapshots":
 		return a.cmdSnapshot(rest)
 	case "rollback":
@@ -516,6 +520,8 @@ func (a *App) help() {
 	a.println("  split <C-ID> <bin> <qty> split stock from primary into another bin")
 	a.println("  locations <C-ID>         show per-bin stock (locs/loc)")
 	a.println("  alternate [add|rm] <C-ID> [<alt C-ID>]  substitute parts list")
+	a.println("  field [list] | field add <key> <label> | field set <C-ID> <key> <value> | field show <C-ID> | field rm <C-ID> <key>")
+	a.println("  tag <C-ID> [add|rm <tag>]  custom tags (searchable, undoable)")
 	a.println("  edit <C-ID> field=value  change name/bin/qty/min/value/pkg/part/supplier/notes")
 	a.println("  del <C-ID>               delete (undo puts it back with the same C-ID)")
 	a.println("  undo                     reverse the last change")

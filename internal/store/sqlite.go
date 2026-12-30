@@ -203,8 +203,8 @@ func (s *SQLite) migrate(ctx context.Context) error {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO meta(key,value) VALUES('schema_version','4')
-			 ON CONFLICT(key) DO UPDATE SET value=CASE WHEN CAST(value AS INTEGER) < 4 THEN '4' ELSE value END`); err != nil {
+			`INSERT INTO meta(key,value) VALUES('schema_version','5')
+			 ON CONFLICT(key) DO UPDATE SET value=CASE WHEN CAST(value AS INTEGER) < 5 THEN '5' ELSE value END`); err != nil {
 			return err
 		}
 		return nil
@@ -288,7 +288,7 @@ func (s *SQLite) seed(ctx context.Context) error {
 			}
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO meta(key,value) VALUES('schema_version','4'),('shop_name','')`); err != nil {
+			`INSERT INTO meta(key,value) VALUES('schema_version','5'),('shop_name','')`); err != nil {
 			return err
 		}
 		// Kept out of schema.sql because CREATE INDEX before the v2->v3 ALTER on
@@ -360,14 +360,54 @@ func CIDStr(cid int64) string { return fmt.Sprintf("C-%03d", cid) }
 // "resistors" finds everything on that shelf. Stored on the row and rebuilt whenever
 // the item or its shelf label changes.
 func (s *SQLite) haystack(ctx context.Context, q queryer, it Item) (string, error) {
+	parts := []string{
+		it.Name, it.Value, it.Pkg, it.Part, it.Notes,
+		fmt.Sprintf("bin %d", it.Bin), CIDStr(it.CID),
+	}
 	var deptLabel, secLabel string
 	_ = q.QueryRowContext(ctx, `SELECT label FROM depts WHERE n=?`, it.Dept()).Scan(&deptLabel)
 	_ = q.QueryRowContext(ctx, `SELECT label FROM sections WHERE code=?`,
 		fmt.Sprintf("%d%d", it.Dept(), it.Section())).Scan(&secLabel)
-	return Norm(strings.Join([]string{
-		it.Name, it.Value, it.Pkg, it.Part, it.Notes,
-		fmt.Sprintf("bin %d", it.Bin), CIDStr(it.CID), deptLabel, secLabel,
-	}, " ")), nil
+	parts = append(parts, deptLabel, secLabel)
+	// Custom field keys/labels/values and tags are searchable too (M34).
+	if rows, err := q.QueryContext(ctx,
+		`SELECT f.key, COALESCE(cf.label,''), f.value
+		   FROM item_fields f LEFT JOIN custom_fields cf ON cf.key=f.key
+		  WHERE f.cid=? ORDER BY f.key`, it.CID); err == nil {
+		for rows.Next() {
+			var key, label, value string
+			if err := rows.Scan(&key, &label, &value); err != nil {
+				rows.Close()
+				return "", err
+			}
+			parts = append(parts, key, label, value)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return "", err
+		}
+		rows.Close()
+	} else {
+		return "", err
+	}
+	if rows, err := q.QueryContext(ctx, `SELECT tag FROM item_tags WHERE cid=? ORDER BY tag`, it.CID); err == nil {
+		for rows.Next() {
+			var tag string
+			if err := rows.Scan(&tag); err != nil {
+				rows.Close()
+				return "", err
+			}
+			parts = append(parts, tag)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return "", err
+		}
+		rows.Close()
+	} else {
+		return "", err
+	}
+	return Norm(strings.Join(parts, " ")), nil
 }
 
 // queryer is satisfied by both *sql.DB and *sql.Tx.
@@ -1699,6 +1739,15 @@ type logPayload struct {
 	TokenID        int64        `json:"tokenID"`
 	TokenAfter     *apiTokenRow `json:"tokenAfter"`
 	TokenRevokedAt int64        `json:"tokenRevokedAt"`
+
+	FieldKey          string `json:"fieldKey"`
+	FieldLabel        string `json:"fieldLabel"`
+	FieldBefore       string `json:"fieldBefore"`
+	FieldExisted      bool   `json:"fieldExisted"`
+	FieldAfter        string `json:"fieldAfter"`
+	FieldAfterExisted bool   `json:"fieldAfterExisted"`
+	FieldCreatedAt    int64  `json:"fieldCreatedAt"`
+	Tag               string `json:"tag"`
 }
 
 // Undo reverses the most recent reversible mutation and marks it undone. Repeat to
@@ -1729,6 +1778,37 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 		}
 
 		switch e.Op {
+		case "field.def":
+			if p.FieldExisted {
+				_, err = tx.ExecContext(ctx, `UPDATE custom_fields SET label=? WHERE key=?`, p.FieldBefore, p.FieldKey)
+			} else {
+				_, err = tx.ExecContext(ctx, `DELETE FROM custom_fields WHERE key=?`, p.FieldKey)
+			}
+			if err == nil {
+				err = s.reindexFieldTx(ctx, tx, p.FieldKey)
+			}
+		case "field.set":
+			if p.FieldExisted {
+				_, err = tx.ExecContext(ctx,
+					`INSERT INTO item_fields(cid,key,value) VALUES(?,?,?)
+					 ON CONFLICT(cid,key) DO UPDATE SET value=excluded.value`,
+					p.CID, p.FieldKey, p.FieldBefore)
+			} else {
+				_, err = tx.ExecContext(ctx, `DELETE FROM item_fields WHERE cid=? AND key=?`, p.CID, p.FieldKey)
+			}
+			if err == nil {
+				err = s.reindexItemTx(ctx, tx, p.CID)
+			}
+		case "tag.add":
+			_, err = tx.ExecContext(ctx, `DELETE FROM item_tags WHERE cid=? AND tag=?`, p.CID, p.Tag)
+			if err == nil {
+				err = s.reindexItemTx(ctx, tx, p.CID)
+			}
+		case "tag.del":
+			_, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO item_tags(cid,tag) VALUES(?,?)`, p.CID, p.Tag)
+			if err == nil {
+				err = s.reindexItemTx(ctx, tx, p.CID)
+			}
 		case "token.add":
 			_, err = tx.ExecContext(ctx, `DELETE FROM api_tokens WHERE id=?`, p.TokenID)
 		case "token.revoke":

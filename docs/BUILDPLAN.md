@@ -5,19 +5,20 @@ audit. `docs/roadmap.md` records owner-approved milestones;
 this file records the ordered engineering phases, acceptance gates, effort and
 dependencies so another agent can pick up without chat history.
 
-**Current release line:** v0.18.0 (Go, command-first, single binary, SQLite; M34 next).
+**Current release line:** v0.19.0 (Go, command-first, single binary, SQLite; M35 next).
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-30 · v0.17.0)
+## Where we are now (updated 2026-12-30 — v0.19.0)
 
-Phases 0–6 and v1.0 slices M29–M33 are shipped: v0.18.0 is the current
+Phases 0–6 and v1.0 slices M29–M34 are shipped: v0.19.0 is the current
 release (single binary, pure-Go SQLite, station app, phone PWA/HTTPS toggle,
 attachments, labels/scan watch, multi-location stock, recursive BOM, alternates,
-project docs, redo/offline rollback/snapshots and scoped API tokens/roles). Next
-is M34 (custom fields/tags, metrics, hardening/CI), then planned M35 (Linux
-Arch/niri host + Windows attached desktop + fullscreen kiosk, ADR 0027). See
-roadmap/ADR 0026 for the ordered v1.0 contract and known-issues for honest limits.
+project docs, redo/offline rollback/snapshots, scoped API tokens/roles, custom
+fields/tags, metrics/JSON access log, hardened systemd unit and committed
+Playwright UI smoke/CI). Next is planned M35 (Linux Arch/niri host + Windows
+attached desktop + fullscreen kiosk, ADR 0027). See roadmap/ADR 0026 and
+known-issues for honest limits.
 
 ## Phase 0 — Baseline (done, v0.1.0)
 
@@ -431,9 +432,10 @@ touching code.
   mandatory safety backup and WAL refusal; hashed scoped API tokens with
   readonly/editor/admin roles, revocation/undo, role guards and token-name
   attribution.
-- [ ] **P7.6 M34 Customization/observability/release:** custom_fields/item_fields/
-  item_tags + search; metrics/access log + systemd hardening; committed UI tests
-  + CI; release packaging + docs.
+- [x] **P7.6 M34 Customization/observability/release (done v0.19.0):**
+  custom_fields/item_fields/item_tags + search/reindex + undo/redo; metrics and
+  optional JSON access log (redacted); hardened systemd unit; committed
+  Playwright `test/ui/smoke.mjs` + CI `ui-smoke` job; release archives/docs.
 
 ## Release gates (every version)
 
@@ -450,7 +452,7 @@ touching code.
 ## Non-goals (do not pull into this plan without a new owner decision)
 
 - Node graph/3D UI, web dashboard, themes, browser PWA product.
-- Accounts/permissions beyond shared-token door lock and free `who` attribution.
+- Per-user account system/passwords beyond scoped API tokens/roles and free `who` attribution.
 - Offline multi-master replica merge (shared store is deliberate).
 - ERP purchasing/accounting/shipping, lot/serial/expiry tracking.
 - Rewriting the core in Rust/Python (ADR 0005 unless superseded).

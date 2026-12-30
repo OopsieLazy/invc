@@ -250,3 +250,26 @@ CREATE TABLE IF NOT EXISTS api_tokens (
   created_at INTEGER NOT NULL,
   revoked_at INTEGER
 );
+
+
+-- Custom fields and tags (M34). Definitions are explicit so the workshop can
+-- label extra attributes without schema-per-shop columns; item values/tags are
+-- keyed by permanent CID (no FK cascade so delete/undo restores them intact).
+CREATE TABLE IF NOT EXISTS custom_fields (
+  key        TEXT PRIMARY KEY,
+  label      TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS item_fields (
+  cid   INTEGER NOT NULL,
+  key   TEXT    NOT NULL,
+  value TEXT    NOT NULL,
+  PRIMARY KEY (cid, key)
+);
+CREATE INDEX IF NOT EXISTS idx_item_fields_key ON item_fields(key);
+CREATE TABLE IF NOT EXISTS item_tags (
+  cid INTEGER NOT NULL,
+  tag TEXT    NOT NULL,
+  PRIMARY KEY (cid, tag)
+);
+CREATE INDEX IF NOT EXISTS idx_item_tags_tag ON item_tags(tag);

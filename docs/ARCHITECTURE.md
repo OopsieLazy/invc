@@ -135,15 +135,17 @@ page, other CLI devices, and verified software updates.
   variables, prompt, title and page size. `ui.prompt` defaults to the template
   `{operator}@{shop}>` (placeholders `{operator}`/`{user}`/`{name}` and
   `{shop}`/`{station}`/`{host}`; blank names fall back to `invc`/`shop`).
-- **SQLite schema v4 (v0.18.0):** v2 added
+- **SQLite schema v5 (v0.19.0):** v2 added
   `items.cost_cents INTEGER NOT NULL DEFAULT 0` for reports (component `value`
   remains the electrical text); v3 adds `item_locations(cid,bin,qty)` seeded
   from each legacy single bin, derives `shelf_counts` triggers from physical
   locations, adds `attachments.pid` for project docs and `item_alternates`,
   and adds `project_components` subassembly links; v4 adds `log.redo` for the
   redo stack and `api_tokens(id,name,role,token_hash,created_at,revoked_at)`
-  (SHA-256 hashes only). Startup migrations are idempotent and transactional;
-  `meta.schema_version` is 4.
+  (SHA-256 hashes only); v5 adds `custom_fields(key,label,created_at)`,
+  `item_fields(cid,key,value)` and `item_tags(cid,tag)` (no FK cascade so item
+  delete/undo preserves them). Startup migrations are idempotent and
+  transactional; `meta.schema_version` is 5.
   Legacy import (`import legacy`) parses old INVOS JSON envelopes client-side into
   `Store.ImportLegacyItems`, which preserves explicit C-IDs only into an empty
   inventory in one transaction/log/undo entry.
@@ -190,6 +192,18 @@ page, other CLI devices, and verified software updates.
   SQLite opens: it refuses `-wal`/`-shm`/`-journal` sidecars, verifies the
   snapshot, writes a verified `safety-*.db`, swaps the file atomically, and
   verifies the restored database (auto-restoring the safety copy on failure).
+- **Custom fields/tags:** `store/custom.go` validates keys/labels/values/tags,
+  logs undoable `field.def`/`field.set`/`tag.add`/`tag.del`, reindexes the
+  affected item(s), and folds field keys/labels/values/tags into the same FTS
+  haystack. Station inspector fetches `/items/{cid}/fields` and `/tags` and
+  shows them; CLI `field`/`tag` and `info` expose them.
+- **Observability:** `server/metrics.go` wraps the whole handler chain in a
+  status-recording observer updating atomic/mutex-protected counters (requests,
+  4xx/5xx errors, latency sum/max, in-flight, status buckets). `/api/v1/metrics`
+  combines those with live `Store.Stats`. Optional `--access-log` /
+  `INVC_ACCESS_LOG=1` writes one JSON line per request to stderr with method,
+  path, status, bytes, duration, remote, ts only (never tokens, bodies or query
+  strings).
 - **Roles:** HTTP auth accepts static `--token` as admin or scoped `invc_...`
   tokens looked up by SHA-256 hash (revoked/unknown -> 401). `readonly` allows
   GET/HEAD only, `editor` allows data writes except admin routes/commands, and

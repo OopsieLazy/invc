@@ -14,6 +14,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -54,6 +55,12 @@ type Server struct {
 	phoneStart  func() (PhoneHostInfo, error)
 	phoneStop   func() error
 	phoneRotate func() (PhoneHostInfo, error)
+
+	metricsOnce     sync.Once
+	metrics         *metricsState
+	AccessLog       bool
+	AccessLogWriter io.Writer
+	accessMu        sync.Mutex
 }
 
 // PhoneURL is one phone-reachable address shown in the station phone panel/QR.
@@ -169,7 +176,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Order: recovery -> security headers -> network guard -> rate limit ->
 	// same-origin -> auth -> operator context -> handler.
-	return s.recoverer(s.headers(s.privateOnly(s.rateLimit(s.sameOrigin(s.auth(s.operator(s.authorize(h))))))))
+	return s.observe(s.recoverer(s.headers(s.privateOnly(s.rateLimit(s.sameOrigin(s.auth(s.operator(s.authorize(h)))))))))
 }
 
 // isAppPath reports whether an unprefixed request belongs to this app (used when
