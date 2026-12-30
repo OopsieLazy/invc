@@ -109,6 +109,8 @@ func (a *App) Exec(args []string) error {
 		return a.cmdCheck(rest)
 	case "photo", "image":
 		return a.cmdPhoto(rest)
+	case "attach", "attachment", "attachments":
+		return a.cmdAttach(rest)
 	case "move":
 		return a.cmdMove(rest)
 	case "edit":
@@ -495,6 +497,7 @@ func (a *App) help() {
 	a.println("  look [at|in|for] <ref>   shelves / item / bin / search (examine, inspect, x)")
 	a.println("  check [on] <ref> [actual] audit stock & count history; actual records a count")
 	a.println("  photo <C-ID> [file|rm]   attach/replace/remove a stored component image")
+	a.println("  attach <C-ID> [file|rm <id>]  list/add/remove datasheets/files")
 	a.println("  move <C-ID> <bin>        re-bin an item")
 	a.println("  edit <C-ID> field=value  change name/bin/qty/min/value/pkg/part/supplier/notes")
 	a.println("  del <C-ID>               delete (undo puts it back with the same C-ID)")

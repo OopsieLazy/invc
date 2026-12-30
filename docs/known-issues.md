@@ -86,6 +86,11 @@ week" unless listed in `roadmap.md`.
   Ctrl+C at the prompt closes the window and shuts down the station process);
   headless `serve` returns 501 there, and the OS window close button still leaves
   the server running.
+- **v0.12.0 limits:** attachments are managed by CLI/API (not yet in station UI or
+  phone PWA), are not copied into CSV/xlsx export, and merge does not auto-transfer
+  a dropped item's attachments; FTS/search does not index attachment names yet.
+  M31 remainder: Code128/label templates/`scan --watch`; M32–M34 still queued.
+
 - **v0.10.0 limits:** xlsx reads the first worksheet only (ODS not yet);
   legacy import handles items/C-IDs into an empty inventory and reports but does
   not import old projects/sections; phone PWA/auto self-signed TLS exist but the

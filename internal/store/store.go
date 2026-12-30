@@ -172,6 +172,17 @@ type Reminder struct {
 	Operator   string `json:"operator,omitempty"`
 }
 
+// Attachment is one datasheet/drawing/file attached to an item. List results
+// omit Data so browsing never loads attachment blobs.
+type Attachment struct {
+	ID      int64  `json:"id"`
+	CID     int64  `json:"cid"`
+	Name    string `json:"name"`
+	Mime    string `json:"mime"`
+	Bytes   int    `json:"bytes"`
+	AddedAt int64  `json:"added_at"`
+}
+
 // PushSubscription is an opaque browser/phone Web Push endpoint (VAPID keys are
 // handled by the server; the subscription itself is stored per device).
 type PushSubscription struct {
@@ -251,6 +262,12 @@ type Store interface {
 	Photo(ctx context.Context, cid int64) (mime string, data []byte, err error)
 	DeletePhoto(ctx context.Context, cid int64) error
 	PhotoIDs(ctx context.Context) ([]int64, error)
+
+	// attachments (multiple datasheets/files per item; metadata listing excludes blobs)
+	Attachments(ctx context.Context, cid int64) ([]Attachment, error)
+	Attachment(ctx context.Context, id int64) (Attachment, []byte, error)
+	AddAttachment(ctx context.Context, cid int64, name, mime string, data []byte) (Attachment, error)
+	DeleteAttachment(ctx context.Context, id int64) error
 
 	// reminders and phone push
 	Reminders(ctx context.Context, includeDone bool) ([]Reminder, error)

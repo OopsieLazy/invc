@@ -1493,14 +1493,16 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 		}
 
 		var p struct {
-			CID        int64   `json:"cid"`
-			Delta      int     `json:"delta"`
-			Item       *Item   `json:"item"`
-			Before     *Item   `json:"before"`
-			From       int64   `json:"from"`
-			To         int64   `json:"to"`
-			Cids       []int64 `json:"cids"`
-			ReminderID int64   `json:"id"`
+			CID              int64           `json:"cid"`
+			Delta            int             `json:"delta"`
+			Item             *Item           `json:"item"`
+			Before           *Item           `json:"before"`
+			From             int64           `json:"from"`
+			To               int64           `json:"to"`
+			Cids             []int64         `json:"cids"`
+			ReminderID       int64           `json:"id"`
+			AttachmentID     int64           `json:"attachmentID"`
+			AttachmentBefore *attachmentBlob `json:"attachmentBefore"`
 
 			BuildTook []struct {
 				CID int64 `json:"cid"`
@@ -1529,6 +1531,16 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 		}
 
 		switch e.Op {
+		case "attach.add":
+			_, err = tx.ExecContext(ctx, `DELETE FROM attachments WHERE id=?`, p.AttachmentID)
+		case "attach.del":
+			if p.AttachmentBefore == nil {
+				return fmt.Errorf("undo payload for log %d has no attachment", e.ID)
+			}
+			b := *p.AttachmentBefore
+			_, err = tx.ExecContext(ctx,
+				`INSERT INTO attachments(id,cid,name,mime,bytes,data,added_at) VALUES(?,?,?,?,?,?,?)`,
+				b.ID, b.CID, b.Name, b.Mime, b.Bytes, b.Data, b.AddedAt)
 		case "remind.add":
 			_, err = tx.ExecContext(ctx, `DELETE FROM reminders WHERE id=?`, p.ReminderID)
 		case "remind.done":

@@ -31,6 +31,10 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/items/{cid}/photo", s.getPhoto)
 	mux.HandleFunc("PUT /api/v1/items/{cid}/photo", s.putPhoto)
 	mux.HandleFunc("DELETE /api/v1/items/{cid}/photo", s.deletePhoto)
+	mux.HandleFunc("GET /api/v1/items/{cid}/attachments", s.listAttachments)
+	mux.HandleFunc("POST /api/v1/items/{cid}/attachments", s.addAttachment)
+	mux.HandleFunc("GET /api/v1/attachments/{id}", s.getAttachment)
+	mux.HandleFunc("DELETE /api/v1/attachments/{id}", s.deleteAttachment)
 	mux.HandleFunc("GET /api/v1/countlog", s.countLog)
 	mux.HandleFunc("GET /api/v1/bins/next", s.nextBin)
 

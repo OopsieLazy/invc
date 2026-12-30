@@ -186,3 +186,16 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   last_ok_at INTEGER,
   last_err   TEXT NOT NULL DEFAULT ''
 );
+
+-- Multiple attachments/datasheets per item. No FK cascade: like photos, keeping
+-- rows keyed by permanent CID lets item delete/merge undo restore the links.
+CREATE TABLE IF NOT EXISTS attachments (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  cid      INTEGER NOT NULL,
+  name     TEXT    NOT NULL,
+  mime     TEXT    NOT NULL,
+  bytes    INTEGER NOT NULL,
+  data     BLOB    NOT NULL,
+  added_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_attachments_cid ON attachments(cid, id);

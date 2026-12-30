@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.12.0 — 2026-12-30
+
+M31 first slice: multiple datasheet/file attachments per item.
+
+### Added / changed
+
+- `attachments` table/store methods `Attachments`, `Attachment`, `AddAttachment`,
+  `DeleteAttachment`; blobs excluded from list queries; no FK cascade so item
+  delete/undo keeps attachments by permanent CID; undoable `attach.add`/`attach.del`.
+- Allowlist (`image/jpeg||png||webp||gif`, `application/pdf`, `text/plain|csv`,
+  `application/json`, `application/zip`, `application/octet-stream`), 8 MiB cap,
+  sanitized filename; HTML/SVG/XML/JS sniffing rejected at both CLI and HTTP API.
+- HTTP: `GET/POST /api/v1/items/{cid}/attachments`, `GET/DELETE /api/v1/attachments/{id}`
+  (base64 upload / raw download + Content-Disposition); remote Store parity.
+- CLI `attach <C-ID>` list, `attach <C-ID> <file>` add, `attach <C-ID> rm <id>`
+  remove; help/palette entries. UI panel upload/list not in this slice.
+- Docs: README/MANUAL/API/CHANGELOG/roadmap/BUILDPLAN/HANDOFF/known-issues updated.
+- Verification: `TestAttachmentsAddListUndo` (add/list/undo/delete/undo bytes
+  restored, active HTML rejected); `gofmt`/`vet`/`go test ./...` pass; build
+  `scripts/build.ps1 -Version v0.12.0`; live station restart recorded in HANDOFF.
+- Still queued M31: Code128 barcode labels/templates/batch reprint and
+  `scan --watch` continuous loop; UI/phone attachment upload/download.
+
 ## v0.11.0 — 2026-12-29
 
 iPhone-friendly reminders + Web Push notifications on the phone PWA.

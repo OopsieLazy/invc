@@ -84,6 +84,10 @@ optional access token in that window profile's localStorage (`invc.token`).
 | POST | `/api/v1/items/{cid}/qty` | `{delta}` non-zero; clamp at 0 |
 | POST | `/api/v1/items/{cid}/count` | `{actual, scope}` → item with count log entry |
 | GET | `/api/v1/items/{cid}/countlog?limit=20` | item's count history, newest first |
+| GET | `/api/v1/items/{cid}/attachments` | metadata list `{id,cid,name,mime,bytes,added_at}` (no blobs) |
+| POST | `/api/v1/items/{cid}/attachments` | `{name,mime,data:base64}` (max 8 MiB, allowlisted, active HTML/SVG rejected) → 201 |
+| GET | `/api/v1/attachments/{id}` | raw bytes with Content-Type + Content-Disposition attachment |
+| DELETE | `/api/v1/attachments/{id}` | remove attachment; logged/undoable (undo restores bytes) |
 | GET | `/api/v1/photos` | array of C-IDs that have a stored component image |
 | GET | `/api/v1/items/{cid}/photo` | raw stored component image (`image/jpeg\|png\|webp\|gif`); 404 when absent |
 | PUT | `/api/v1/items/{cid}/photo` | `{"dataUrl":"data:image/jpeg;base64,..."}` (max 8 MiB decoded; jpeg/png/webp/gif) → `{cid,mime,bytes}`; logged/undoable |

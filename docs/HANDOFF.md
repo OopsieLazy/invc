@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-29 (v0.11.0 reminders + iPhone Web Push notifications)
+**Last updated:** 2026-12-30 (v0.12.0 attachments slice; reminders/push tracked in v0.11.0)
 
 ## What exists and works
 
@@ -788,6 +788,22 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   PWA iOS 16.4+; in-app reminders work HTTP; documented known-issues.
 - Build `scripts/build.ps1 -Version v0.11.0`; live station restart recorded below
   after build.
+
+## v0.12.0 — attachments slice (M31 partial, 2026-12-30)
+
+- Store/schema: `attachments` table; `Attachment` type; `Attachments`,
+  `Attachment`, `AddAttachment`, `DeleteAttachment`; metadata listing excludes
+  blobs; undo cases `attach.add`/`attach.del` with blob restore; 8 MiB cap,
+  sanitized basename, conservative MIME allowlist, active HTML/SVG/XML/JS reject.
+- Remote/API: parity methods; routes `GET/POST /api/v1/items/{cid}/attachments`,
+  `GET/DELETE /api/v1/attachments/{id}` (base64 upload / raw download).
+- CLI: `attach <C-ID>` list, `attach <C-ID> <file>` add, `attach <C-ID> rm <id>`;
+  help/palette. Station UI/phone attachment upload still queued.
+- Tests: `TestAttachmentsAddListUndo` passes (add/list/undo/delete/undo bytes,
+  HTML rejected); all Go tests/vet/gofmt pass.
+- Build `scripts/build.ps1 -Version v0.12.0`; live station PID in final chat.
+- Remaining queue: M31 labels/scanning/UI attachments, M32 multi-bin/BOM depth,
+  M33 redo/rollback/roles, M34 custom fields/metrics/CI.
 
 ## Next step
 

@@ -203,6 +203,59 @@ func (s *Store) ImportLegacyItems(ctx context.Context, items []store.Item, sourc
 	return out.Added, err
 }
 
+func (s *Store) Attachments(ctx context.Context, cid int64) ([]store.Attachment, error) {
+	var out []store.Attachment
+	err := s.do(ctx, http.MethodGet, "items/"+strconv.FormatInt(cid, 10)+"/attachments", nil, nil, &out)
+	return out, err
+}
+func (s *Store) Attachment(ctx context.Context, id int64) (store.Attachment, []byte, error) {
+	var a store.Attachment
+	u := s.BaseURL + "/api/v1/attachments/" + strconv.FormatInt(id, 10)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return a, nil, err
+	}
+	if s.Token != "" {
+		req.Header.Set("X-INVC-Token", s.Token)
+	}
+	if who := store.OperatorFrom(ctx); who != "" {
+		req.Header.Set("X-INVC-Operator", who)
+	}
+	res, err := s.Client.Do(req)
+	if err != nil {
+		return a, nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode == http.StatusNotFound {
+		return a, nil, store.ErrNotFound
+	}
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		data, _ := io.ReadAll(io.LimitReader(res.Body, 8<<10))
+		return a, nil, fmt.Errorf("read attachment: HTTP %d: %s", res.StatusCode, strings.TrimSpace(string(data)))
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, store.MaxAttachmentBytes+1))
+	if err != nil {
+		return a, nil, err
+	}
+	if len(data) > store.MaxAttachmentBytes {
+		return a, nil, errors.New("attachment is too large")
+	}
+	a.ID = id
+	a.Name = res.Header.Get("X-Invc-Name")
+	a.Mime = res.Header.Get("Content-Type")
+	a.Bytes = len(data)
+	return a, data, nil
+}
+func (s *Store) AddAttachment(ctx context.Context, cid int64, name, mime string, data []byte) (store.Attachment, error) {
+	var out store.Attachment
+	err := s.do(ctx, http.MethodPost, "items/"+strconv.FormatInt(cid, 10)+"/attachments", nil,
+		map[string]any{"name": name, "mime": mime, "data": base64.StdEncoding.EncodeToString(data)}, &out)
+	return out, err
+}
+func (s *Store) DeleteAttachment(ctx context.Context, id int64) error {
+	return s.do(ctx, http.MethodDelete, "attachments/"+strconv.FormatInt(id, 10), nil, nil, nil)
+}
+
 func (s *Store) Reminders(ctx context.Context, includeDone bool) ([]store.Reminder, error) {
 	var out []store.Reminder
 	v := url.Values{}
