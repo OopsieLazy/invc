@@ -201,6 +201,7 @@ searches still work.
 | `stock <C-ID\|bin> <n>` Â· `add-stock` | add stock |
 | `photo <C-ID> [file\|rm]` | report, attach/replace (`file`: jpeg/png/webp/gif, max 8 MiB) or remove the stored component image; undo reverts; shown in ITEM BIBLIOGRAPHY |
 | `attach <C-ID> [file\|rm <id>]` | list/add/remove datasheet/file attachments (pdf, images, text/csv/json/zip/octet-stream; max 8 MiB; sanitized names; active HTML/SVG/XML rejected; undo restores bytes); UI/phone attachment controls queued |
+| `labels [scope] [--items] [--barcode qr\|code128\|both] [--size WxH] [-o file]` · `scan [--watch] <code>` | printable labels with QR, Code128B barcode or both, width×height in mm; `--watch` keeps reading scanner lines from stdin (`--action take --qty 1`, etc.) |
 | `move <C-ID> <bin>` | re-bin an item |
 | `edit <C-ID> field=value ...` | edit `name, bin, qty, min, value, pkg, part, supplier, source, link, notes` (`field value` pairs also accepted) |
 | `del <C-ID>` Â· `rm` Â· `delete` | delete; `undo` restores the same C-ID and fields |

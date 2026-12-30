@@ -405,6 +405,8 @@ func (a *App) cmdSet(args []string) error {
 func (a *App) cmdLabels(args []string) error {
 	outPath := ""
 	byID := false
+	barcode := "qr"
+	labelW, labelH := "62mm", "29mm"
 	var rest []string
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -419,13 +421,32 @@ func (a *App) cmdLabels(args []string) error {
 			outPath = strings.TrimPrefix(arg, "--out=")
 		case arg == "--items" || arg == "--by-id":
 			byID = true
+		case arg == "--code128":
+			barcode = "code128"
+		case arg == "--both":
+			barcode = "both"
+		case arg == "--barcode" && i+1 < len(args):
+			barcode = strings.ToLower(args[i+1])
+			i++
+		case strings.HasPrefix(arg, "--barcode="):
+			barcode = strings.ToLower(strings.TrimPrefix(arg, "--barcode="))
+		case arg == "--size" && i+1 < len(args):
+			w, h, err := parseLabelSize(args[i+1])
+			if err != nil {
+				return err
+			}
+			labelW, labelH = w, h
+			i++
 		default:
 			rest = append(rest, arg)
 		}
 	}
+	if barcode != "qr" && barcode != "code128" && barcode != "both" {
+		return errors.New("--barcode must be qr, code128 or both")
+	}
 	scope := ""
 	if len(rest) > 1 {
-		return errors.New("usage: labels [scope] [--items] [-o file.html]")
+		return errors.New("usage: labels [scope] [--items] [--barcode qr|code128|both] [--size WxH] [-o file.html]")
 	}
 	if len(rest) == 1 {
 		scope = rest[0]
@@ -479,8 +500,8 @@ func (a *App) cmdLabels(args []string) error {
 	b.WriteString("<title>INVC labels</title><style>")
 	b.WriteString("@page{margin:8mm}body{font:11px/1.25 ui-monospace,Consolas,monospace;color:#111;background:#fff;margin:0}")
 	b.WriteString("h1{font-size:15px;margin:0 0 8px}.grid{display:flex;flex-wrap:wrap;gap:3mm}")
-	b.WriteString(".lbl{display:flex;gap:2mm;align-items:center;width:62mm;height:29mm;box-sizing:border-box;border:1px solid #111;padding:2mm;page-break-inside:avoid}")
-	b.WriteString(".lbl svg{width:24mm;height:24mm;flex:none}.bno{font-size:18px;font-weight:bold}.sec{font-size:9px;text-transform:uppercase}")
+	b.WriteString(".lbl{display:flex;gap:2mm;align-items:center;width:" + labelW + ";min-height:" + labelH + ";box-sizing:border-box;border:1px solid #111;padding:2mm;page-break-inside:avoid}")
+	b.WriteString(".lbl svg{width:24mm;height:24mm;flex:none}.lbl svg.bc{width:44mm;height:12mm;flex:none}.bno{font-size:18px;font-weight:bold}.sec{font-size:9px;text-transform:uppercase}")
 	b.WriteString(".contents{font-size:8px;color:#333;overflow:hidden;max-height:3.6em}</style></head><body>")
 
 	if byID {
@@ -496,9 +517,17 @@ func (a *App) cmdLabels(args []string) error {
 				sec = dlabel[it.Dept()]
 			}
 			contents := fmt.Sprintf("bin %04d / qty %d / %s", it.Bin, it.Qty, it.Name)
-			fmt.Fprintf(&b, "<div class=\"lbl\">%s<div><div class=\"bno\">%s</div><div class=\"sec\">%s</div><div class=\"contents\">%s</div></div></div>",
-				qrSVG(cidStr(it.CID)), html.EscapeString(cidStr(it.CID)),
-				html.EscapeString(sec), html.EscapeString(contents))
+			left := ""
+			if barcode == "qr" || barcode == "both" {
+				left += qrSVG(cidStr(it.CID))
+			}
+			bc := ""
+			if barcode == "code128" || barcode == "both" {
+				bc = code128SVG(cidStr(it.CID), 2, 30)
+			}
+			fmt.Fprintf(&b, "<div class=\"lbl\">%s<div><div class=\"bno\">%s</div><div class=\"sec\">%s</div><div class=\"contents\">%s</div>%s</div></div>",
+				left, html.EscapeString(cidStr(it.CID)),
+				html.EscapeString(sec), html.EscapeString(contents), bc)
 		}
 		b.WriteString("</div><p style=\"font-size:8px;margin-top:8px\">scan the QR as C-### with invc scan or the /scan page - INVC</p></body></html>")
 		return a.writeLabels(b.String(), outPath, len(items), "item")
@@ -526,11 +555,37 @@ func (a *App) cmdLabels(args []string) error {
 			names = append(names, it.Name)
 		}
 		payload := fmt.Sprintf("INV:%04d", bin)
-		fmt.Fprintf(&b, "<div class=\"lbl\">%s<div><div class=\"bno\">%04d</div><div class=\"sec\">%s</div><div class=\"contents\">%s</div></div></div>",
-			qrSVG(payload), bin, html.EscapeString(sec), html.EscapeString(strings.Join(names, " / ")))
+		left := ""
+		if barcode == "qr" || barcode == "both" {
+			left += qrSVG(payload)
+		}
+		bc := ""
+		if barcode == "code128" || barcode == "both" {
+			bc = code128SVG(payload, 2, 30)
+		}
+		fmt.Fprintf(&b, "<div class=\"lbl\">%s<div><div class=\"bno\">%04d</div><div class=\"sec\">%s</div><div class=\"contents\">%s</div>%s</div></div>",
+			left, bin, html.EscapeString(sec), html.EscapeString(strings.Join(names, " / ")), bc)
 	}
 	b.WriteString("</div><p style=\"font-size:8px;margin-top:8px\">scan with invc scan, the /scan page, or type the bin - INVC</p></body></html>")
 	return a.writeLabels(b.String(), outPath, len(bins), "bin")
+}
+
+func parseLabelSize(s string) (string, string, error) {
+	parts := strings.Split(strings.ToLower(strings.TrimSpace(s)), "x")
+	if len(parts) != 2 {
+		return "", "", errors.New("--size must look like 62x29 (millimetres)")
+	}
+	var w, h float64
+	if _, err := fmt.Sscanf(parts[0], "%f", &w); err != nil {
+		return "", "", errors.New("--size width must be a number")
+	}
+	if _, err := fmt.Sscanf(parts[1], "%f", &h); err != nil {
+		return "", "", errors.New("--size height must be a number")
+	}
+	if w < 30 || w > 150 || h < 18 || h > 120 {
+		return "", "", errors.New("--size must be within 30-150mm wide and 18-120mm high")
+	}
+	return fmt.Sprintf("%.1fmm", w), fmt.Sprintf("%.1fmm", h), nil
 }
 
 func (a *App) writeLabels(htmlOut, outPath string, count int, kind string) error {
@@ -550,6 +605,7 @@ func (a *App) cmdScan(args []string) error {
 	qty := 1
 	actual := 0
 	hasActual := false
+	watch := false
 	var positional []string
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -572,6 +628,8 @@ func (a *App) cmdScan(args []string) error {
 				return errors.New("--qty must be a positive number")
 			}
 			qty = n
+		case arg == "--watch" || arg == "-w":
+			watch = true
 		case arg == "--actual" && i+1 < len(args):
 			n, err := strconv.Atoi(args[i+1])
 			if err != nil || n < 0 {
@@ -588,10 +646,11 @@ func (a *App) cmdScan(args []string) error {
 	}
 	code := strings.TrimSpace(strings.Join(positional, " "))
 	if code == "" {
-		if a.IsTTY {
-			return errors.New("usage: scan <code>  (or pipe scan codes on stdin, e.g. a USB scanner)")
+		if a.IsTTY && !watch {
+			return errors.New("usage: scan <code>  (or pipe scan codes on stdin, or use --watch for a continuous scanner loop)")
 		}
 		sc := bufio.NewScanner(a.In)
+		sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
 		for sc.Scan() {
 			line := strings.TrimSpace(sc.Text())
 			if line == "" {

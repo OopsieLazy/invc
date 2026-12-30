@@ -516,7 +516,7 @@ func (a *App) help() {
 	a.println("  export [file.csv|xlsx] | template | backup <file> | report [scope] | tutorial")
 	a.println("  remind [add <text> --in 2h|--due 2026-12-30T09:00 | done <id> | list]")
 	a.println("  cost: edit <C-ID> cost=12.50 or add ... --cost 12.50 (report valuation)")
-	a.println("  labels [scope] [-o file.html] | scan <code>")
+	a.println("  labels [scope] [--items] [--barcode qr|code128|both] [--size WxH] [-o file.html] | scan [--watch] <code>")
 	a.println("  db | who <name|-> | config server <url>")
 	a.println("  settings [list|get <key>|set <key> <value>]  names, departments, UI tokens")
 	a.println("")

@@ -805,6 +805,17 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - Remaining queue: M31 labels/scanning/UI attachments, M32 multi-bin/BOM depth,
   M33 redo/rollback/roles, M34 custom fields/metrics/CI.
 
+## v0.13.0 — Code128 labels/size + scan --watch (M31 remainder, 2026-12-30)
+
+- `internal/cli/code128.go`: stdlib Code128B encoder/checkum/SVG; `cmdLabels`
+  supports `--barcode qr|code128|both`, `--code128`, `--both`, `--size WxH`
+  (30-150x18-120mm), min-height labels; item labels C-### and bin INV:####.
+- `cmdScan --watch/-w`: continuous scanner stdin loop even on TTY; per-line
+  action/qty/actual; usage/help/palette updated.
+- Test `TestCode128LabelsAndScanWatch`; all Go tests/vet/gofmt pass. Build
+  v0.13.0; live station restart PIDs in final chat. Remaining M31: UI/phone
+  attachment panels; printer presets. M32-M34 queued.
+
 ## Next step
 
 Owner review of v0.9 INVC, then decide whether to:

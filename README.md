@@ -125,6 +125,7 @@ No arguments opens the interactive prompt. Piping lines runs them as a script.
 | `look [at\|in\|for] <C-ID\|bin\|scope\|text>` · `examine`/`inspect`/`x` | shelves, item, bin, scope listing, or search (also `look up` codes) |
 | `check [on] <C-ID\|bin\|text> [actual]` · `verify` | audit stock/count history; with actual records a count like `count` |
 | `photo <C-ID> [file\|rm]` | attach/replace/remove the stored component image (shown in ITEM BIBLIOGRAPHY; undoable) |
+| `labels [scope] [--items] [--barcode qr\|code128\|both] [--size WxH] [-o file]` · `scan [--watch] <code>` | printable QR/Code128 labels (modes + mm size, e.g. `--size 62x29`); continuous stdin scanner loop (`--watch --action take --qty 1`) |
 | `attach <C-ID> [file\|rm <id>]` | list/add/remove multiple datasheet/file attachments (pdf/images/text/zip, max 8 MiB, undoable) |
 | `report [dept\|section\|bin]` · `tutorial` | stock/valuation report grouped by department/supplier + low list; guided tour |
 | `remind [add <text> --in 2h\|--due 2026-12-30T09:00]` · `remind done <id>` | reminders stored in SQLite; phone PWA Web Push alerts when due (iPhone requires installed HTTPS PWA, iOS 16.4+) |

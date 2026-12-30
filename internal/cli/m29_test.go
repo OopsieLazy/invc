@@ -64,6 +64,28 @@ func TestM29XLSXReportLegacyTutorial(t *testing.T) {
 	}
 }
 
+func TestCode128LabelsAndScanWatch(t *testing.T) {
+	a, _ := testApp(t)
+	if _, err := a.runLine(t, `add "10k resistor" x5 @1101`); err != nil {
+		t.Fatal(err)
+	}
+	out, err := a.runLine(t, "labels 11 --barcode both --size 70x35")
+	if err != nil || !strings.Contains(out, `class="bc"`) || !strings.Contains(out, "width:70.0mm") || !strings.Contains(out, "Code128 barcode") || !strings.Contains(out, "role=\"img\" aria-label=\"QR bin label\"") {
+		t.Fatalf("labels both out=%q err=%v", out[:min(len(out), 300)], err)
+	}
+	out, err = a.runLine(t, "labels 11 --barcode code128")
+	if err != nil || strings.Contains(out, "QR bin label") || !strings.Contains(out, `class="bc"`) {
+		t.Fatalf("labels code128 out=%q err=%v", out[:min(len(out), 300)], err)
+	}
+	if _, err := a.runLine(t, "labels --barcode nope"); err == nil {
+		t.Fatal("bad barcode mode should error")
+	}
+	a.In = strings.NewReader("INV:1101\nINV:1601\n")
+	if out, err := a.runLine(t, "scan --watch --action info"); err != nil || !strings.Contains(out, "10k resistor") || !strings.Contains(out, "bin 1101") {
+		t.Fatalf("scan --watch out=%q err=%v", out, err)
+	}
+}
+
 func TestSelfSignedCertGeneration(t *testing.T) {
 	dir := t.TempDir()
 	cert, key, err := ensureSelfSignedCert(dir)

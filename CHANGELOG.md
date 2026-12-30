@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.13.0 — 2026-12-30
+
+M31 label/scanning depth: Code128 barcodes, label sizing, scanner watch loop.
+
+### Added / changed
+
+- **Labels:** `labels` now accepts `--barcode qr|code128|both`, `--code128`,
+  `--both`, and `--size WxH` (millimetres, 30-150 × 18-120). Bundled stdlib
+  Code128B encoder (start B, mod-103 checksum, stop) emits crisp SVG alongside
+  optional QR in the printable label HTML; default remains QR; `.lbl` uses
+  `min-height` so larger templates fit. Item labels use `C-###`; bin labels use
+  `INV:####`.
+- **Scanning:** `scan --watch` (`-w`) keeps reading scanner lines from stdin as a
+  continuous loop (also non-TTY pipe), applying `--action info|take|stock|count`
+  and `--qty`/`--actual` per line; clear usage message documents it. Palette/help
+  updated.
+- Tests: `TestCode128LabelsAndScanWatch` verifies both barcode SVGs, template
+  width, code128-only mode, bad mode rejection, and piped watch loop resolving
+  two scans. `gofmt`/`vet`/`go test ./...` pass.
+- Docs: README/MANUAL/CHANGELOG/roadmap/BUILDPLAN/HANDOFF/known-issues updated.
+- Build `scripts/build.ps1 -Version v0.13.0`; live station restarted.
+- Still open M31: station UI/phone attachment upload/download panels; M32-M34
+  queued.
+
 ## v0.12.0 — 2026-12-30
 
 M31 first slice: multiple datasheet/file attachments per item.

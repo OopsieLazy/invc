@@ -343,11 +343,13 @@ node graph/visual fluff. Methodology + senior audit:
     CLI `remind`).
   - Remaining: built-in start/stop phone host toggle, word-passphrase rotation,
     QR address codes/dialog; physical iPhone push verification over HTTPS.
-- [ ] **M31 — Attachments + labels/scanning depth (slice 3, partial v0.12.0)**
+- [ ] **M31 — Attachments + labels/scanning depth (slice 3, mostly done v0.13.0)**
   - Done: multiple attachments/datasheets per item (store/remote/API/CLI, allowlist/
-    caps/active-content rejection, undo); `TestAttachmentsAddListUndo`.
-  - Remaining: UI/phone attachment upload/download; Code128 barcode + label
-    templates/sizes/batch reprint; continuous scan loop/`scan --watch`.
+    caps/active-content rejection, undo; `TestAttachmentsAddListUndo`); Code128B
+    SVG barcodes + QR/both modes + `--size WxH` label templates; `scan --watch`
+    continuous stdin scanner loop (`TestCode128LabelsAndScanWatch`).
+  - Remaining: station UI/phone attachment upload/download panels; label printer
+    presets/batch reprint UI (CLI scope already batch prints).
 - [ ] **M32 — Multi-location stock + BOM depth (slice 4)**
   - Split stock across bins/locations; recursive subassembly BOM with cycle
     rejection; variants/alternates; project docs/gallery (no graph).
