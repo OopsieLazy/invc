@@ -133,6 +133,10 @@ func (a *App) Exec(args []string) error {
 		return a.cmdCountLog(rest)
 	case "set", "setup":
 		return a.cmdSet(rest)
+	case "report":
+		return a.cmdReport(rest)
+	case "tutorial", "tour":
+		return a.cmdTutorial()
 	case "import":
 		return a.cmdImport(rest)
 	case "export":
@@ -503,7 +507,9 @@ func (a *App) help() {
 	a.println("Stock and data:")
 	a.println("  count <C-ID|bin> [actual] | countlog")
 	a.println("  map | bins | stats | health | doctor | merge <keep> <drop>")
-	a.println("  import <file.csv|tsv> | export [file.csv] | template | backup <file>")
+	a.println("  import <file.csv|tsv|xlsx|paste> | import legacy <file.json> [confirm]")
+	a.println("  export [file.csv|xlsx] | template | backup <file> | report [scope] | tutorial")
+	a.println("  cost: edit <C-ID> cost=12.50 or add ... --cost 12.50 (report valuation)")
 	a.println("  labels [scope] [-o file.html] | scan <code>")
 	a.println("  db | who <name|-> | config server <url>")
 	a.println("  settings [list|get <key>|set <key> <value>]  names, departments, UI tokens")

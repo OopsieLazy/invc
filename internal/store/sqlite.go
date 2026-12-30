@@ -89,7 +89,54 @@ func (s *SQLite) init() error {
 	if err != nil {
 		return err
 	}
+	if err := s.migrate(ctx); err != nil {
+		return err
+	}
 	return s.backfill(ctx)
+}
+
+// migrate upgrades older schema versions in place. New tables are created by the
+// idempotent schema.sql; columns added after v1 need an explicit ALTER TABLE so an
+// existing shop database keeps all rows. Each step is idempotent and transactional.
+func (s *SQLite) migrate(ctx context.Context) error {
+	hasCol := func(tx *sql.Tx, table, col string) (bool, error) {
+		rows, err := tx.QueryContext(ctx, `PRAGMA table_info(`+table+`)`)
+		if err != nil {
+			return false, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var cid int
+			var name, typ string
+			var notnull, pk int
+			var dflt any
+			if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+				return false, err
+			}
+			if name == col {
+				return true, nil
+			}
+		}
+		return false, rows.Err()
+	}
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		has, err := hasCol(tx, "items", "cost_cents")
+		if err != nil {
+			return err
+		}
+		if !has {
+			if _, err := tx.ExecContext(ctx,
+				`ALTER TABLE items ADD COLUMN cost_cents INTEGER NOT NULL DEFAULT 0`); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO meta(key,value) VALUES('schema_version','2')
+			 ON CONFLICT(key) DO UPDATE SET value=CASE WHEN CAST(value AS INTEGER) < 2 THEN '2' ELSE value END`); err != nil {
+			return err
+		}
+		return nil
+	})
 }
 
 // backfill rebuilds the derived structures — the search index and the shelf counters —
@@ -169,7 +216,7 @@ func (s *SQLite) seed(ctx context.Context) error {
 			}
 		}
 		_, err := tx.ExecContext(ctx,
-			`INSERT INTO meta(key,value) VALUES('schema_version','1'),('shop_name','')`)
+			`INSERT INTO meta(key,value) VALUES('schema_version','2'),('shop_name','')`)
 		return err
 	})
 }
@@ -254,13 +301,13 @@ type queryer interface {
 
 // ── items ───────────────────────────────────────────────────────────────────
 
-const itemCols = `cid,name,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at`
+const itemCols = `cid,name,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at,cost_cents`
 
 func scanItem(sc interface{ Scan(...any) error }) (Item, error) {
 	var it Item
 	err := sc.Scan(&it.CID, &it.Name, &it.Bin, &it.Qty, &it.Min, &it.Value, &it.Pkg,
 		&it.Part, &it.Supplier, &it.Source, &it.Link, &it.Notes,
-		&it.CreatedAt, &it.UpdatedAt, &it.CountedAt)
+		&it.CreatedAt, &it.UpdatedAt, &it.CountedAt, &it.CostCents)
 	return it, err
 }
 
@@ -500,9 +547,9 @@ func (s *SQLite) AddItem(ctx context.Context, it Item) (Item, error) {
 
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
-			`INSERT INTO items(name,norm,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at)
-			 VALUES(?,'',?,?,?,?,?,?,?,?,?,?,?,?)`,
-			it.Name, it.Bin, it.Qty, it.Min, it.Value, it.Pkg, it.Part,
+			`INSERT INTO items(name,norm,bin,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at)
+			 VALUES(?,'',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			it.Name, it.Bin, it.Qty, it.Min, it.CostCents, it.Value, it.Pkg, it.Part,
 			it.Supplier, it.Source, it.Link, it.Notes, now, now)
 		if err != nil {
 			return err
@@ -583,8 +630,8 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 		}
 
 		ins, err := tx.PrepareContext(ctx,
-			`INSERT INTO items(name,norm,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at)
-			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+			`INSERT INTO items(name,norm,bin,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at)
+			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 		if err != nil {
 			return err
 		}
@@ -599,7 +646,7 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 				labels[fmt.Sprintf("%d%d", it.Dept(), it.Section())],
 			}, " "))
 			if _, err := ins.ExecContext(ctx, it.Name, hay, it.Bin, it.Qty, it.Min,
-				it.Value, it.Pkg, it.Part, it.Supplier, it.Source, it.Link, it.Notes,
+				it.CostCents, it.Value, it.Pkg, it.Part, it.Supplier, it.Source, it.Link, it.Notes,
 				now, now); err != nil {
 				return err
 			}
@@ -694,6 +741,7 @@ func loadLabels(ctx context.Context, q queryer) (map[string]string, error) {
 var patchable = map[string]bool{
 	"name": true, "bin": true, "qty": true, "min": true, "value": true, "pkg": true,
 	"part": true, "supplier": true, "source": true, "link": true, "notes": true,
+	"cost_cents": true,
 }
 
 // validateItem enforces the physical invariants at the store boundary, not just
@@ -767,6 +815,15 @@ func normalizeItemPatch(patch map[string]any) (map[string]any, error) {
 				return nil, errors.New("name must be a non-empty string")
 			}
 			out[col] = s
+		case "cost_cents":
+			n, err := patchInt(raw)
+			if err != nil {
+				return nil, fmt.Errorf("cost_cents %w", err)
+			}
+			if n < 0 {
+				return nil, errors.New("cost_cents cannot be negative")
+			}
+			out[col] = n
 		default:
 			s, ok := raw.(string)
 			if !ok {
@@ -1436,12 +1493,13 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 		}
 
 		var p struct {
-			CID    int64 `json:"cid"`
-			Delta  int   `json:"delta"`
-			Item   *Item `json:"item"`
-			Before *Item `json:"before"`
-			From   int64 `json:"from"`
-			To     int64 `json:"to"`
+			CID    int64   `json:"cid"`
+			Delta  int     `json:"delta"`
+			Item   *Item   `json:"item"`
+			Before *Item   `json:"before"`
+			From   int64   `json:"from"`
+			To     int64   `json:"to"`
+			Cids   []int64 `json:"cids"`
 
 			BuildTook []struct {
 				CID int64 `json:"cid"`
@@ -1479,9 +1537,9 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 			it := *p.Item
 			// re-inserts with the ORIGINAL cid: the drawer label still points here
 			_, err = tx.ExecContext(ctx,
-				`INSERT INTO items(cid,name,norm,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
-				 VALUES(?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				it.CID, it.Name, it.Bin, it.Qty, it.Min, it.Value, it.Pkg, it.Part,
+				`INSERT INTO items(cid,name,norm,bin,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
+				 VALUES(?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				it.CID, it.Name, it.Bin, it.Qty, it.Min, it.CostCents, it.Value, it.Pkg, it.Part,
 				it.Supplier, it.Source, it.Link, it.Notes, it.CreatedAt, time.Now().UnixMilli(), it.CountedAt)
 			if err == nil {
 				var hay string
@@ -1533,9 +1591,9 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 					break
 				}
 				_, err = tx.ExecContext(ctx,
-					`UPDATE items SET name=?,bin=?,qty=?,min=?,value=?,pkg=?,part=?,
+					`UPDATE items SET name=?,bin=?,qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,
 					        supplier=?,source=?,link=?,notes=?,updated_at=? WHERE cid=?`,
-					b.Name, b.Bin, b.Qty, b.Min, b.Value, b.Pkg, b.Part,
+					b.Name, b.Bin, b.Qty, b.Min, b.CostCents, b.Value, b.Pkg, b.Part,
 					b.Supplier, b.Source, b.Link, b.Notes, time.Now().UnixMilli(), b.CID)
 				if err == nil {
 					var hay string
@@ -1553,15 +1611,15 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 			k := *p.MergeKeepBefore
 			d := *p.Item
 			_, err = tx.ExecContext(ctx,
-				`UPDATE items SET qty=?,min=?,value=?,pkg=?,part=?,supplier=?,source=?,link=?,notes=?,updated_at=?
+				`UPDATE items SET qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,supplier=?,source=?,link=?,notes=?,updated_at=?
 				 WHERE cid=?`,
-				k.Qty, k.Min, k.Value, k.Pkg, k.Part, k.Supplier, k.Source, k.Link, k.Notes,
+				k.Qty, k.Min, k.CostCents, k.Value, k.Pkg, k.Part, k.Supplier, k.Source, k.Link, k.Notes,
 				time.Now().UnixMilli(), k.CID)
 			if err == nil {
 				_, err = tx.ExecContext(ctx,
-					`INSERT INTO items(cid,name,norm,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
-					 VALUES(?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-					d.CID, d.Name, d.Bin, d.Qty, d.Min, d.Value, d.Pkg, d.Part,
+					`INSERT INTO items(cid,name,norm,bin,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
+					 VALUES(?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					d.CID, d.Name, d.Bin, d.Qty, d.Min, d.CostCents, d.Value, d.Pkg, d.Part,
 					d.Supplier, d.Source, d.Link, d.Notes, d.CreatedAt, time.Now().UnixMilli(), d.CountedAt)
 			}
 			if err == nil {
@@ -1668,9 +1726,9 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 			}
 			b := *p.Before
 			_, err = tx.ExecContext(ctx,
-				`UPDATE items SET name=?,bin=?,qty=?,min=?,value=?,pkg=?,part=?,
+				`UPDATE items SET name=?,bin=?,qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,
 				        supplier=?,source=?,link=?,notes=?,updated_at=? WHERE cid=?`,
-				b.Name, b.Bin, b.Qty, b.Min, b.Value, b.Pkg, b.Part,
+				b.Name, b.Bin, b.Qty, b.Min, b.CostCents, b.Value, b.Pkg, b.Part,
 				b.Supplier, b.Source, b.Link, b.Notes, time.Now().UnixMilli(), b.CID)
 			if err == nil {
 				var hay string

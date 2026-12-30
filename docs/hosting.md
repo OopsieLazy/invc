@@ -217,6 +217,26 @@ invc station --no-window                       # headless serve mode
    described above. Do not run a separate `serve` on 8139 while `station` owns
    that port.
 
+### Phone PWA and automatic LAN TLS
+
+`invc station` / `invc serve` serve a mobile web app at `<base>/phone`:
+token gate, search, item detail/photo, take/stock/count, PWA manifest (`manifest.webmanifest`),
+service-worker shell (`sw.js`) and local icons. The station `phone` command prints
+phone-reachable Tailscale/Wi-Fi/localhost URLs (the token is never placed in the
+URL). Start LAN access with a token:
+
+```bash
+invc -db ~/.config/invc/invc.db serve --lan --port 8139 --base-path /invc --token "$(openssl rand -hex 32)"
+# with no --cert/--key, a P-256 self-signed certificate/key is generated under
+# INVC_DATA_DIR (tls-selfsigned.crt / tls-selfsigned.key 0600) and HTTPS is used
+```
+
+Phones click through the one-time self-signed warning (or use Tailscale/Caddy
+for a trusted cert). PWA install/service worker needs HTTPS or localhost. The
+phone page writes to the same SQLite store as the station; there is no offline
+replica. Remaining Ularis-style helpers (built-in phone host toggle, word
+passphrase rotation, QR codes) are on the v1.0 roadmap.
+
 ## systemd user unit
 
 A ready template is in `deploy/invc.service` and `deploy/INVC.env.example`. Copy to

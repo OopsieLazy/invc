@@ -131,6 +131,9 @@ func (s *SQLite) MergeItems(ctx context.Context, keep, drop int64) error {
 		if merged.Min < d.Min {
 			merged.Min = d.Min
 		}
+		if merged.CostCents == 0 {
+			merged.CostCents = d.CostCents
+		}
 		// the survivor keeps what it has; blanks are filled from the duplicate
 		fill := func(dst *string, src string) {
 			if strings.TrimSpace(*dst) == "" {
@@ -151,9 +154,9 @@ func (s *SQLite) MergeItems(ctx context.Context, keep, drop int64) error {
 
 		now := time.Now().UnixMilli()
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE items SET qty=?,min=?,value=?,pkg=?,part=?,supplier=?,source=?,link=?,notes=?,updated_at=?
+			`UPDATE items SET qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,supplier=?,source=?,link=?,notes=?,updated_at=?
 			 WHERE cid=?`,
-			merged.Qty, merged.Min, merged.Value, merged.Pkg, merged.Part,
+			merged.Qty, merged.Min, merged.CostCents, merged.Value, merged.Pkg, merged.Part,
 			merged.Supplier, merged.Source, merged.Link, merged.Notes, now, keep); err != nil {
 			return err
 		}

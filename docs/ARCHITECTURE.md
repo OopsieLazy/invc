@@ -135,6 +135,19 @@ page, other CLI devices, and verified software updates.
   variables, prompt, title and page size. `ui.prompt` defaults to the template
   `{operator}@{shop}>` (placeholders `{operator}`/`{user}`/`{name}` and
   `{shop}`/`{station}`/`{host}`; blank names fall back to `invc`/`shop`).
+- **SQLite schema v2 (v0.10.0):** `items.cost_cents INTEGER NOT NULL DEFAULT 0`
+  stores unit cost in minor currency units for reports; startup migration adds
+  the column to existing v1 databases and bumps `meta.schema_version` to 2.
+  `report` sums qty*cost; component `value` remains the electrical value text.
+  Legacy import (`import legacy`) parses old INVOS JSON envelopes client-side into
+  `Store.ImportLegacyItems`, which preserves explicit C-IDs only into an empty
+  inventory in one transaction/log/undo entry.
+- **Phone PWA + auto TLS:** `/phone` is a single-file mobile UI using the same
+  `/api/v1` with token header/localStorage; `manifest.webmanifest`, `sw.js` and
+  two generated PNG icons are served locally (CSP gained `manifest-src` and
+  `worker-src 'self'`). Non-loopback listens without `--cert/--key` generate a
+  persisted self-signed P-256 certificate/key (`tls-selfsigned.crt`, key 0600) in
+  DataDir and serve HTTPS; token is never included in URLs/QR/phone info.
 - **Component photos:** `photos(cid PK, mime, data BLOB, added_at)` keeps image
   bytes out of item rows, with no FK cascade so item delete/merge undo restores the
   photo by permanent CID. `SetPhoto`/`DeletePhoto` are transactional and logged

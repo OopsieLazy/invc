@@ -1,6 +1,6 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-29 · v0.9.4):**
+> **WHERE WE ARE (updated 2026-12-29 · v0.10.0):**
 > **Done:** v0.1.0 baseline, v0.1.1 audit hardening, v0.1.2 Phase-2 polish,
 > v0.1.3 station app, v0.1.4 embedded command window, v0.1.5 original-shell UI,
 > v0.1.6 black cmd palette + Windows wrapper, v0.1.7 streamlined chrome, v0.1.8
@@ -321,6 +321,38 @@ skills, and the Tailscale phone-additions issue diagnosed/fixed.
     POSIX-safe `$USER`, Chromium/xdotool warnings; Git-sh temp-HOME install PASS
   - `dist/invc-v0.9.4-linux-amd64-install.tar.gz` bundle with binary, scripts,
     deploy templates and docs; ADR 0025 + review; cross-build v0.9.4
+
+## v1.0 workshop platform — owner-directed 2026-12-29 (ADR 0026)
+
+Owner direction: address items 3–13 from the workshop-tracker gap review plus
+xlsx/legacy import, rollback, tutorial and automatic self-signed LAN setup; no
+node graph/visual fluff. Methodology + senior audit:
+[`decisions/0026-v1-workshop-platform-roadmap.md`](decisions/0026-v1-workshop-platform-roadmap.md),
+[`reviews/2026-12-29-v1-methodology-senior-audit.md`](reviews/2026-12-29-v1-methodology-senior-audit.md).
+
+- [x] **M29 — Data interchange, reports, tutorial (v1.0 slice 1, done v0.10.0)**
+  - xlsx/xlsm + tsv/csv + `import paste`; legacy INVOS JSON import dry-run/
+    confirm preserving C-IDs (items; projects reported only); xlsx export;
+    `cost_cents` schema v2 migration + `--cost`/`edit cost=`; `report [scope]`
+    stock/valuation/dept/supplier/low; `tutorial`; ADR 0026.
+- [ ] **M30 — Phone PWA + automatic LAN/TLS (slice 2, partial v0.10.0)**
+  - Done: `/phone` PWA page/token gate/search/detail/actions/photo, manifest,
+    service worker, icons, `/api/v1/phone/info` URL list, station `phone`
+    command, auto self-signed TLS for non-loopback bind.
+  - Remaining: built-in start/stop phone host toggle, word-passphrase rotation,
+    QR address codes/dialog, tighten token/role interaction.
+- [ ] **M31 — Attachments + labels/scanning depth (slice 3)**
+  - Multiple attachments per item (allowlist/caps/undo/merge policy); Code128 +
+    label templates/sizes/batch reprint; continuous scan loop/`scan --watch`.
+- [ ] **M32 — Multi-location stock + BOM depth (slice 4)**
+  - Split stock across bins/locations; recursive subassembly BOM with cycle
+    rejection; variants/alternates; project docs/gallery (no graph).
+- [ ] **M33 — Redo/rollback + users/roles (slice 5)**
+  - Redo stack; verified snapshots + safe offline rollback; scoped API tokens
+    (read-only/editor/admin), revocation, audit attribution.
+- [ ] **M34 — Customization + observability/release (slice 6)**
+  - Custom fields/tags, tokens; metrics/structured access log; systemd hardening;
+    committed Playwright tests + CI; release artifacts/docs.
 
 ## Deferred / proposed next (owner decides)
 

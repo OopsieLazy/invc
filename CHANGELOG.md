@@ -1,5 +1,44 @@
 # Changelog
 
+## v0.10.0 — 2026-12-29
+
+v1.0 workshop platform slice 1 (M29) + first half of M30: data interchange,
+valuation reports, tutorial, phone PWA and automatic self-signed LAN TLS.
+
+### Added / changed
+
+- **Import/export:** xlsx/xlsm import and export (stdlib zip+xml, size caps,
+  inline strings/shared strings, first worksheet), `import paste` from stdin
+  TSV/CSV, CSV `cost` column; CSV/TSV remains canonical backup format.
+- **Legacy import:** `import legacy <file.json> [confirm]` unwraps old INVOS
+  state/envelope JSON shapes, dry-run preview, preserves original C-IDs into an
+  empty inventory, skips bad rows with reasons, one undoable log entry; projects
+  are reported but not imported yet.
+- **Cost/report/tutorial:** `cost_cents` integer item field (schema v2 migration
+  adds column to existing DBs), `--cost` on add, `edit C-XXX cost=12.50`,
+  CSV/API/UI JSON field; `report [dept|section|bin]` totals pieces/low/valuation
+  grouped by department and supplier with low-stock list; `tutorial` guided tour.
+- **Phone PWA + auto TLS:** `/phone` mobile web app with token gate, search,
+  browse, detail, take/stock/count, photo loading, PWA manifest/service worker/
+  icons; `/api/v1/phone/info` returns LAN/Tailscale/localhost URLs without token;
+  station `phone` command lists them. Non-loopback binds without `--cert/--key`
+  generate a persisted self-signed P-256 cert/key under DataDir (key 0600) and
+  serve HTTPS automatically (`--lan` + `--token` still required to bind LAN).
+- Docs: ADR 0026 roadmap + senior methodology audit; README/MANUAL/API/
+  ARCHITECTURE/known-issues/roadmap/BUILDPLAN/HANDOFF updated; M30 passphrase/QR/
+  station toggle and M31–M34 remain queued honestly.
+
+### Verification
+
+- `gofmt`/`vet`/`go test ./...` pass; new `TestM29XLSXReportLegacyTutorial`
+  covers cost add/report, xlsx roundtrip, legacy preview/confirm/undo;
+  `TestSelfSignedCertGeneration`; `TestPhonePwaRoutes` covers phone/manifest/sw/
+  icon/info routes. Manual smoke: xlsx export/import valuation `$27.50`, legacy
+  C-042 preserved + undo, `--lan --token` served HTTPS with generated cert and
+  all `/phone` assets returned 200.
+- `scripts/build.ps1 -Version v0.10.0`: 6 binaries + 6 release zips + 12-entry
+  `SHA256SUMS`; root `invc.exe` v0.10.0.
+
 ## v0.9.4 — 2026-12-29
 
 Linux deployment readiness: single data dir, desktop launcher fix, installer

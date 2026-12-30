@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS items (
   bin        INTEGER NOT NULL,
   qty        INTEGER NOT NULL DEFAULT 0,
   min        INTEGER NOT NULL DEFAULT 0,
+  cost_cents INTEGER NOT NULL DEFAULT 0,    -- unit cost in minor currency units (report/valuation); component value stays in value
   value      TEXT    NOT NULL DEFAULT '',
   pkg        TEXT    NOT NULL DEFAULT '',
   part       TEXT    NOT NULL DEFAULT '',

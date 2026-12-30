@@ -265,6 +265,14 @@ func (a *App) startLocalServer(o serveOptions) (*localServer, error) {
 	if netErr != nil {
 		return nil, fmt.Errorf("listen on %s: %w (is another copy already running?)", o.addr, netErr)
 	}
+	if o.certFile == "" && !isLoopbackHost(hostOnly(o.addr)) {
+		certPath, keyPath, err := ensureSelfSignedCert(a.DataDir)
+		if err != nil {
+			_ = ln.Close()
+			return nil, fmt.Errorf("self-signed TLS for LAN: %w", err)
+		}
+		o.certFile, o.keyFile = certPath, keyPath
+	}
 	scheme := "http"
 	if o.certFile != "" {
 		scheme = "https"

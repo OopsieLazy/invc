@@ -5,11 +5,11 @@ audit. `docs/roadmap.md` records owner-approved milestones;
 this file records the ordered engineering phases, acceptance gates, effort and
 dependencies so another agent can pick up without chat history.
 
-**Current release line:** v0.9.x (Go, command-first, single binary, SQLite).
+**Current release line:** v0.10.x (Go, command-first, single binary, SQLite).
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
-## Where we are now (updated 2026-12-29 · v0.9.4)
+## Where we are now (updated 2026-12-29 · v0.10.0)
 
 | Phase | Status | Notes |
 | --- | --- | --- |
@@ -419,6 +419,30 @@ with an ADR and metrics before the next starts.
       checked, not executed against the user task scheduler in this environment.
 - [ ] Native Windows service executable (optional future alternative to Task
       Scheduler wrapper).
+
+## Phase 7 — v1.0 workshop platform (owner-directed 2026-12-29, ADR 0026)
+
+Ordered slices, each with its own migration/API/tests/docs gate. No node graph,
+no new runtime/CDN, no offline replica. See ADR 0026 and senior audit before
+touching code.
+
+- [x] **P7.1 M29 Data:** xlsx read/write via stdlib zip/xml, `import paste`,
+  legacy INVOS JSON importer dry-run/confirm (items + C-IDs; projects report
+  only), report/valuation + `cost_cents`, xlsx export, `tutorial`.
+- [ ] **P7.2 M30 Phone/LAN (partial):** `/phone` PWA + manifest/sw/icons + token
+  gate, `phone` command URL list/info, automatic self-signed TLS done; phone
+  start/stop toggle, word passphrase rotation, QR codes, authenticated token
+  expiry/roles pending.
+- [ ] **P7.3 M31 Attachments/labels:** attachments table/API/CLI/UI, merge
+  policy; Code128 + label sizes/templates/reprint, `scan --watch`.
+- [ ] **P7.4 M32 Multi-bin/BOM:** item_locations split/move atomic semantics;
+  recursive project_components with cycle rejection; variants/alternates;
+  project docs/gallery.
+- [ ] **P7.5 M33 Versioning/roles:** redo payloads, snapshots + offline rollback
+  with safety backup; hashed scoped API tokens + revocation + role guard.
+- [ ] **P7.6 M34 Customization/observability/release:** custom_fields/item_fields/
+  item_tags + search; metrics/access log + systemd hardening; committed UI tests
+  + CI; release packaging + docs.
 
 ## Release gates (every version)
 

@@ -334,6 +334,9 @@
     {k:'import',    d:'import a CSV/TSV spreadsheet — import file.csv', fill:'import '},
     {k:'export',    d:'export inventory CSV — export [file]', fill:'export '},
     {k:'template',  d:'print a blank import CSV header'},
+    {k:'phone',     d:'show phone access URLs (PWA at /phone)'},
+    {k:'report',    d:'stock and valuation report — report [dept|section|bin]'},
+    {k:'tutorial',  d:'one-minute guided tour'},
     {k:'backup',    d:'verified timestamped backup — backup [file]', fill:'backup '},
     {k:'db',        d:'where the SQLite database lives'},
     {k:'labels',    d:'print QR labels — labels [scope] [--items] [-o file]', fill:'labels '},
@@ -362,7 +365,7 @@
   COMMAND_WORDS['countlog']=true; COMMAND_WORDS['examine']=true; COMMAND_WORDS['inspect']=true;
   COMMAND_WORDS['x']=true; COMMAND_WORDS['verify']=true;
   COMMAND_WORDS['settings']=true; COMMAND_WORDS['vim']=true; COMMAND_WORDS['nano']=true;
-  ['department','departments','dept','depts','home','windowed','window','exit','quit'].forEach(function(w){ COMMAND_WORDS[w]=true; });
+  ['department','departments','dept','depts','home','windowed','window','exit','quit','phone'].forEach(function(w){ COMMAND_WORDS[w]=true; });
 
   var GHOST_EXAMPLES=[
     'add "10k resistor" x50 @1101',
@@ -1075,6 +1078,22 @@
     if(low==='windowed'||low==='/windowed'||low==='window'||low==='/window'){
       clearBrowseSelection(); clearLiveTimer(); closeMenu(); clearLive(); clearInput();
       requestWindowMode(false); return;
+    }
+    if(low==='phone'||low==='/phone'){
+      clearBrowseSelection(); closeMenu(); clearLive(); clearInput();
+      fetch(apiBase+'phone/info',{headers:headers()}).then(function(res){
+        if(!res.ok) throw new Error('HTTP '+res.status);
+        return res.json();
+      }).then(function(info){
+        appendLine('PHONE ACCESS','w');
+        (info.urls||[]).forEach(function(u){ appendLine('  '+u.label.padEnd(14,' ')+u.url,'g'); });
+        appendLine('  open /phone on the phone and enter the access token once (it is never put in the URL).','d');
+        appendLine('  for HTTPS over LAN start with --lan/--token; Tailscale or a reverse proxy is recommended for camera PWA install.','d');
+        appendLine('','d'); scrollBottom(); cmd.focus();
+      }).catch(function(e){
+        appendLine('phone: '+(e&&e.message?e.message:String(e)),'d'); scrollBottom(); cmd.focus();
+      });
+      return;
     }
     if(low==='exit'||low==='quit'||low==='/exit'||low==='/quit'){
       clearBrowseSelection(); clearLiveTimer(); closeMenu(); clearLive(); clearInput();

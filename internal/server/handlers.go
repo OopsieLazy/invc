@@ -20,6 +20,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/items", s.addItem)
 	mux.HandleFunc("POST /api/v1/items/bulk", s.bulkAdd)
 	mux.HandleFunc("POST /api/v1/items/merge", s.mergeItems)
+	mux.HandleFunc("POST /api/v1/import/legacy", s.importLegacy)
 	mux.HandleFunc("GET /api/v1/items/{cid}", s.getItem)
 	mux.HandleFunc("PATCH /api/v1/items/{cid}", s.patchItem)
 	mux.HandleFunc("DELETE /api/v1/items/{cid}", s.deleteItem)
@@ -62,6 +63,12 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/update", s.pushUpdate)
 
 	mux.HandleFunc("GET /scan", s.scanPage)
+	mux.HandleFunc("GET /phone", s.phonePage)
+	mux.HandleFunc("GET /manifest.webmanifest", s.phoneManifest)
+	mux.HandleFunc("GET /sw.js", s.phoneServiceWorker)
+	mux.HandleFunc("GET /icons/icon-192.png", s.phoneIcon(192))
+	mux.HandleFunc("GET /icons/icon-512.png", s.phoneIcon(512))
+	mux.HandleFunc("GET /api/v1/phone/info", s.phoneInfo)
 	mux.HandleFunc("GET /app", s.appPage)
 	mux.HandleFunc("GET /info", s.infoPage)
 	mux.HandleFunc("GET /{$}", s.appPage)
@@ -222,6 +229,23 @@ func (s *Server) bulkAdd(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]int{"added": n})
 }
 
+func (s *Server) importLegacy(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Source string       `json:"source"`
+		Items  []store.Item `json:"items"`
+	}
+	if err := readJSON(w, r, &body, 64<<20); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	n, err := s.St.ImportLegacyItems(r.Context(), body.Items, body.Source)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int{"added": n})
+}
+
 func (s *Server) mergeItems(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Keep int64 `json:"keep"`
@@ -249,7 +273,7 @@ func (s *Server) patchItem(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	for _, k := range []string{"bin", "qty", "min"} {
+	for _, k := range []string{"bin", "qty", "min", "cost_cents"} {
 		if f, ok := patch[k].(float64); ok {
 			patch[k] = int(f)
 		}

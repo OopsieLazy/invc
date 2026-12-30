@@ -18,6 +18,7 @@ type Item struct {
 	Bin       int    `json:"bin"`
 	Qty       int    `json:"qty"`
 	Min       int    `json:"min"`
+	CostCents int64  `json:"cost_cents"`
 	Value     string `json:"value"`
 	Pkg       string `json:"pkg"`
 	Part      string `json:"part"`
@@ -180,6 +181,9 @@ type Store interface {
 	// BulkAdd inserts many items in one transaction and one log entry. A spreadsheet
 	// import of 10k rows must not be 10k transactions, and it must undo as one step.
 	BulkAdd(ctx context.Context, items []Item, source string) (int, error)
+	// ImportLegacyItems inserts legacy rows with their ORIGINAL C-IDs into an empty
+	// inventory (drawer labels already point at those IDs). One log/undo entry.
+	ImportLegacyItems(ctx context.Context, items []Item, source string) (int, error)
 	UpdateItem(ctx context.Context, cid int64, patch map[string]any) (Item, error)
 	DeleteItem(ctx context.Context, cid int64) error
 	AdjustQty(ctx context.Context, cid int64, delta int) (Item, error)

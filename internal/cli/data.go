@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/csv"
 	"errors"
 	"fmt"
@@ -17,11 +18,11 @@ import (
 	"invc/internal/store"
 )
 
-var csvHeader = []string{"name", "bin", "qty", "min", "value", "pkg", "part", "supplier", "source", "link", "notes"}
+var csvHeader = []string{"name", "bin", "qty", "min", "value", "pkg", "part", "supplier", "source", "link", "notes", "cost"}
 
 func (a *App) cmdTemplate() error {
 	a.println(strings.Join(csvHeader, ","))
-	a.println("Resistor 10k 1/4W,1101,50,10,10kΩ,0805,RC0805FR-0710KL,,,,")
+	a.println("Resistor 10k 1/4W,1101,50,10,10kÎ©,0805,RC0805FR-0710KL,,,,,0.05")
 	return nil
 }
 
@@ -54,6 +55,12 @@ func headerIndex(header []string) map[string]int {
 			idx["link"] = i
 		case "notes", "note", "comments":
 			idx["notes"] = i
+		case "cost", "unit cost", "price", "cost_cents":
+			if h == "cost_cents" {
+				idx["cost_cents"] = i
+			} else {
+				idx["cost"] = i
+			}
 		}
 	}
 	return idx
@@ -95,32 +102,87 @@ func csvUnguard(s string) string {
 }
 
 func (a *App) cmdImport(args []string) error {
+	if len(args) >= 1 && strings.EqualFold(args[0], "legacy") {
+		return a.cmdImportLegacy(args[1:])
+	}
 	if len(args) != 1 {
-		return errors.New("usage: import <file.csv|file.tsv>  (template shows the columns)")
+		return errors.New("usage: import <file.csv|tsv|xlsx|xlsm> | import paste | import legacy <file.json> [confirm]")
 	}
 	path := args[0]
-	f, err := os.Open(path)
-	if err != nil {
-		return err
+	var header []string
+	var rows [][]string
+	source := filepath.Base(path)
+	if strings.EqualFold(path, "paste") {
+		data, err := io.ReadAll(io.LimitReader(a.In, 64<<20+1))
+		if err != nil {
+			return err
+		}
+		if len(data) > 64<<20 {
+			return errors.New("pasted data is too large (max 64 MiB)")
+		}
+		comma := ','
+		if bytes.IndexByte(data, '\t') >= 0 {
+			comma = '\t'
+		}
+		r := csv.NewReader(bufio.NewReader(bytes.NewReader(data)))
+		r.Comma = comma
+		r.FieldsPerRecord = -1
+		r.LazyQuotes = true
+		all, err := r.ReadAll()
+		if err != nil {
+			return fmt.Errorf("read pasted rows: %w", err)
+		}
+		if len(all) == 0 {
+			return errors.New("nothing pasted")
+		}
+		header, rows = all[0], all[1:]
+		source = "paste"
+	} else if xlsxExt(path) {
+		all, err := readXLSX(path)
+		if err != nil {
+			return err
+		}
+		if len(all) == 0 {
+			return errors.New("xlsx sheet is empty")
+		}
+		header, rows = all[0], all[1:]
+	} else {
+		f, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		comma := ','
+		if strings.EqualFold(filepath.Ext(path), ".tsv") || strings.EqualFold(filepath.Ext(path), ".tab") {
+			comma = '\t'
+		}
+		r := csv.NewReader(bufio.NewReaderSize(f, 1<<20))
+		r.Comma = comma
+		r.FieldsPerRecord = -1
+		r.LazyQuotes = true
+		header, err = r.Read()
+		if err != nil {
+			return fmt.Errorf("read header: %w", err)
+		}
+		for {
+			row, err := r.Read()
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			if err != nil {
+				return fmt.Errorf("row %d: %w", len(rows)+2, err)
+			}
+			rows = append(rows, row)
+		}
 	}
-	defer f.Close()
-	comma := ','
-	if strings.EqualFold(filepath.Ext(path), ".tsv") || strings.EqualFold(filepath.Ext(path), ".tab") {
-		comma = '\t'
-	}
-	r := csv.NewReader(bufio.NewReaderSize(f, 1<<20))
-	r.Comma = comma
-	r.FieldsPerRecord = -1
-	r.LazyQuotes = true
-	header, err := r.Read()
-	if err != nil {
-		return fmt.Errorf("read header: %w", err)
-	}
+	return a.importTable(header, rows, source)
+}
+
+func (a *App) importTable(header []string, rows [][]string, source string) error {
 	idx := headerIndex(header)
 	if _, ok := idx["name"]; !ok {
 		return errors.New("no name column found (template shows the expected headers)")
 	}
-
 	existing, err := allItems(a, store.ItemQuery{Limit: store.MaxLimit})
 	if err != nil {
 		return err
@@ -129,18 +191,9 @@ func (a *App) cmdImport(args []string) error {
 	for _, it := range existing {
 		reserved[it.Bin] = true
 	}
-
 	var items []store.Item
-	line := 1
-	for {
-		row, err := r.Read()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		line++
-		if err != nil {
-			return fmt.Errorf("row %d: %w", line, err)
-		}
+	for i, row := range rows {
+		line := i + 2
 		name := cell(row, idx, "name")
 		if name == "" {
 			continue
@@ -164,6 +217,19 @@ func (a *App) cmdImport(args []string) error {
 				return fmt.Errorf("row %d: min %q is not a non-negative whole number", line, v)
 			}
 			it.Min = n
+		}
+		if v := cell(row, idx, "cost"); v != "" {
+			c, err := parseCostCents(v)
+			if err != nil {
+				return fmt.Errorf("row %d: cost %q: %w", line, v, err)
+			}
+			it.CostCents = c
+		} else if v := cell(row, idx, "cost_cents"); v != "" {
+			c, err := strconv.ParseInt(v, 10, 64)
+			if err != nil || c < 0 {
+				return fmt.Errorf("row %d: cost_cents %q is not a non-negative whole number", line, v)
+			}
+			it.CostCents = c
 		}
 		if v := cell(row, idx, "bin"); v != "" {
 			b, ok := parseBin(v)
@@ -190,7 +256,7 @@ func (a *App) cmdImport(args []string) error {
 		a.println("no rows to import")
 		return nil
 	}
-	n, err := a.St.BulkAdd(a.ctx(), items, filepath.Base(path))
+	n, err := a.St.BulkAdd(a.ctx(), items, source)
 	if err != nil {
 		return err
 	}
@@ -198,8 +264,8 @@ func (a *App) cmdImport(args []string) error {
 		n, plural(n))
 	return nil
 }
-
 func (a *App) cmdExport(args []string) error {
+	asXLSX := len(args) > 0 && args[0] != "-" && xlsxExt(args[0])
 	var w io.Writer = a.Out
 	var file *os.File
 	if len(args) > 0 && args[0] != "-" {
@@ -213,12 +279,33 @@ func (a *App) cmdExport(args []string) error {
 	} else if len(args) > 0 {
 		w = a.Out
 	}
+	if len(args) > 1 {
+		return errors.New("usage: export [file.csv|file.xlsx|-]")
+	}
 	items, err := allItems(a, store.ItemQuery{Sort: "bin", Limit: store.MaxLimit})
 	if err != nil {
 		return err
 	}
-	cw := csv.NewWriter(w)
 	header := append([]string{"cid"}, csvHeader...)
+	if asXLSX {
+		rows := [][]string{header}
+		for _, it := range items {
+			rows = append(rows, []string{
+				cidStr(it.CID), csvGuard(it.Name), strconv.Itoa(it.Bin), strconv.Itoa(it.Qty),
+				strconv.Itoa(it.Min), csvGuard(it.Value), csvGuard(it.Pkg), csvGuard(it.Part),
+				csvGuard(it.Supplier), csvGuard(it.Source), csvGuard(it.Link), csvGuard(it.Notes),
+				formatCostCents(it.CostCents),
+			})
+		}
+		if err := writeXLSX(w, rows); err != nil {
+			return err
+		}
+		if file != nil {
+			a.printf("exported %d items to %s (xlsx)\n", len(items), args[0])
+		}
+		return nil
+	}
+	cw := csv.NewWriter(w)
 	if err := cw.Write(header); err != nil {
 		return err
 	}
@@ -227,6 +314,7 @@ func (a *App) cmdExport(args []string) error {
 			cidStr(it.CID), csvGuard(it.Name), strconv.Itoa(it.Bin), strconv.Itoa(it.Qty),
 			strconv.Itoa(it.Min), csvGuard(it.Value), csvGuard(it.Pkg), csvGuard(it.Part),
 			csvGuard(it.Supplier), csvGuard(it.Source), csvGuard(it.Link), csvGuard(it.Notes),
+			formatCostCents(it.CostCents),
 		}
 		if err := cw.Write(rec); err != nil {
 			return err
@@ -312,7 +400,7 @@ func (a *App) cmdSet(args []string) error {
 	return errors.New("usage: set dept <0-9> <label>  |  set section <code> <label|->")
 }
 
-// ── labels ─────────────────────────────────────────────────────────────────
+// â”€â”€ labels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 func (a *App) cmdLabels(args []string) error {
 	outPath := ""
@@ -543,7 +631,7 @@ func (a *App) scanOne(code, action string, qty, actual int, hasActual bool) erro
 		return nil
 	}
 	if target == nil {
-		return fmt.Errorf("bin %04d holds %d items — take/stock/count needs a C-ID label or a single-item bin", res.Bin, len(res.Items))
+		return fmt.Errorf("bin %04d holds %d items â€” take/stock/count needs a C-ID label or a single-item bin", res.Bin, len(res.Items))
 	}
 	if action == "count" {
 		if !hasActual {

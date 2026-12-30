@@ -194,6 +194,15 @@ func (s *Store) BulkAdd(ctx context.Context, items []store.Item, source string) 
 	return out.Added, err
 }
 
+func (s *Store) ImportLegacyItems(ctx context.Context, items []store.Item, source string) (int, error) {
+	var out struct {
+		Added int `json:"added"`
+	}
+	err := s.do(ctx, http.MethodPost, "import/legacy", nil,
+		map[string]any{"items": items, "source": source}, &out)
+	return out.Added, err
+}
+
 func (s *Store) UpdateItem(ctx context.Context, cid int64, patch map[string]any) (store.Item, error) {
 	var out store.Item
 	err := s.do(ctx, http.MethodPatch, "items/"+strconv.FormatInt(cid, 10), nil, patch, &out)

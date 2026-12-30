@@ -745,6 +745,28 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   WSL distro/docker. ADR 0025 + review; README/MANUAL/hosting/known-issues/deploy
   README/BUILDPLAN/roadmap/CHANGELOG updated.
 
+## v0.10.0 — M29 data/reports/tutorial + partial M30 phone PWA/TLS (2026-12-29)
+
+- ADR 0026 v1.0 roadmap + senior methodology audit added before coding; roadmap
+  M29–M34 and BUILDPLAN Phase 7 updated (M29 done, M30 partial, M31–M34 queued).
+- M29 delivered: schema v2 cost_cents migration; `--cost`/`edit cost=`; CSV cost
+  column; stdlib zip/xml xlsx import/export (first sheet, caps, shared/inline
+  strings; fixed cell-col parser ignoring row digits); `import paste`;
+  `import legacy <json> [confirm]` dry-run/empty-DB C-ID preserving items + undo
+  (`Store.ImportLegacyItems`, remote/API route; projects counted not imported);
+  `report [scope]` valuation/dept/supplier/low; `tutorial`; palette/help/docs.
+- M30 partial delivered: `/phone` mobile PWA page (token gate/search/detail/
+  take/stock/count/photo), manifest, service worker, generated PNG icons,
+  `/api/v1/phone/info` URL list, station `phone` command; auto self-signed P-256
+  TLS for non-loopback bind (persisted DataDir cert/key 0600, HTTPS). Remaining
+  M30: start/stop phone host toggle, word passphrase rotation, QR cards. M31–M34
+  untouched and documented as queued in roadmap/BUILDPLAN/known-issues/review.
+- Tests PASS: `gofmt`/`vet`/`go test ./...`; `TestM29XLSXReportLegacyTutorial`,
+  `TestSelfSignedCertGeneration`, `TestPhonePwaRoutes`; manual CLI xlsx/report/
+  legacy/undo smoke and `serve --lan --token` HTTPS asset smoke. Build v0.10.0
+  6 binaries + 6 zips + 12-entry SHA256SUMS. Live station PID **23316**, health
+  v0.10.0. Review: `docs/reviews/2026-12-29-v010-m29-m30-review.md`.
+
 ## Next step
 
 Owner review of v0.9 INVC, then decide whether to:

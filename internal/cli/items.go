@@ -112,6 +112,10 @@ func (a *App) cmdAdd(args []string) error {
 	if err != nil {
 		return err
 	}
+	costRaw, args, hasCost, err := takeFlag(args, "cost")
+	if err != nil {
+		return err
+	}
 
 	qty := 1
 	if hasQty {
@@ -125,6 +129,13 @@ func (a *App) cmdAdd(args []string) error {
 		min, err = strconv.Atoi(minRaw)
 		if err != nil || min < 0 {
 			return fmt.Errorf("--min must be a non-negative number, got %q", minRaw)
+		}
+	}
+	var costCents int64
+	if hasCost {
+		costCents, err = parseCostCents(costRaw)
+		if err != nil {
+			return fmt.Errorf("--cost: %w", err)
 		}
 	}
 
@@ -159,7 +170,7 @@ func (a *App) cmdAdd(args []string) error {
 		return errors.New("add needs a name: add \"10k resistor\" x50")
 	}
 	it := store.Item{
-		Name: name, Qty: qty, Min: min, Value: value, Pkg: pkg, Part: part,
+		Name: name, Qty: qty, Min: min, CostCents: costCents, Value: value, Pkg: pkg, Part: part,
 		Supplier: supplier, Source: source, Link: link, Notes: notes,
 	}
 	if bin == nil {
@@ -476,7 +487,7 @@ func (a *App) cmdMove(args []string) error {
 }
 
 var editableFields = map[string]bool{
-	"name": true, "bin": true, "qty": true, "min": true, "value": true, "pkg": true,
+	"name": true, "bin": true, "qty": true, "min": true, "cost": true, "value": true, "pkg": true,
 	"part": true, "supplier": true, "source": true, "link": true, "notes": true,
 }
 
@@ -503,7 +514,7 @@ func (a *App) cmdEdit(args []string) error {
 		}
 		key = strings.ToLower(strings.TrimSpace(key))
 		if !editableFields[key] {
-			return fmt.Errorf("field %q is not editable (allowed: bin qty min value pkg part supplier source link notes name)", key)
+			return fmt.Errorf("field %q is not editable (allowed: bin qty min cost value pkg part supplier source link notes name)", key)
 		}
 		switch key {
 		case "bin":
@@ -512,6 +523,12 @@ func (a *App) cmdEdit(args []string) error {
 				return fmt.Errorf("bin must be a 1-4 digit number, got %q", val)
 			}
 			patch[key] = b
+		case "cost":
+			c, err := parseCostCents(val)
+			if err != nil {
+				return fmt.Errorf("cost: %w", err)
+			}
+			patch["cost_cents"] = c
 		case "qty", "min":
 			n, err := strconv.Atoi(val)
 			if err != nil || n < 0 {

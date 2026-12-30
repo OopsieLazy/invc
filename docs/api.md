@@ -46,6 +46,9 @@ curl -s -H "X-INVC-Token: $TOKEN" "$BASE/api/v1/health"
 | GET | `/api/v1/stats` | `{items, pieces, bins, low, projects, log, dbBytes}` |
 | GET | `/api/v1/scan?code=INV:1101` | resolves `INV:1101`, `1101`, `C-001` → `{code, kind, bin, cid, item, items, message}` |
 | GET | `/` or `<base>/` | embedded command window UI (`app.html`, single file; also at `/app`) |
+| GET | `/phone` | mobile PWA phone page (token gate, search/detail/take/stock/count, service worker) |
+| GET | `/manifest.webmanifest`, `/sw.js`, `/icons/icon-192.png`, `/icons/icon-512.png` | PWA shell assets |
+| GET | `/api/v1/phone/info` | `{urls:[{label,url}], tls, manifest}` phone-reachable URLs; never contains the token |
 | GET | `/info` | plain text server info |
 
 ### Command window endpoint
@@ -69,6 +72,7 @@ optional access token in that window profile's localStorage (`invc.token`).
 | GET | `/api/v1/items` | query `q`, `bin`, `dept`, `sec`, `low=1`, `sort=name\|bin\|qty\|updated`, `desc=1`, `limit`, `offset`, `approx=1`, `cursor` (shelf-order keyset page from `nextCursor`; incompatible with desc/approx/other sort), `count=0` (omit total on continuation pages) → `{rows,total,capped?,nextCursor?}` |
 | POST | `/api/v1/items` | `{name, bin, qty, min, value, pkg, part, supplier, source, link, notes}` → 201 item |
 | POST | `/api/v1/items/bulk` | `{source, items:[...]}` (one transaction/undo; up to 64 MiB) → `{added}` |
+| POST | `/api/v1/import/legacy` | `{source,items:[...]}` — legacy import with original C-IDs into an empty inventory; one undoable step |
 | POST | `/api/v1/items/merge` | `{keep, drop}` (one undo; exact BOM restore) → `{ok:true}` |
 | GET | `/api/v1/items/{cid}` | item JSON |
 | PATCH | `/api/v1/items/{cid}` | partial fields: `name,bin,qty,min,value,pkg,part,supplier,source,link,notes`; invalid bins/quantities/names rejected 400 |

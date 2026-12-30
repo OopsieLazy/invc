@@ -86,6 +86,13 @@ week" unless listed in `roadmap.md`.
   Ctrl+C at the prompt closes the window and shuts down the station process);
   headless `serve` returns 501 there, and the OS window close button still leaves
   the server running.
+- **v0.10.0 limits:** xlsx reads the first worksheet only (ODS not yet);
+  legacy import handles items/C-IDs into an empty inventory and reports but does
+  not import old projects/sections; phone PWA/auto self-signed TLS exist but the
+  Ularis-style start/stop phone host toggle, word passphrase rotation and QR codes
+  are still queued for M30; attachments, Code128 labels, multi-bin, recursive BOM,
+  redo/rollback, roles, custom fields, metrics/committed CI remain M31–M34.
+
 - **Platform scripts/CI:** Linux shell helpers (`install-linux.sh`,
   `invc-station.sh`) passed `sh -n` and `install-linux.sh --service` was run
   against a temporary HOME in Git's POSIX sh on Windows (binary/launcher/desktop/

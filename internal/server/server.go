@@ -161,7 +161,7 @@ func (s *Server) headers(next http.Handler) http.Handler {
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Content-Security-Policy",
 			"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "+
-				"connect-src 'self'; img-src 'self' data:; media-src 'self'; "+
+				"connect-src 'self'; img-src 'self' data:; media-src 'self'; manifest-src 'self'; worker-src 'self'; "+
 				"base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'")
 		if strings.HasPrefix(r.URL.Path, "/api/") || strings.Contains(r.URL.Path, "/api/") {
 			h.Set("Cache-Control", "no-store")

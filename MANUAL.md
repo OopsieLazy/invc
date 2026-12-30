@@ -239,7 +239,12 @@ Quote multi-word project names as a single argument to `project add/rm/rename/no
 | command | result |
 | --- | --- |
 | `template` | print the canonical CSV header and an example row |
-| `import <file.csv\|.tsv>` | read a spreadsheet export; header names are matched against common synonyms (`name/item/description`, `bin/location`, `qty/quantity/count`, etc.). Rows without a bin are auto-filed; import is one transaction and one undo step. |
+| `import <file.csv\|.tsv\|.xlsx\|.xlsm>` | spreadsheet import (xlsx uses the first sheet); header names matched by synonyms (`name`, `bin`, `qty`, `min`, `value`, `pkg`, `part`, `supplier`, `source`, `link`, `notes`, `cost`); rows without a bin auto-file; one transaction/undo step |
+| `import paste` | paste TSV/CSV rows from Excel/Sheets on stdin (first row header) |
+| `import legacy <file.json> [confirm]` | preview/import old INVOS v20.2 JSON state/envelopes into an empty inventory preserving C-IDs; one undo step; projects are counted but not imported yet |
+| `export [file.csv\|file.xlsx]` | write CSV or xlsx (CSV remains canonical; formula-injection guard applies to both) |
+| `report [dept\|section\|bin]` | stock and cost valuation summary by department and supplier plus low-stock list (`cost` is integer cents; add/edit with `--cost 12.50` or `edit C-ID cost=12.50`) |
+| `tutorial` | short guided tour of the everyday workflow |
 | `export [file]` Â· `export -` | write CSV (`cid,name,bin,qty,min,value,pkg,part,supplier,source,link,notes`) to a file or stdout. Text cells starting `= + - @` (or tab/CR) are prefixed with `'` to prevent spreadsheet formula injection; a literal leading apostrophe is doubled; `import` reverses this losslessly. |
 | `backup [file.db]` | consistent SQLite `VACUUM INTO` copy; safe while in use. With no path, writes `<db>-backup-YYYYMMDD-HHMMSS.db` beside the database and verifies it with `PRAGMA integrity_check` (removes the copy if verification fails). Local station only. |
 | `db` | print the database path (or server URL in remote mode) |

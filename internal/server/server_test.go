@@ -195,6 +195,43 @@ func TestWindowFullscreenEndpoint(t *testing.T) {
 	}
 }
 
+func TestPhonePwaRoutes(t *testing.T) {
+	db := testStore(t)
+	srv := server.New(db)
+	srv.BasePath = "/invc"
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	get := func(path string) (int, string, string) {
+		resp, err := http.Get(ts.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		data, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(data), resp.Header.Get("Content-Type")
+	}
+	code, body, ctype := get("/invc/phone")
+	if code != 200 || !strings.Contains(body, "INVC Phone") || !strings.Contains(body, "serviceWorker") || !strings.HasPrefix(ctype, "text/html") {
+		t.Fatalf("phone page code=%d type=%s", code, ctype)
+	}
+	code, body, ctype = get("/invc/manifest.webmanifest")
+	if code != 200 || !strings.Contains(body, "INVC Phone") || !strings.Contains(ctype, "manifest+json") {
+		t.Fatalf("manifest code=%d type=%s", code, ctype)
+	}
+	code, body, _ = get("/invc/sw.js")
+	if code != 200 || !strings.Contains(body, "invc-phone-v1") {
+		t.Fatalf("sw code=%d", code)
+	}
+	code, _, ctype = get("/invc/icons/icon-192.png")
+	if code != 200 || ctype != "image/png" {
+		t.Fatalf("icon code=%d type=%s", code, ctype)
+	}
+	code, body, _ = get("/invc/api/v1/phone/info")
+	if code != 200 || !strings.Contains(body, "/invc/phone") || strings.Contains(body, "token") {
+		t.Fatalf("phone info code=%d body=%s", code, body)
+	}
+}
+
 func TestStationQuitEndpoint(t *testing.T) {
 	db := testStore(t)
 	srv := server.New(db)
