@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -230,6 +231,18 @@ func TestPhonePwaRoutes(t *testing.T) {
 	code, body, _ = get("/invc/api/v1/phone/info")
 	if code != 200 || !strings.Contains(body, "/invc/phone") || strings.Contains(body, "token") {
 		t.Fatalf("phone info code=%d body=%s", code, body)
+	}
+	code, body, ctype = get("/invc/phone/qr.svg?url=" + url.QueryEscape("https://100.64.0.10:8139/invc/phone"))
+	if code != 200 || !strings.HasPrefix(ctype, "image/svg+xml") || !strings.Contains(body, "Phone access QR code") || strings.Count(body, "<rect ") < 20 {
+		t.Fatalf("phone qr code=%d type=%s body=%s", code, ctype, body[:min(len(body), 120)])
+	}
+	code, body, _ = get("/invc/phone")
+	if !strings.Contains(body, `id="qrbox"`) || !strings.Contains(body, "Show QR to open on phone") || !strings.Contains(body, "phone/qr.svg") {
+		t.Fatalf("phone QR UI missing in phone page")
+	}
+	code, _, _ = get("/invc/phone/qr.svg?url=" + url.QueryEscape("javascript:alert(1)"))
+	if code != http.StatusBadRequest {
+		t.Fatalf("bad QR url status=%d", code)
 	}
 }
 

@@ -2,12 +2,14 @@ package server
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"net"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 )
@@ -138,6 +140,23 @@ func (s *Server) phoneInfo(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (s *Server) phoneQRSVG(w http.ResponseWriter, r *http.Request) {
+	raw := strings.TrimSpace(r.URL.Query().Get("url"))
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || len(raw) > 106 {
+		writeErr(w, http.StatusBadRequest, errors.New("url must be an http(s) URL up to 106 bytes"))
+		return
+	}
+	svg := qrEncodeSVG(raw)
+	if svg == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("url is too long for the local QR encoder"))
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	fmt.Fprint(w, svg)
+}
+
 func (s *Server) phonePage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -164,7 +183,9 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
 .item .name{color:#fff;overflow-wrap:anywhere}.item .meta{color:#888;font-size:12px}.low{color:#f9f1a5}
 #gate{padding:24px 16px;max-width:520px;margin:0 auto}#gate h1{font-size:18px;color:#9ccc65}#gate input{width:100%;margin:10px 0}
 #detail{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:5}#detail.open{display:flex}
-.rem{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:6}.rem.open{display:flex}.rem .top{display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid #333;background:#0c0c0c}.rem .body{flex:1;overflow:auto;padding:12px}.remrow{display:flex;gap:8px;align-items:center;border-bottom:1px solid #222;padding:8px 0}.remrow .t{flex:1}.remrow.due .t{color:#f9f1a5}.remform{display:flex;flex-direction:column;gap:8px;margin:10px 0}.remform input{width:100%}
+.rem{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:6}.rem.open{display:flex}
+.qrbox{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}.qrbox.open{display:flex}
+.qrcard{background:#fff;color:#111;max-width:340px;width:100%;padding:16px;text-align:center;border:1px solid #333}.qrcard img{width:100%;max-width:280px;height:auto;display:block;margin:0 auto 10px}.qrcard .u{word-break:break-all;font-size:11px;margin:6px 0}.qrcard button{margin:2px}.rem .top{display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid #333;background:#0c0c0c}.rem .body{flex:1;overflow:auto;padding:12px}.remrow{display:flex;gap:8px;align-items:center;border-bottom:1px solid #222;padding:8px 0}.remrow .t{flex:1}.remrow.due .t{color:#f9f1a5}.remform{display:flex;flex-direction:column;gap:8px;margin:10px 0}.remform input{width:100%}
 #detail .top{display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid #333;background:#0c0c0c}
 #detail .body{flex:1;overflow:auto;padding:12px;padding-bottom:90px}
 .fields div{margin:4px 0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.actions button{flex:1;min-width:80px}
@@ -181,12 +202,17 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
 <button id="gate-go" type="button">Connect</button>
 <div id="gate-msg" class="dim" role="status"></div>
 <p class="dim" style="margin-top:18px">Writes go straight to the shared station database. Install via browser menu when served over HTTPS.</p>
+<button id="gate-qr" type="button" style="margin-top:10px">Show QR to open on phone</button>
 </div>
 <div id="app" style="display:none">
-<header><b>INVC</b><input id="q" type="search" placeholder="search parts / bins" autocomplete="off" aria-label="Search inventory"><button id="rembtn" type="button" aria-label="Reminders" title="Reminders">🔔</button><button id="clearq" type="button" aria-label="Clear search">×</button></header>
+<header><b>INVC</b><input id="q" type="search" placeholder="search parts / bins" autocomplete="off" aria-label="Search inventory"><button id="qrbtn" type="button" aria-label="Show QR code for phone access" title="QR code">QR</button><button id="rembtn" type="button" aria-label="Reminders" title="Reminders">🔔</button><button id="clearq" type="button" aria-label="Clear search">×</button></header>
 <div id="tokenrow"><input id="tok" type="password" placeholder="access token" aria-label="Access token"><button id="savetok" type="button">Save</button></div>
 <main><div id="status" role="status" aria-live="polite">Loading…</div><div id="list"></div></main>
 <footer><span id="stat">INVC phone · shared store</span></footer>
+<div id="qrbox" class="qrbox" role="dialog" aria-modal="true" aria-label="Phone access QR code">
+<div class="qrcard"><strong>Scan to open INVC Phone</strong><img id="qrimg" alt="QR code for this phone page URL"><div id="qrurl" class="u"></div>
+<div class="dim" style="font-size:11px">The QR contains the address only — the access token is entered once on the phone.</div>
+<button id="qrcopy" type="button">Copy URL</button><button id="qrclose" type="button">Close</button></div></div>
 <div id="reminders" class="rem" role="dialog" aria-modal="true" aria-label="Reminders">
 <div class="top"><button id="remback" type="button">← Back</button><b style="color:#9ccc65;font-size:12px">REMINDERS</b></div>
 <div class="body">
@@ -312,6 +338,13 @@ main{padding:10px 12px 80px}.item{border-bottom:1px solid #222;padding:10px 2px;
       msg.textContent='Notifications enabled on this device.'; try{ var k=localStorage.getItem('invc.token')||''; await req('push/test',{method:'POST',body:'{}'}); }catch(e){}
     }catch(e){ msg.textContent='Could not enable notifications: '+e.message; }
   }
+  function qrURL(){ return location.pathname.replace(/\/phone\/?$/,'')+'/phone/qr.svg?url='+encodeURIComponent(location.href); }
+  function showQR(){ $('qrimg').src=qrURL(); $('qrurl').textContent=location.href; $('qrbox').classList.add('open'); $('qrclose').focus(); }
+  $('qrbtn').addEventListener('click',showQR);
+  $('gate-qr').addEventListener('click',showQR);
+  $('qrclose').addEventListener('click',function(){ $('qrbox').classList.remove('open'); });
+  $('qrbox').addEventListener('click',function(e){ if(e.target===$('qrbox')) $('qrbox').classList.remove('open'); });
+  $('qrcopy').addEventListener('click',function(){ try{ navigator.clipboard.writeText(location.href); $('qrcopy').textContent='Copied'; }catch(e){} });
   $('notifbtn').addEventListener('click',enableNotifications);
   $('rembtn').addEventListener('click',function(){ $('reminders').classList.add('open'); loadReminders(); });
   $('remback').addEventListener('click',function(){ $('reminders').classList.remove('open'); });

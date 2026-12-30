@@ -48,6 +48,7 @@ curl -s -H "X-INVC-Token: $TOKEN" "$BASE/api/v1/health"
 | GET | `/` or `<base>/` | embedded command window UI (`app.html`, single file; also at `/app`) |
 | GET | `/phone` | mobile PWA phone page (token gate, search/detail/take/stock/count, service worker) |
 | GET | `/manifest.webmanifest`, `/sw.js`, `/icons/icon-192.png`, `/icons/icon-512.png` | PWA shell assets |
+| GET | `/phone/qr.svg?url=<http(s) URL>` | server-generated SVG QR (up to 106 bytes; http/https only; never contains token) |
 | GET | `/api/v1/phone/info` | `{urls:[{label,url}], tls, manifest}` phone-reachable URLs; never contains the token |
 | GET/POST | `/api/v1/reminders` | list (`?all=1`) / `{text,due_at,cid?}` add reminder |
 | POST | `/api/v1/reminders/{id}/done` | mark reminder done (undo restores) |

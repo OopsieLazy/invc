@@ -239,6 +239,11 @@ passphrase rotation, QR codes) are on the v1.0 roadmap.
 
 ### Reminders and iPhone notifications
 
+`/phone` includes a **QR** button (and **Show QR to open on phone** on the token
+gate) that displays a scannable QR for the current phone URL — address only,
+never the token — with Copy URL. Useful when handing the link from the station
+desktop to a phone.
+
 `remind` lists open reminders; `remind add "reorder solder" --in 2h` (or
 `--due 2026-12-30T09:00`) creates one; `remind done <id>` completes it (undo
 reverts). On `/phone`, the bell opens reminders and **Enable phone

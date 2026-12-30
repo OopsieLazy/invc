@@ -340,7 +340,8 @@ node graph/visual fluff. Methodology + senior audit:
     manifest, service worker, icons, `/api/v1/phone/info` URL list, station
     `phone` command, auto self-signed TLS, reminders + Web Push notifications
     (VAPID, 30s push loop, service worker notifications, phone reminders modal,
-    CLI `remind`).
+    CLI `remind`). `/phone` also has a QR button/modal (`/phone/qr.svg`) for
+    opening the page on a phone; address only, never the token.
   - Remaining: built-in start/stop phone host toggle, word-passphrase rotation,
     QR address codes/dialog; physical iPhone push verification over HTTPS.
 - [ ] **M31 — Attachments + labels/scanning depth (slice 3, mostly done v0.13.0)**

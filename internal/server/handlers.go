@@ -75,6 +75,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /scan", s.scanPage)
 	mux.HandleFunc("GET /phone", s.phonePage)
+	mux.HandleFunc("GET /phone/qr.svg", s.phoneQRSVG)
 	mux.HandleFunc("GET /manifest.webmanifest", s.phoneManifest)
 	mux.HandleFunc("GET /sw.js", s.phoneServiceWorker)
 	mux.HandleFunc("GET /icons/icon-192.png", s.phoneIcon(192))

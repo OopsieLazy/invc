@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.14.0 — 2026-12-30
+
+Phone-access QR code inside `/phone`.
+
+### Added / changed
+
+- `GET /phone/qr.svg?url=<http(s) URL>` renders a QR code (byte mode, EC M,
+  versions 1–6 up to 106 bytes, SVG) using a new stdlib-only server encoder;
+  validates http(s) URL length, no token is ever embedded.
+- `/phone` adds **QR** button in header and **Show QR to open on phone** on the
+  token gate; modal shows the QR image for the current page URL, URL text, Copy
+  URL and Close (backdrop closes). Works on desktop to hand the URL to a phone
+  or between devices.
+- Tests: `TestPhonePwaRoutes` checks `/phone/qr.svg` SVG output and rejects
+  `javascript:` URLs plus UI markers; `gofmt`/`vet`/`go test ./...` pass.
+- Build v0.14.0; live station restarted.
+
 ## v0.13.0 — 2026-12-30
 
 M31 label/scanning depth: Code128 barcodes, label sizing, scanner watch loop.

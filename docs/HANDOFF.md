@@ -816,6 +816,17 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   v0.13.0; live station restart PIDs in final chat. Remaining M31: UI/phone
   attachment panels; printer presets. M32-M34 queued.
 
+## v0.14.0 — /phone QR code (2026-12-30)
+
+- New `internal/server/qr.go`: stdlib QR byte-mode encoder (versions 1-6, EC M,
+  mask 0, Reed-Solomon, alignment v2-6, format 0x5412) → SVG; route
+  `GET /phone/qr.svg?url=` validates http(s) URL ≤106 bytes, no token, no-store.
+- `/phone`: QR button in header + Show QR button on token gate; modal `#qrbox`
+  with QR image, current URL, Copy URL, Close and backdrop close; QR encodes
+  page address only.
+- Test `TestPhonePwaRoutes` covers QR SVG and rejects `javascript:`; all Go
+  tests/vet/gofmt pass. Build/tag v0.14.0; live station PID in final chat.
+
 ## Next step
 
 Owner review of v0.9 INVC, then decide whether to:
