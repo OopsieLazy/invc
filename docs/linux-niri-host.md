@@ -48,7 +48,7 @@ still pending**. See ADR 0027 for the architecture rationale.
 Run once on the Arch host as the service user (`git` and Go 1.27+ required):
 
 ```bash
-sh scripts/setup-github-updates.sh https://github.com/<owner>/invc.git
+sh scripts/setup-github-updates.sh https://github.com/OopsieLazy/invc.git
 ```
 
 The setup script clones/fast-forwards `~/.config/invc/src`, builds and installs

@@ -96,5 +96,6 @@ based git auto-update source and Linux GitHub setup script/unit changes.
 - Real env git auto-update smoke PASS (temp bare remote + commit + actual build).
 - `setup-github-updates.sh` temp-HOME test PASS; `sh -n` all touched scripts.
 - Not run here: physical Arch/niri host service restart with systemd unit
-  (`systemctl --user`/Go build under `MemoryDenyWriteExecute`), and GitHub push
-  itself because this Windows session has no GitHub network/remote configured.
+  (`systemctl --user`/Go build under `MemoryDenyWriteExecute`). GitHub push was
+  subsequently completed after sanitizing history and creating the public repo
+  `https://github.com/OopsieLazy/invc` (see HANDOFF); CI was triggered there.

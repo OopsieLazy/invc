@@ -196,10 +196,11 @@ invc station --no-window                       # headless serve mode
   Task Scheduler at-logon hidden restart loop for headless
   `serve --exit-on-update` (`-Start`, `-Uninstall`). `.github/workflows/ci.yml`
   runs gofmt/vet/tests and cross-build artifacts on Linux, plus Windows
-  tests/build, and a committed Playwright `ui-smoke` job (not yet run on GitHub
-  because the local repo has no remote/push). Linux shell syntax + `install-linux.sh --service` were exercised in
-  Git sh on Windows with a temp HOME; real Linux desktop/systemd smoke remains for
-  the target PC. CI runs once the repo is pushed to GitHub.
+  tests/build, and a committed Playwright `ui-smoke` job. The repo is public at
+  <https://github.com/OopsieLazy/invc> with main branch protection, secret
+  scanning/push protection and read-only default workflow permissions. Linux shell
+  syntax + `install-linux.sh --service` were exercised in Git sh on Windows with a
+  temp HOME; real Linux desktop/systemd smoke remains for the target PC.
 - **Closing the command window** does not stop the station server; stop with
   `exit`/`quit` or Ctrl+C at the window prompt, or Ctrl+C / `Stop-Process` /
   service manager in its console.
@@ -317,8 +318,8 @@ It builds nothing itself: point `INVC_BIN` at a built binary (or use root
 (`npm install` in `test/ui`, `npx playwright install chromium`, or set
 `PLAYWRIGHT_CORE`/`CHROME_PATH`). It spawns a throwaway `serve` + temp DB,
 exercises `/app` fields/tags/inspector/search, metrics and JSON access-log
-redaction. GitHub Actions runs the same script in the `ui-smoke` job; it has not
-run on GitHub yet because this local repo has no remote/push.
+redaction. GitHub Actions runs the same script in the `ui-smoke` job on pushes and
+pull requests (https://github.com/OopsieLazy/invc/actions).
 
 ## systemd user unit
 

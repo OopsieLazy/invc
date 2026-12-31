@@ -49,9 +49,10 @@ week" unless listed in `roadmap.md`.
   token by design, no rotation (use the service manager/journal or redirect), and
   is optional. `deploy/invc.service` hardening runs on the Arch hub; keep
   `AF_NETLINK` in `RestrictAddressFamilies` so phone LAN/Tailscale URL/QR
-  discovery works, and `ReadWritePaths` must include any custom data dir. Committed Playwright `test/ui/smoke.mjs` passed locally via existing
-  playwright-core, but the GitHub Actions `ui-smoke` job has not run yet because
-  the repo has no remote/push.
+  discovery works, and `ReadWritePaths` must include any custom data dir. Committed
+  Playwright `test/ui/smoke.mjs` passed locally via existing playwright-core; the
+  public repo at https://github.com/OopsieLazy/invc runs the same `ui-smoke` job
+  on GitHub Actions (see the Actions tab for current run status).
 - **M33 history/snapshot limits:** `redo` captures the post-mutation state before
   an undo and stores it in `log.redo` (large bulk imports can therefore make a
   large redo payload while undone); any new mutation (including token audit
@@ -172,9 +173,13 @@ week" unless listed in `roadmap.md`.
   xdotool fullscreen, hardened systemd unit and phone scan/TLS still need a smoke
   test on the target Linux PC (no WSL distro/docker on this Windows host).
   PowerShell installer syntax was parsed, not run against a user profile.
-  `.github/workflows/ci.yml` (including the M34 `ui-smoke` Playwright job) has
-  not run on GitHub yet because the local repo has no remote/push; the committed
-  `test/ui/smoke.mjs` passed locally with playwright-core/Chromium.
+  `.github/workflows/ci.yml` (including the M34 `ui-smoke` Playwright job) is
+  active on GitHub at https://github.com/OopsieLazy/invc/actions; the committed
+  `test/ui/smoke.mjs` passed locally with playwright-core/Chromium. Branch
+  protection on `main` requires `verify-linux`, `verify-windows` and `ui-smoke`
+  (admin bypass allowed so the owner can push directly), linear history, no force
+  pushes/deletions, and conversation resolution; default workflow permissions are
+  read-only and secret scanning + push protection are enabled.
 - **ML Scan Identifier is not implemented.** Plan only in `docs/scanning.md`.
 - **Windows service/signing deferred:** install helpers and the Task Scheduler
   wrapper exist (`scripts/install-windows.ps1`, `install-windows-service.ps1`,

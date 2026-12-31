@@ -14,10 +14,10 @@ git host: it runs with `--exit-on-update --update-interval 1m` and
 `Restart=always`, and reads the source settings from
 `~/.config/invc/invc.env`.
 
-Run this once on the Linux host (replace the URL with your GitHub repo):
+Run this once on the Linux host:
 
 ```bash
-sh scripts/setup-github-updates.sh https://github.com/<owner>/invc.git
+sh scripts/setup-github-updates.sh https://github.com/OopsieLazy/invc.git
 ```
 
 The helper checks that `git` and Go 1.27+ are installed, clones the repo into

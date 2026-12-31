@@ -511,7 +511,7 @@ the new build. `update status` shows current version, pending version/source/has
 and stage directory.
 
 **GitHub auto-update on a Linux hub:** run once on the host:
-`sh scripts/setup-github-updates.sh https://github.com/<owner>/invc.git`. It clones
+`sh scripts/setup-github-updates.sh https://github.com/OopsieLazy/invc.git`. It clones
 `~/.config/invc/src`, builds `~/.local/bin/invc`, writes `INVC_GIT_DIR`/
 `INVC_GIT_REMOTE`/`INVC_GIT_BRANCH` into `~/.config/invc/invc.env`, installs
 `deploy/invc.service` and restarts it. Pushing to the branch is then enough: the

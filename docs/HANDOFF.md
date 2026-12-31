@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-31 (phone `/phone` now shared station terminal as vertical mini app; GitHub auto-update setup script + env-based git source + unit Go caches; real Arch host systemd/GitHub push smoke pending)
+**Last updated:** 2026-12-31 (public GitHub repo created at https://github.com/OopsieLazy/invc with sanitized history/tags, `.gitignore` secrets rules, branch protection and security settings; phone mini terminal + GitHub auto-update setup pushed; real Arch host systemd setup still pending)
 
 ## What exists and works
 
@@ -1159,14 +1159,46 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   `invc git-<sha>` and restarted health matched. `setup-github-updates.sh` tested
   in Git sh with temp HOME + local bare repo (clone/build/env/unit/READY), and
   `sh -n` passes for setup/install/remote/kiosk/station/build scripts.
-- **Not run here:** live Arch/niri host unit restart with GitHub remote (no GitHub
-  network/remote in this session, no SSH target configured) and real systemd
-  `systemctl --user` run of Go build under `MemoryDenyWriteExecute`. On the Arch
-  host, run once: `sh scripts/setup-github-updates.sh
-  https://github.com/<owner>/invc.git` (after repo exists and a commit is pushed)
+- **Not run here:** live Arch/niri host unit restart with GitHub remote (no SSH
+  target configured) and real systemd `systemctl --user` run of Go build under
+  `MemoryDenyWriteExecute`. On the Arch host, run once:
+  `sh scripts/setup-github-updates.sh https://github.com/OopsieLazy/invc.git`
   or set `INVC_GIT_DIR` etc. manually; watch
-  `journalctl --user -u invc.service -f`. Local repo still has no `origin` remote;
-  add/push the GitHub repo so commits can trigger the refresh.
+  `journalctl --user -u invc.service -f`.
+
+## Public repo, history sanitization and GitHub settings (2026-12-31)
+
+- **Remote created:** https://github.com/OopsieLazy/invc (public, AGPL-3.0),
+  `origin` set to `https://github.com/OopsieLazy/invc.git`; `main` + all 36
+  annotated tags pushed (history rewritten before first push; old local commit
+  SHAs from earlier notes no longer exist).
+- **Sanitized before publishing:** the real tailnet hostname was replaced with
+  the `<host>.<tailnet>.ts.net` placeholder; local Windows username paths were
+  replaced with `C:\Users\<you>`; the local portable app path was replaced with
+  `C:\Apps\INVC`. A Go sanitizer ran over the
+  working tree and every commit/tag via `git filter-branch --tree-filter
+  --tag-name-filter cat -- --all`; `refs/original` removed, reflog expired and
+  `git gc --prune=now`; `git log --all -p` verified no matching internal names.
+  GitHub username `OopsieLazy` remains in source/build defaults and remote URL
+  (public account identity; commits authored by its noreply address).
+- **`.gitignore` hardened:** existing `*.db`/`*.exe`/`*.env`/`dist` rules kept;
+  added `*.key`, `*.pem`, `*.crt`, `*.p12`, `*.pfx`, `phone-passphrase.txt`,
+  `vapid-private.key`, `tls-selfsigned.*`, `config.json`, `invc.portable`,
+  `data/`, `srv.out`, `srv.err`, `*.log`. No secrets/config/db/certs tracked.
+- **GitHub settings applied via API:** wiki/projects/discussions off,
+  delete-branch-on-merge on, squash/merge/rebase on, auto-merge off,
+  allow-update-branch on; secret scanning + push protection enabled, Dependabot
+  vulnerability alerts + automated security fixes enabled, private vulnerability
+  reporting enabled (non-provider-pattern/validity scans report disabled by
+  GitHub on this repo); default workflow token permissions `read` and no
+  approving PR reviews; `main` protection requires `verify-linux`,
+  `verify-windows`, `ui-smoke` (strict), linear history, no force pushes or
+  deletions, conversation resolution, 0 approving reviews; `enforce_admins=false`
+  so owner direct pushes still trigger the auto-update host while non-admins use
+  PRs.
+- **Added `SECURITY.md`** for private vulnerability reporting and secret-handling
+  guidance; docs now reference the public repo URL and removed stale "no remote"
+  caveats. CI (`ci` + `ui-smoke` jobs) triggered on the initial push.
 
 ## Next step
 

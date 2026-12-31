@@ -13,7 +13,8 @@ automatically.
   Tailscale addresses for the phone URL/QR panel. Add your data path to
   `ReadWritePaths` if it is not under `~/.config/invc`.
 - `scripts/setup-github-updates.sh` — one-time Linux host setup for GitHub
-  auto-updates: clones/fast-forwards `~/.config/invc/src`, builds
+  auto-updates (public repo `https://github.com/OopsieLazy/invc.git`):
+  clones/fast-forwards `~/.config/invc/src`, builds
   `~/.local/bin/invc`, writes `INVC_GIT_DIR`/`INVC_GIT_REMOTE`/`INVC_GIT_BRANCH`
   (and generates `INVC_TOKEN` if needed) into `~/.config/invc/invc.env`, installs
   `invc.service`, and restarts it. Push to the branch and the service rebuilds
