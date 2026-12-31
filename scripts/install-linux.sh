@@ -65,6 +65,11 @@ if [ "$WITH_SERVICE" = "1" ]; then
   UNIT_DIR="$HOME/.config/systemd/user"
   mkdir -p "$UNIT_DIR"
   install -m 0644 "$ROOT/deploy/invc.service" "$UNIT_DIR/invc.service"
+  if [ -n "${INVC_GIT_URL:-}" ]; then
+    echo "note: INVC_GIT_URL is set; after install run scripts/setup-github-updates.sh \"$INVC_GIT_URL\" to enable GitHub auto-updates"
+  else
+    echo "note: for GitHub auto-updates run scripts/setup-github-updates.sh <repo-url> once on this host"
+  fi
   if [ ! -f "$CONFIG_DIR/invc.env" ]; then
     {
       echo "INVC_DATA_DIR=$DATA_DIR"

@@ -1,6 +1,82 @@
 # Changelog
 
-## v1.0.2 ? 2026-12-30
+## Unreleased — phone mini terminal + GitHub auto-updates (2026-12-31)
+
+- `/phone` now serves the same embedded station terminal (`app.html`) in phone
+  mode instead of a separate search/detail page: vertical mini version with
+  department selector home, `name@shop>` prompt running every server-side CLI
+  command (`add`, `take`, `stock`, `info`, `find`, `count`, `undo`, settings,
+  ...), `/` palette, live search, clickable department/item rows, PWA head tags
+  and service-worker cache v3. Phone-only layers: passphrase/token gate, top bar
+  with **QR** / **REM** (reminders + push) / **CONN** (loopback phone connection
+  panel), QR modal and reminders sheet. `info C-###` / tapping an item opens the
+  desktop **ITEM BIBLIOGRAPHY** panel as a full-screen phone sheet (photo upload/
+  replace/remove, take/stock/count/edit, fields/tags/description, attachments
+  add/get/remove, recent activity), while live typing previews stay off so no
+  hidden item fetches run; the phone prompt stays out of the keyboard input until
+  the gate is passed. Old separate phone page removed
+  (`phone.go` shrinks ~420 lines); stripped-prefix `/phone`, manifest/sw/icons
+  routes now pass co-hosted proxies.
+- GitHub auto-updates for the Linux hub: `serve`/`station` read
+  `INVC_GIT_DIR`/`INVC_GIT_REMOTE`/`INVC_GIT_BRANCH` env vars when CLI flags are
+  omitted (flags still win). New `scripts/setup-github-updates.sh <repo-url>`
+  clones/fast-forwards `~/.config/invc/src`, builds/installs `invc`, writes the
+  env keys (and generates `INVC_TOKEN` if missing), installs `deploy/invc.service`
+  and restarts it. `deploy/invc.service` now runs `--exit-on-update
+  --update-interval 1m` without `--no-update`, supplies writable `GOCACHE`/
+  `GOPATH`/`PATH` under the hardened home and documents GitHub mode; pushing a
+  commit to the branch fetches, rebuilds, verifies and activates within a minute
+  without SSH/scp. `INVC.env.example`, `deploy/README.md`,
+  `docs/updates.md`, `docs/linux-niri-host.md`, hosting/manual/architecture/
+  known-issues updated; ADR 0028 + review note added.
+
+## v1.0.4 — 2026-12-31
+
+Linux phone QR + simultaneous station fixes:
+
+- The hardened systemd unit now allows `AF_NETLINK` so `net.Interfaces()` can
+  list the LAN/Tailscale phone URLs (without them the `/phone` panel hides the
+  QR). Address discovery also falls back to UDP routing-table probes when
+  interface enumeration is unavailable, and the remote installer restarts
+  `invc.service` so updated binaries/units take effect.
+- The station **PHONE CONNECTION** panel is now a docked right-side panel that
+  shrinks the terminal instead of a full-screen overlay; keep using INVC while
+  the phone connection runs, toggle with `/phone`, and closing the panel leaves
+  the listener up.
+- `/phone` opened on the station host with `--require-key` now asks for the
+  station access token and sends `X-INVC-Token` (auth headers added to phone host
+  calls), instead of sticking on the passphrase gate without a working host
+  panel. QR SVGs now include explicit width/height attributes.
+- Phone QR always prefers the Tailscale URL when one is listed (both station
+  panel and `/phone` page), and the docked panel header buttons use nowrap/flex
+  wrapping so `new passphrase` stays inside its button box.
+- Fixed phone page `ReferenceError: token is not defined` in `loadItems`; phone
+  UI reskinned to mirror the Linux station terminal: same black/green mono
+  palette, prompt-style search row, terminal tbtn controls, C-ID/BIN/QTY/NAME
+  grid rows with LOW highlighting, inspector-style Item Bibliography detail and
+  matching reminders/QR/host panels. Service-worker registration rejection is
+  now caught silently.
+
+## v1.0.3 — 2026-12-31
+
+Windows desktop launcher polish and remote connection fix.
+
+- Added `invc-desktop.exe`, a Windows GUI-subsystem build of the same Go binary
+  with the embedded INVC icon. The portable client's Desktop shortcut and
+  `Create Desktop Shortcut.cmd` now target it (`station --attach`), so launching
+  opens only the app window — no cmd/console window. `Start INVC.cmd` was removed.
+- The app window/shortcut now uses the actual INVC icon end to end: the hub was
+  updated to v1.0.3 so `/app` serves the INVC favicon and `/icons/icon-192.png`,
+  and Windows window icons were verified from the live attached window.
+- Connection refused on the Arch hub was caused by Tailscale Serve not being
+  configured (`tailscale serve status` = `No serve config`); enabled
+  `tailscale serve --bg 8139` and verified HTTPS health from Windows. The remote
+  deploy helper now starts Serve only when no Serve config exists; the runbook
+  has a troubleshooting section.
+- Release archives include `invc-desktop.exe` in `windows-amd64`; portable
+  folder/zip rebuilt and installed; server test asserts the app favicon link.
+
+## v1.0.2 — 2026-12-30
 
 Icon simplification: pure black rounded-square with a plain 5x5 grid of solid
 white squares (no green, chest, shading, outline or highlights). Rebuilt

@@ -75,3 +75,33 @@ func TestParseServeOptions(t *testing.T) {
 		t.Fatal("unknown option should error")
 	}
 }
+
+func TestParseServeOptionsGitEnv(t *testing.T) {
+	t.Setenv("INVC_GIT_DIR", "/home/shop/.config/invc/src")
+	t.Setenv("INVC_GIT_REMOTE", "upstream")
+	t.Setenv("INVC_GIT_BRANCH", "release")
+	o, err := parseServeOptions(nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.gitDir != "/home/shop/.config/invc/src" || o.gitRemote != "upstream" || o.gitBranch != "release" {
+		t.Fatalf("git env options = %+v", o)
+	}
+	// Explicit flags override the environment for one-off commands.
+	o, err = parseServeOptions([]string{"--git-dir", "/srv/repo", "--git-branch", "main"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.gitDir != "/srv/repo" || o.gitBranch != "main" || o.gitRemote != "upstream" {
+		t.Fatalf("flag override options = %+v", o)
+	}
+	t.Setenv("INVC_GIT_REMOTE", "")
+	t.Setenv("INVC_GIT_BRANCH", "")
+	o, err = parseServeOptions(nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.gitRemote != "origin" || o.gitBranch != "main" {
+		t.Fatalf("git env defaults = %+v", o)
+	}
+}

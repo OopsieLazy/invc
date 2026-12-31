@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-30 (v1.0.2 icon: plain black rounded square with 5x5 white squares; artifacts rebuilt; real Arch/niri host smoke pending)
+**Last updated:** 2026-12-31 (phone `/phone` now shared station terminal as vertical mini app; GitHub auto-update setup script + env-based git source + unit Go caches; real Arch host systemd/GitHub push smoke pending)
 
 ## What exists and works
 
@@ -1033,6 +1033,140 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - Icon assets are now pure black rounded square + 5x5 solid white squares (no
   chest/green/shading/outline); regenerated Windows syso, PWA icons/favicon,
   v1.0.2 release archives and portable folder/zip/app folder/Desktop shortcut.
+
+## v1.0.3 — desktop launcher, real icon, and Tailscale Serve fix (2026-12-31)
+
+- **Connection refused root cause/fix:** Arch hub service was active on loopback
+  8139 but `tailscale serve status` reported `No serve config`, so port 443 on
+  `<host>.<tailnet>.ts.net` refused connections. Ran `tailscale serve --bg 8139`
+  on the host; remote HTTPS health now returns v1.0.3. Updated
+  `scripts/install-linux-remote.sh` to start Serve only when no Serve config
+  exists (preserves co-hosted Serve rules) and added a troubleshooting section to
+  `docs/linux-niri-host.md`.
+- **No cmd/console window:** build scripts now also build a Windows GUI-subsystem
+  twin (`invc-windows-amd64-desktop.exe`, `-H=windowsgui`, same `cmd/invc` code,
+  embedded INVC icon). Portable script ships it as `invc-desktop.exe`, removes
+  `Start INVC.cmd`, and points both the Desktop shortcut and
+  `Create Desktop Shortcut.cmd` at `invc-desktop.exe station --attach`;
+  `invc.exe` remains the console CLI. Windows amd64 release archives include
+  `invc-desktop.exe`.
+- **Actual app icon:** hub upgraded to v1.0.3 (same schema) so `/app` declares
+  `<link rel="icon" href="./icons/icon-192.png">` and serves the v1.0.2
+  black/white-grid icon (old hub v0.20.0 served `data:,`, causing Edge's icon).
+  Added an app-favicon assertion in `internal/server/server_test.go`.
+- **Verified:** gofmt/vet/go test all pass; PowerShell parse checks for
+  build/build-portable scripts; Git `sh -n` for build.sh and
+  install-linux-remote.sh; `scripts/build.ps1 -Version v1.0.3` (6 binaries + GUI
+  launcher + 6 zips + 13-entry SHA256SUMS); portable v1.0.3 folder/zip built and
+  installed to `C:\Apps\INVC` + Desktop `INVC.lnk` (target
+  `invc-desktop.exe`, icon `invc-desktop.exe,0`). Deployed v1.0.3 Linux binary
+  to Arch `~/.local/bin/invc`, restarted `invc.service`, remote health
+  `v1.0.3`, app favicon/icon hashes match repo assets. Launched the installed
+  GUI launcher: `invc-desktop.exe` PE subsystem=2 (GUI; `invc.exe`=3 console),
+  no visible launcher window, Edge attached window opened
+  `https://<host>.<tailnet>.ts.net/invc/app?attach=1` with INVC window icon
+  (extracted 32x32 matches the 5x5 grid icon), closing the window exited the
+  launcher cleanly. Live local dev station on 8139 remains running (dev.db
+  74 items).
+- Review note: `docs/reviews/2026-12-31-desktop-launcher-icon-review.md`.
+
+## Linux phone QR fix (2026-12-31)
+
+- Root cause of "QR code on Linux not showing up": `deploy/invc.service` hardened
+  `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`; on Linux Go's
+  `net.Interfaces()` uses an `AF_NETLINK` socket, fails silently, yields no
+  LAN/Tailscale addresses, and `app.html` hides the phone QR when `urls` is empty.
+- Fixed `deploy/invc.service` to allow `AF_NETLINK` (commented why); extracted
+  shared `server.PhoneReachableURLs` with UDP routing-table fallback for
+  Tailscale (100.100.100.100:41641) and LAN (8.8.8.8:53) when enumeration is
+  blocked; `phonehost.go` and `phoneInfo` now share it. `install-linux-remote.sh`
+  restarts `invc.service` after install so new binary/unit actually load.
+- Regression test `TestLinuxServiceAllowsNetlinkForPhoneURLs` in
+  `internal/cli/phonehost_test.go`; `gofmt -l .` empty, `go vet ./...` clean,
+  `go test ./...` all pass; `GOOS=linux go build ./...` passes; versioned build
+  `v1.0.3-linuxqr`; isolated serve smoke on port 18153 started phone host with 3
+  URLs (Tailscale first), `phone/info` 4 URLs, `/invc/phone/qr.svg` HTTP 200
+  SVG 17,661 bytes; Git `sh -n` passed for install/kiosk/remote scripts.
+  Review note: `docs/reviews/2026-12-31-linux-phone-qr-review.md`.
+  Live Arch host was not reachable via SSH here, so it still needs the updated
+  unit/binary deployed and `systemctl --user daemon-reload && systemctl --user
+  restart invc.service` (or rerun `scripts/deploy-linux-ssh.ps1`).
+- Follow-up same day: station `phone`/`/phone` panel is now docked on the right
+  (`body.phone-open #stage` margin; terminal stays usable while phone listener
+  runs; `/phone` toggles; close keeps listener running; focus stays on command
+  prompt). Phone PWA `/phone` on station loopback under `--require-key` now asks
+  for and sends the station token (`X-INVC-Token`) and `loadHost`/`hostAction`
+  send auth headers, fixing the soft-locked passphrase gate; QR SVG roots now
+  include explicit `width`/`height`. Verified with Go gate + Edge Playwright
+  (docked panel 380px, QR natural size loaded, `stats` while panel open, listener
+  still running after close, fresh `/phone` token gate -> app+host panel -> start
+  -> QR modal). Follow-up: QR target always prefers the Tailscale URL when
+  present (station panel + `/phone`); panel header buttons nowrap/flex-wrap so
+  `new passphrase` fits its button box (Edge check: no button overflow, header
+  single row at 380px). Phone page follow-up: removed leftover undefined `token`
+  reference in `loadItems` (caused `ReferenceError: token is not defined`),
+  reskinned `/phone` to match the Linux station terminal palette/layout
+  (prompt search row, C-ID/BIN/QTY/NAME grid rows, ITEM BIBLIOGRAPHY detail,
+  matching panels/buttons), and caught service-worker registration rejection.
+  Edge Playwright verified loopback `/phone` + phone-listener mode at 390x844:
+  no JS errors, rows `C-001 1101 50 10k resistor`, detail opens, zero horizontal
+  overflow. `scripts/build.ps1 -Version v1.0.4` rebuilt 6 binaries +
+  Windows desktop launcher + 6 release zips + 13-entry `SHA256SUMS` into `dist/`
+  for deploy.
+
+## Phone mini terminal + GitHub auto-updates (2026-12-31)
+
+- **Phone `/phone` = mini vertical station terminal.** `phonePage` now serves the
+  shared embedded `app.html` template with PWA head tags injected, `PHONE_MODE`
+  detected from `/phone`. It has the same department selector, prompt, `/` palette,
+  live search, clickable rows and `/api/v1/command` execution (add/take/stock/
+  info/find/settings/...); phone-only layers add the passphrase/token gate, top
+  bar QR / REM / CONN (CONN loopback-only), QR modal and reminders/push sheet.
+  `info C-###`/row tap opens the desktop ITEM BIBLIOGRAPHY as a full-screen phone
+  sheet (photo upload/replace/remove, attachments add/get/remove, take/stock/
+  count/edit, fields/tags/description, recent activity); live-preview fetches stay
+  off, compact 390px home rows, prompt autofocus removed until unlocked;
+  service-worker cache bumped v3.
+  Deleted the old separate phone page (`phone.go` ~420 lines removed); fixed
+  `phonePass` element vs auth variable collision during live test; `isAppPath`
+  now accepts stripped `/phone`, `/phone/qr.svg`, `/manifest.webmanifest`, `/sw.js`,
+  `/icons/`. Note: phone passphrase gates `/api/v1/command` and therefore carries
+  station command authority (documented).
+- **GitHub auto-updates on Linux hub.** `parseServeOptions` reads
+  `INVC_GIT_DIR`/`INVC_GIT_REMOTE`/`INVC_GIT_BRANCH` when flags are omitted
+  (flags win). New `scripts/setup-github-updates.sh <repo-url> [branch] [remote]`
+  clones/fast-forwards `~/.config/invc/src`, builds/installs
+  `~/.local/bin/invc` (`git-<sha>`), generates `INVC_TOKEN` if needed, writes env
+  keys, installs `deploy/invc.service` and restarts the user unit. `invc.service`
+  now runs `--exit-on-update --update-interval 1m` (no `--no-update`), sets
+  `HOME`/`GOCACHE`/`GOPATH`/`PATH` under `~/.config/invc`, and keeps hardening
+  (checkout/caches inside `ReadWritePaths`). Pushing a commit triggers fetch →
+  `go build` → SHA-256/version checks → activate with `.old` → exit 0 → systemd
+  restart. `INVC.env.example`, `deploy/README.md`, `docs/updates.md`,
+  `docs/linux-niri-host.md`, hosting/ARCHITECTURE/MANUAL/README/known-issues/
+  roadmap/CHANGELOG updated; ADR 0028 + review
+  `docs/reviews/2026-12-31-phone-terminal-github-updates-review.md`.
+- **Verification run:** `gofmt -l .` empty; `go vet ./...` clean; `go test ./...`
+  all packages pass (updated `TestPhonePwaRoutes`, new
+  `TestParseServeOptionsGitEnv`, `TestLinuxServiceGitAutoUpdateReady`). Playwright
+  Edge at 390×844: loopback `--require-key` gate→terminal→add/take→department
+  drill-in→info→palette→live search→QR→reminder→connection panel start/passphrase,
+  and HTTPS phone-listener passphrase gate→commands; zero overflow/page errors/
+  external requests. Committed `test/ui/smoke.mjs` PASS with temp binary + Edge.
+  Real env git auto-update smoke PASS: temp working copy/bare remote, pushed a
+  new commit, `serve` with `INVC_GIT_*` + `--exit-on-update` rebuilt with real Go,
+  staged/verified/activated, exited 0, refreshed binary printed
+  `invc git-<sha>` and restarted health matched. `setup-github-updates.sh` tested
+  in Git sh with temp HOME + local bare repo (clone/build/env/unit/READY), and
+  `sh -n` passes for setup/install/remote/kiosk/station/build scripts.
+- **Not run here:** live Arch/niri host unit restart with GitHub remote (no GitHub
+  network/remote in this session, no SSH target configured) and real systemd
+  `systemctl --user` run of Go build under `MemoryDenyWriteExecute`. On the Arch
+  host, run once: `sh scripts/setup-github-updates.sh
+  https://github.com/<owner>/invc.git` (after repo exists and a commit is pushed)
+  or set `INVC_GIT_DIR` etc. manually; watch
+  `journalctl --user -u invc.service -f`. Local repo still has no `origin` remote;
+  add/push the GitHub repo so commits can trigger the refresh.
 
 ## Next step
 

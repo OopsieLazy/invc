@@ -4,6 +4,52 @@ INVC can update itself from two sources. Both produce the same artifact: a verif
 binary staged under `<data dir>/updates/pending/` with a `manifest.json` containing
 version, SHA-256, source, timestamp, and binary filename.
 
+## GitHub auto-updates on a Linux hub (one-time setup)
+
+`serve` accepts `INVC_GIT_DIR`, `INVC_GIT_REMOTE` (default `origin`) and
+`INVC_GIT_BRANCH` (default `main`) from the environment when the matching
+`--git-dir`/`--git-remote`/`--git-branch` flags are not given. The shipped
+`deploy/invc.service` therefore needs no ExecStart changes to auto-update from a
+git host: it runs with `--exit-on-update --update-interval 1m` and
+`Restart=always`, and reads the source settings from
+`~/.config/invc/invc.env`.
+
+Run this once on the Linux host (replace the URL with your GitHub repo):
+
+```bash
+sh scripts/setup-github-updates.sh https://github.com/<owner>/invc.git
+```
+
+The helper checks that `git` and Go 1.27+ are installed, clones the repo into
+`~/.config/invc/src` (or fast-forwards an existing clean checkout), builds and
+installs `~/.local/bin/invc` from that checkout, generates `INVC_TOKEN` if the env
+file is still missing/placeholder, writes:
+
+```ini
+INVC_GIT_DIR=/home/<you>/.config/invc/src
+INVC_GIT_REMOTE=origin
+INVC_GIT_BRANCH=main
+```
+
+installs `deploy/invc.service` as `~/.config/systemd/user/invc.service`, and
+restarts it. From then on:
+
+1. Commit and push to the branch on GitHub.
+2. Within the next 1-minute poll, `serve` runs `git fetch`, fast-forwards only a
+   clean checkout, and builds `./cmd/invc` with version `git-<12-char-sha>`.
+3. The candidate is SHA-256 verified and must answer `invc git-<sha>`; it is staged
+   and activated with the `.old` backup.
+4. The unit exits 0 and systemd restarts it with the new binary. No SSH/scp step is
+   needed.
+
+The host needs read access to the repo (a public repo works with no credentials; a
+private repo needs a deploy key or HTTPS credential for the service user). The unit
+sets `GOCACHE=%h/.config/invc/go-cache`, `GOPATH=%h/.config/invc/go` and writes only
+under `~/.config/invc`, so it fits the existing `ProtectHome=read-only` +
+`ReadWritePaths=%h/.config/invc` hardening. First-run deploy over SSH
+(`scripts/deploy-linux-ssh.ps1`) is still useful to bootstrap the host, but later
+updates come from GitHub.
+
 ## 1. Git repository source
 
 Run `serve` with a checkout of this project:

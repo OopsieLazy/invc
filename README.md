@@ -93,19 +93,27 @@ network does not.
   collisions.
 - **Automatic updates** — `serve` can poll a git repo (fast-forward + rebuild) or
   accept verified pushed binaries; both stage, checksum, validate, activate and
-  restart automatically.
+  restart automatically. On a Linux hub, run `scripts/setup-github-updates.sh
+  <repo-url>` once and pushing a commit to GitHub refreshes the service within a
+  minute with no SSH copy.
 - **Custom fields + tags** ? define workflow fields (`field add material Material`),
   set values on items (`field set C-001 material PLA`), tag them, and search all
   of it; values are reindexed on change and undo/redo with the item history.
 - **Observability** ? `/api/v1/metrics` counters + optional JSON access log
   (`--access-log`), with no tokens/bodies logged.
 - **Shared store for phones/laptops** — another `invc` can attach to the station over
-  HTTP (`-server`), and the phone scan page writes the same SQLite database. No
-  local-only replica drift. `invc station --attach [URL]` opens the command window
+  HTTP (`-server`), and the phone page writes the same SQLite database. No
+  local-only replica drift. The `/phone` PWA is the station command terminal
+  shrunk into a vertical phone screen: department selector, prompt with `add`/
+  `take`/`stock`/`info`/`find` and the `/` palette, live search, a full-screen
+  ITEM BIBLIOGRAPHY sheet (photo/attachments/actions) on `info`/row tap, plus
+  QR/reminder/connection buttons and a passphrase gate on the phone listener. `invc station
+  --attach [URL]` opens the command window
   against a shared Linux/niri host without a local database (`--kiosk` locks
   fullscreen; see `docs/linux-niri-host.md`). A portable Windows remote client
   (`scripts/build-portable-windows.ps1`) carries its own `data/` config and
-  Desktop shortcut with the new chest/graph icon.
+  `invc-desktop.exe` GUI launcher so its Desktop shortcut opens only the app
+  window with the INVC icon (no console/cmd window).
 
 ## Quick start
 
@@ -219,9 +227,12 @@ HTTPS so the camera scanner works. Details and templates are in
 
 ## Automatic updates
 
-- **Git repo:** `invc serve --git-dir /path/to/invc-checkout` fetches the remote,
-  fast-forwards only when clean, rebuilds into a staged binary, validates it, then
-  activates and restarts `serve`.
+- **Git repo / GitHub:** `invc serve --git-dir /path/to/invc-checkout` (or
+  `INVC_GIT_DIR`/`INVC_GIT_REMOTE`/`INVC_GIT_BRANCH` in the service env) fetches
+  the remote, fast-forwards only when clean, rebuilds into a staged binary,
+  validates it, then activates and restarts `serve`. On a Linux hub
+  `scripts/setup-github-updates.sh <repo-url>` configures the checkout, env, unit
+  and restart in one step.
 - **External push:** `invc push-update invc-new.exe --to https://host/invc --version v1.2.3 --token ...`
   (or `POST /invc/api/v1/update` with SHA-256 + version headers). The server verifies
   checksum and that the candidate answers `invc <version>`, stages it, swaps it in

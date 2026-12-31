@@ -4,14 +4,25 @@ Small copy-ready templates; edit placeholders before use. Nothing here is instal
 automatically.
 
 - `invc.service` — systemd user unit running loopback on 8139 with `--base-path
-  /invc`, `--require-key`, `--exit-on-update` + `Restart=always`, and hardening
-  (`ProtectSystem=strict`, `ProtectHome=read-only`, `ReadWritePaths=%h/.config/invc`,
-  `NoNewPrivileges`, private tmp/devices, restricted address families, empty
-  capability sets, `MemoryDenyWriteExecute`, `UMask=0077`). Add your data path to
+  /invc`, `--require-key`, `--exit-on-update --update-interval 1m` +
+  `Restart=always`, Go cache/path env and hardening (`ProtectSystem=strict`,
+  `ProtectHome=read-only`, `ReadWritePaths=%h/.config/invc`, `NoNewPrivileges`,
+  private tmp/devices, restricted address families, empty capability sets,
+  `MemoryDenyWriteExecute`, `UMask=0077`). Keep `AF_NETLINK` in
+  `RestrictAddressFamilies`: Go's `net.Interfaces()` needs it to find LAN/
+  Tailscale addresses for the phone URL/QR panel. Add your data path to
   `ReadWritePaths` if it is not under `~/.config/invc`.
+- `scripts/setup-github-updates.sh` — one-time Linux host setup for GitHub
+  auto-updates: clones/fast-forwards `~/.config/invc/src`, builds
+  `~/.local/bin/invc`, writes `INVC_GIT_DIR`/`INVC_GIT_REMOTE`/`INVC_GIT_BRANCH`
+  (and generates `INVC_TOKEN` if needed) into `~/.config/invc/invc.env`, installs
+  `invc.service`, and restarts it. Push to the branch and the service rebuilds
+  and restarts itself; no SSH copy for later changes.
 - `INVC.env.example` – copy to `~/.config/invc/invc.env`, `chmod 600`, set
   `INVC_DATA_DIR` to the same data dir as the CLI/station (`/home/you/.config/invc`
-  by default) and a long random `INVC_TOKEN` (`openssl rand -hex 32`).
+  by default) and a long random `INVC_TOKEN` (`openssl rand -hex 32`). Optionally
+  uncomment `INVC_GIT_DIR`/`INVC_GIT_REMOTE`/`INVC_GIT_BRANCH` (absolute paths);
+  `setup-github-updates.sh` writes these for you.
 - `Caddyfile.example` — path-preserving `/invc/*` reverse proxy beside another app.
 - `nginx-invc.conf` — nginx snippet (preserving or stripped prefix; server accepts
   both).
@@ -30,8 +41,10 @@ automatically.
    `~/.config/invc/invc.env` from the example with a real token; keep
    `INVC_DATA_DIR=~/.config/invc` so service/station/CLI share one database
    (`./scripts/install-linux.sh --service` does this).
-3. Copy `invc.service` to `~/.config/systemd/user/invc.service`; optionally add
-   `--git-dir <checkout>` for git auto-update or point `INVC_DB` to a data path.
+3. Copy `invc.service` to `~/.config/systemd/user/invc.service`; enable GitHub
+   updates with `sh scripts/setup-github-updates.sh <repo-url>` (clones
+   `~/.config/invc/src` and writes the `INVC_GIT_*` env keys) or add
+   `--git-dir <checkout>` to ExecStart. Point `INVC_DB` at a data path if needed.
 4. `systemctl --user daemon-reload && systemctl --user enable --now invc`.
 5. Put Caddy/nginx in front; for phone camera scanning over Tailscale use
    `tailscale cert` and either pass `--cert/--key` to `serve` (removing the proxy

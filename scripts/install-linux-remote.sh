@@ -33,7 +33,8 @@ esac
 echo "INVC_TOKEN=$TOKEN"
 
 systemctl --user daemon-reload
-systemctl --user enable --now invc.service
+systemctl --user enable invc.service
+systemctl --user restart invc.service
 if command -v loginctl >/dev/null 2>&1; then
   loginctl enable-linger "$USER" || echo "note: run 'loginctl enable-linger $USER' manually if needed" >&2
 fi
@@ -60,6 +61,24 @@ if [ "$healthy" != "1" ]; then
 fi
 echo
 echo "service active: $(systemctl --user is-active invc.service || true)"
+
+# Tailscale Serve gives phones/desktop a trusted HTTPS URL. Only start it when
+# there is no existing Serve config so co-hosted apps are never overwritten.
+if command -v tailscale >/dev/null 2>&1; then
+  serve_status=$(tailscale serve status 2>&1 || true)
+  case "$serve_status" in
+    *"No serve config"*)
+      if tailscale serve --bg 8139 >/dev/null 2>&1; then
+        echo "TAILSCALE_SERVE=started (tailnet HTTPS proxies to http://127.0.0.1:8139)"
+      else
+        echo "note: run 'sudo tailscale serve --bg 8139' to expose the shelf server over HTTPS" >&2
+      fi
+      ;;
+    *)
+      echo "note: existing Tailscale Serve config kept; verify it proxies to http://127.0.0.1:8139" >&2
+      ;;
+  esac
+fi
 
 if [ "${INVC_CONFIGURE_NIRI:-0}" = "1" ]; then
   NIRI_DIR="$HOME/.config/niri"

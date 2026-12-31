@@ -85,9 +85,12 @@ page, other CLI devices, and verified software updates.
   relative `api/v1/scan?code=...` → JSON resolved rows → buttons call qty/count
   endpoints (same-origin, token header).
 - **Auto-update:** `serve` runs an updater loop on `--update-interval` plus a wake
-  channel from the push handler. A verified pending update signals the main loop,
-  which swaps the binary, shuts the listener down, spawns the new binary with the
-  same arguments, and exits. The new process cleans `.old` on startup.
+  channel from the push handler. Git source settings can come from
+  `INVC_GIT_DIR`/`INVC_GIT_REMOTE`/`INVC_GIT_BRANCH` (read by `serve` and used by
+  `deploy/invc.service`'s env file) or explicit flags. A verified pending update
+  signals the main loop, which swaps the binary, shuts the listener down, spawns
+  the new binary with the same arguments, and exits (or exits 0 under
+  `--exit-on-update` for systemd). The new process cleans `.old` on startup.
 - **Station window:** `invc station` starts the same local server in-process and
   opens `<base>/app` in a dedicated Chromium/Edge `--app` window. The page talks
   to the same `POST /api/v1/command` dispatcher. Fullscreen mode starts with
@@ -149,12 +152,22 @@ page, other CLI devices, and verified software updates.
   Legacy import (`import legacy`) parses old INVOS JSON envelopes client-side into
   `Store.ImportLegacyItems`, which preserves explicit C-IDs only into an empty
   inventory in one transaction/log/undo entry.
-- **Phone PWA + auto TLS:** `/phone` is a single-file mobile UI using the same
-  `/api/v1` with token header/localStorage; `manifest.webmanifest`, `sw.js` and
-  two generated PNG icons are served locally (CSP gained `manifest-src` and
-  `worker-src 'self'`). Non-loopback listens without `--cert/--key` generate a
-  persisted self-signed P-256 certificate/key (`tls-selfsigned.crt`, key 0600) in
-  DataDir and serve HTTPS; token is never included in URLs/QR/phone info.
+- **Phone PWA + auto TLS:** `/phone` serves the same embedded `app.html` terminal
+  template in phone mode (detected from `/phone` path; PWA head tags injected by
+  `phonePage`): the vertical mobile mini station with departments, prompt, `/`
+  palette, live search and server-side commands through `/api/v1/command`. Phone
+  mode adds a passphrase/token gate, top bar (QR, REM reminders, CONN loopback
+  connection panel), QR/reminders sheets, and shows the desktop ITEM BIBLIOGRAPHY
+  inspector as a full-screen sheet on `info`/row tap (photo, actions, fields,
+  attachments, activity) while skipping live-preview fetches; `manifest.webmanifest`,
+  `sw.js` (cache v3) and two PNG icons are served locally
+  (CSP gained `manifest-src` and `worker-src 'self'`). Phone auth uses
+  `X-Invc-Phone` on the phone listener (passphrase stored in `invc.phone`) or
+  `X-INVC-Token` on loopback; the passphrase therefore carries full command
+  authority exposed by the terminal. Non-loopback listens without `--cert/--key`
+  generate a persisted self-signed P-256 certificate/key (`tls-selfsigned.crt`,
+  key 0600) in DataDir and serve HTTPS; token is never included in URLs/QR/phone
+  info.
 - **Component photos:** `photos(cid PK, mime, data BLOB, added_at)` keeps image
   bytes out of item rows, with no FK cascade so item delete/merge undo restores the
   photo by permanent CID. `SetPhoto`/`DeletePhoto` are transactional and logged

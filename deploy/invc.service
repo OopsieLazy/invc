@@ -3,8 +3,13 @@
 #   systemctl --user daemon-reload && systemctl --user enable --now invc
 # Use --exit-on-update with Restart=always so an automatic update exits 0 and the
 # service manager starts the verified new binary (do not let serve spawn a child
-# inside a unit that systemd is about to stop). --no-update is the safe default
-# for a hub; remove it and add --git-dir/--inbox only if update checks are wanted.
+# inside a unit that systemd is about to stop).
+# GitHub auto-updates: run scripts/setup-github-updates.sh <repo-url> once on the
+# host. It clones the repo into ~/.config/invc/src and writes INVC_GIT_DIR /
+# INVC_GIT_REMOTE / INVC_GIT_BRANCH into invc.env. serve then fetches/merges,
+# rebuilds with Go, stages and activates new commits every minute, and exits for
+# systemd to restart the new binary. Without INVC_GIT_DIR the updater stays idle.
+# Go, git and outbound HTTPS access to GitHub are required on the host.
 # M35 hub topology: this unit owns the DB/API; Linux kiosk and Windows desktop
 # attach as clients (`invc station --attach ...`), never starting a second DB.
 [Unit]
@@ -15,11 +20,17 @@ Wants=network-online.target
 [Service]
 Type=simple
 EnvironmentFile=%h/.config/invc/invc.env
-ExecStart=%h/.local/bin/invc -db %h/.config/invc/invc.db serve --addr 127.0.0.1:8139 --base-path /invc --require-key --backup-dir %h/.config/invc/backups --exit-on-update --no-update
+# Go must be able to read its checkout/toolchain and write caches/temp files
+# under the restricted home; PATH includes common Go install locations.
+Environment=HOME=%h
+Environment=GOCACHE=%h/.config/invc/go-cache
+Environment=GOPATH=%h/.config/invc/go
+Environment=PATH=%h/.local/bin:/usr/local/go/bin:%h/go/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/invc -db %h/.config/invc/invc.db serve --addr 127.0.0.1:8139 --base-path /invc --require-key --backup-dir %h/.config/invc/backups --exit-on-update --update-interval 1m
 Restart=always
 RestartSec=2
 # Hardening: the service only needs its data directory read-write, loopback/LAN
-# sockets and the outbound HTTPS needed for optional update push checks.
+# sockets and the outbound HTTPS needed for git fetch/Go modules/push checks.
 NoNewPrivileges=true
 PrivateTmp=true
 PrivateDevices=true
@@ -29,7 +40,8 @@ ReadWritePaths=%h/.config/invc
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# AF_NETLINK is needed for net.Interfaces() (phone LAN/Tailscale URL and QR discovery).
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 RestrictNamespaces=true
 RestrictRealtime=true
 RestrictSUIDSGID=true
@@ -39,8 +51,8 @@ SystemCallArchitectures=native
 CapabilityBoundingSet=
 AmbientCapabilities=
 UMask=0077
-# If INVC_DATA_DIR/INVC_DB points somewhere other than ~/.config/invc, add that
-# path to ReadWritePaths= as well.
+# If INVC_DATA_DIR/INVC_DB/INVC_GIT_DIR points somewhere other than ~/.config/invc,
+# add that path to ReadWritePaths= as well.
 
 [Install]
 WantedBy=default.target

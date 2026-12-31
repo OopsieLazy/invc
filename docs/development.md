@@ -56,7 +56,10 @@ binaries and six archives for that version.
   health for the new version).
 - **Git update:** create a temp clone with a remote commit, run
   `./invc update check --git <clone>`; staging must happen, then `update apply`.
-  `serve --git-dir <clone>` polls and restarts automatically.
+  `serve --git-dir <clone>` polls and restarts automatically; the same source can
+  be set with `INVC_GIT_DIR`/`INVC_GIT_REMOTE`/`INVC_GIT_BRANCH` env vars (unit
+  env file), and `scripts/setup-github-updates.sh <repo-url>` configures the
+  Linux hub for push-to-GitHub refresh.
 - **Full-size scale probe (opt-in):**
   `INVC_SCALE_TEST=1 go test ./internal/store -run TestFullSizeShopScale -v -timeout 5m`
   seeds 100,000 items by default (`INVC_SCALE_N=20000` to shrink) and logs

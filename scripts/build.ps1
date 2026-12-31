@@ -24,6 +24,15 @@ foreach ($t in $targets) {
   if ($LASTEXITCODE -ne 0) { throw "go build failed for $name" }
   Write-Host "built $out/$name"
   $current += $name
+  if ($goos -eq "windows" -and $goarch -eq "amd64") {
+    # Same Go program built as a Windows GUI-subsystem executable: launching
+    # `invc-desktop.exe station --attach` opens only the app window, never a console.
+    $desktop = "invc-windows-amd64-desktop.exe"
+    go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=$Version -X main.sourceURL=$src" -o (Join-Path $outFull $desktop) ./cmd/invc
+    if ($LASTEXITCODE -ne 0) { throw "go build failed for $desktop" }
+    Write-Host "built $out/$desktop"
+    $current += $desktop
+  }
 }
 Remove-Item Env:GOOS, Env:GOARCH, Env:CGO_ENABLED -ErrorAction SilentlyContinue
 
@@ -37,6 +46,9 @@ foreach ($t in $targets) {
   Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force $stage | Out-Null
   Copy-Item (Join-Path $outFull $name) (Join-Path $stage $inside)
+  if ($goos -eq "windows" -and $goarch -eq "amd64") {
+    Copy-Item (Join-Path $outFull "invc-windows-amd64-desktop.exe") (Join-Path $stage "invc-desktop.exe")
+  }
   foreach ($doc in @("README.md", "LICENSE", "MANUAL.md")) {
     $docPath = Join-Path $repoRoot $doc
     if (Test-Path $docPath) { Copy-Item $docPath (Join-Path $stage $doc) }
@@ -59,4 +71,4 @@ $current | Sort-Object -Unique | ForEach-Object {
   $lines += "$hash  $_"
 }
 $lines | Set-Content (Join-Path $outFull "SHA256SUMS") -Encoding ascii
-Write-Host "version $Version; 6 binaries + 6 release zips; checksums in $out/SHA256SUMS"
+Write-Host "version $Version; 6 binaries + Windows desktop launcher + 6 release zips; checksums in $out/SHA256SUMS"

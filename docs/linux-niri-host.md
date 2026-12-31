@@ -15,7 +15,10 @@ still pending**. See ADR 0027 for the architecture rationale.
 
 - **One writer/host:** `invc.service` runs `invc -db ~/.config/invc/invc.db
   serve --addr 127.0.0.1:8139 --base-path /invc --require-key --backup-dir
-  ~/.config/invc/backups --exit-on-update --no-update`.
+  ~/.config/invc/backups --exit-on-update --update-interval 1m`. Its env file
+  (`~/.config/invc/invc.env`) can set `INVC_GIT_DIR`, `INVC_GIT_REMOTE`,
+  `INVC_GIT_BRANCH` to poll GitHub directly. Explicit `--no-update` in an old
+  hand-edited unit or env would disable checks; the shipped unit no longer uses it.
 - **Linux display:** niri `spawn-at-startup "invc-kiosk"`; the script waits for
   `/api/v1/health`, then loops:
   `invc station --attach http://127.0.0.1:8139/invc --kiosk --fullscreen`.
@@ -31,11 +34,36 @@ still pending**. See ADR 0027 for the architecture rationale.
   enter the API token once in the window (`key <token>`). No local `invc.db` is
   created/opened by attach mode. Bare `invc` CLI commands use the same config.
 - **Phone:** `https://<host>.<tailnet>.ts.net/invc/phone`, install to Home Screen
-  (iOS 16.4+ for push), unlock once with the phone passphrase. Phone host
-  controls remain loopback-only (visible on the Linux host's kiosk at
+  (iOS 16.4+ for push), unlock once with the phone passphrase. The phone page is
+  the same command terminal shrunk into a vertical mobile layout: department
+  selector, prompt with all server-side commands (`add`, `take`, `stock`, `info`,
+  `find`, `/` palette, live search, history), plus a compact bar with **QR**,
+  **REM** (reminders/notifications) and **CONN** (loopback-only phone connection
+  controls; hidden over the phone listener). Phone host controls remain
+  loopback-only (visible on the Linux host's kiosk at
   `http://127.0.0.1:8139/invc`; hidden/explained on remote desktop attach).
 
-## One-command deploy from Windows (SSH)
+## GitHub auto-updates (recommended after bootstrap)
+
+Run once on the Arch host as the service user (`git` and Go 1.27+ required):
+
+```bash
+sh scripts/setup-github-updates.sh https://github.com/<owner>/invc.git
+```
+
+The setup script clones/fast-forwards `~/.config/invc/src`, builds and installs
+`~/.local/bin/invc` (`git-<sha>`), writes `INVC_GIT_DIR`/`INVC_GIT_REMOTE`/
+`INVC_GIT_BRANCH` into `~/.config/invc/invc.env`, installs `deploy/invc.service`
+and restarts it. Pushing a commit to the branch is then all that is needed: the
+service fetches within 1 minute, rebuilds, verifies SHA-256 + `invc git-<sha>`,
+activates with `.old` rollback and exits 0 so systemd starts the new binary.
+`journalctl --user -u invc.service -f` shows `update git: staged ...` and the
+restart. Public repos need no credentials; private repos need a deploy key or
+HTTPS credential readable by the service user. The unit keeps
+`ProtectHome=read-only` and only writes under `~/.config/invc` (checkout, Go
+caches, DB/backups), so no other hardening exception is needed.
+
+## One-command deploy from Windows (SSH, initial bootstrap)
 
 From Windows PowerShell in the repo root (requires the built Linux binary in
 `dist/` and OpenSSH `ssh`/`scp`):
@@ -70,6 +98,9 @@ the helper itself has not been run end-to-end against a physical Arch host yet.
    (`ProtectSystem=strict`, `ProtectHome=read-only`, `ReadWritePaths=%h/.config/invc`,
    etc.) and backups. `systemctl --user daemon-reload && systemctl --user enable
    --now invc.service`; `loginctl enable-linger "$USER"` for boot without login.
+   Then run `sh scripts/setup-github-updates.sh https://github.com/<owner>/invc.git`
+   once to enable GitHub auto-updates (or set `INVC_GIT_DIR`/`INVC_GIT_REMOTE`/
+   `INVC_GIT_BRANCH` in `invc.env` manually).
 4. Serve it to the tailnet with Tailscale Serve (HTTPS trusted cert):
    `sudo tailscale serve --bg 8139` (root path on
    `https://<host>.<tailnet>.ts.net` maps to `http://127.0.0.1:8139`; INVC's
@@ -134,16 +165,53 @@ window chrome).
    (`invc rollback` offline or copy snapshot), or revert Windows station to the
    archived DB and announce the single active host.
 
+## Troubleshooting remote clients
+
+- **Desktop app shows `ERR_CONNECTION_REFUSED`:** the service may be healthy on
+  loopback while Tailscale Serve is not enabled, so port 443 on the tailnet name
+  refuses connections. On the Linux host run `tailscale serve status`; if it says
+  `No serve config`, run `tailscale serve --bg 8139` (use `sudo` if needed) and
+  confirm `curl -H "X-INVC-Token: $TOKEN"
+  https://<host>.<tailnet>.ts.net/invc/api/v1/health` from Windows. The remote
+  deploy helper now starts Serve only when no Serve config exists.
+- **Desktop shortcut opens a console/cmd window or shows the Edge icon:** rebuild
+  the portable client with `scripts/build-portable-windows.ps1`; the shortcut
+  targets `invc-desktop.exe` (GUI subsystem, embedded INVC icon, no console), and
+  the hub must run v1.0.0+ so `/app` declares the INVC favicon used by the app
+  window/taskbar.
+- **Station `/phone` panel shows no QR code (or "No Wi-Fi/Tailscale address
+  found"):** the hardened systemd unit must allow `AF_NETLINK`; interface
+  enumeration (`net.Interfaces()`) needs it to find the LAN/Tailscale address
+  that goes into the QR URL. An old unit with only
+  `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX` blocks that lookup. Update
+  the unit from `deploy/invc.service` (or rerun
+  `scripts/deploy-linux-ssh.ps1`, which now restarts the service), then
+  `systemctl --user daemon-reload && systemctl --user restart invc.service` and
+  reopen the `/phone` panel. Current binaries also fall back to routing-table
+  probes, but the unit should still include `AF_NETLINK`.
+- **GitHub push did not refresh the hub:** check `journalctl --user -u
+  invc.service -n 80 --no-pager` for `update git:` lines. Confirm the service
+  env has `INVC_GIT_DIR=/home/<you>/.config/invc/src` (absolute path, not `~`),
+  the checkout is clean (`git -C ~/.config/invc/src status --porcelain` empty),
+  the branch/remote match `INVC_GIT_BRANCH`/`INVC_GIT_REMOTE`, and the host can
+  run `go` and `git` from the unit PATH. `invc update status` shows any pending
+  verified build. If the build fails with `operation not permitted` under the
+  unit hardening, verify `Go` is a current pure-Go toolchain and the caches
+  under `~/.config/invc/go-cache` / `go` are writable; on exotic distros where
+  the Go linker needs writable+executable mappings, remove
+  `MemoryDenyWriteExecute=true` from the unit and note the change.
+
 ## What is verified vs pending
 
 Verified locally on Windows: Go tests for attach URL parsing, nil-store/no
 local DB attach path, kiosk URL flags; Playwright UI smoke including
 `/app?attach=1&kiosk=1` blocking `windowed`/`exit` without touching the server;
 `sh -n` on `invc-kiosk.sh`, `invc-station.sh`, `install-linux.sh`; release build
-v0.20.0.
+v0.20.0. Verified v1.0.3 on the Arch host + Windows desktop: hub service v1.0.3,
+Tailscale Serve HTTPS health/app/favicon from Windows, portable
+`invc-desktop.exe` GUI launcher opens only the attached app window with the INVC
+icon and no console.
 
 Pending on the real Arch+niri host: cold boot with systemd user service +
 `enable-linger`, actual niri spawn/window-rule/app-id/fullscreen behavior with
-Chromium Wayland, Tailscale Serve TLS from phone/desktop, visual kiosk screen,
-and Windows attached desktop + phone + kiosk three-way read/write smoke +
-backup/restore drill.
+Chromium Wayland, phone PWA three-way write/read smoke and backup/restore drill.

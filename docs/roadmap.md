@@ -351,12 +351,16 @@ node graph/visual fluff. Methodology + senior audit:
     fullscreen/exit/quit/Esc, non-loopback phone controls disabled), niri IPC
     fullscreen fallback + Wayland Chromium args, `scripts/invc-kiosk.sh` health-
     wait/restart loop, `invc-kiosk` installer, `deploy/niri-invc.kdl`, hardened
-    hub unit with DB/backups/`--no-update`, `docs/linux-niri-host.md` runbook;
+    hub unit; phone `/phone` is now the same terminal shrunk into a vertical
+    mobile mini app (departments, prompt/commands, QR/REM/CONN); GitHub
+    auto-updates via `INVC_GIT_DIR` env + `scripts/setup-github-updates.sh` and
+    `--exit-on-update --update-interval 1m`; `docs/linux-niri-host.md` runbook;
     CLI/main/Playwright UI smoke tests + `sh -n` script checks.
   - Pending real-host gate: Arch+niri cold boot with systemd user service +
     `enable-linger`, actual niri window-rule/app-id/fullscreen, Tailscale Serve
-    TLS phone/desktop, three-way write/read-back and backup/restore drill. See
-    ADR 0027.
+    TLS phone + kiosk fullscreen, three-way write/read-back and backup/restore
+    drill. Windows attached desktop over Tailscale Serve HTTPS + real INVC
+    icon/no-console launcher were verified on v1.0.3 (2026-12-31). See ADR 0027.
 
 ## Deferred / proposed next (owner decides)
 

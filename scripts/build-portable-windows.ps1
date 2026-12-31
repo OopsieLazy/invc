@@ -43,12 +43,32 @@ $Binary = (Resolve-Path -LiteralPath $Binary).Path
 $out = if ($env:INVC_DIST) { $env:INVC_DIST } else { Join-Path $repo "dist" }
 New-Item -ItemType Directory -Force $out | Out-Null
 $out = (Resolve-Path -LiteralPath $out).Path
+
+# Build the GUI-subsystem twin of invc.exe. The CLI binary is console-subsystem
+# (correct for terminals); this twin has the same code, embedded icon and no
+# console window, so double-clicking the app/shortcut opens only the app window.
+$desktopBinary = Join-Path $out "invc-windows-amd64-desktop.exe"
+$srcUrl = if ($env:INVC_SOURCE_URL) { $env:INVC_SOURCE_URL } else { "https://github.com/OopsieLazy/invc" }
+$oldGoos = $env:GOOS; $oldGoarch = $env:GOARCH; $oldCgo = $env:CGO_ENABLED
+try {
+  $env:GOOS = "windows"; $env:GOARCH = "amd64"; $env:CGO_ENABLED = "0"
+  Push-Location -LiteralPath $repo
+  try {
+    go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=$Version -X main.sourceURL=$srcUrl" -o $desktopBinary ./cmd/invc
+    if ($LASTEXITCODE -ne 0) { throw "go build failed for desktop launcher" }
+  } finally { Pop-Location }
+} finally {
+  $env:GOOS = $oldGoos; $env:GOARCH = $oldGoarch; $env:CGO_ENABLED = $oldCgo
+}
+Write-Host "built desktop launcher: $desktopBinary"
+
 $folderName = "invc-$Version-windows-amd64-portable"
 $portable = Join-Path $out $folderName
 if (Test-Path -LiteralPath $portable) { Remove-Item -LiteralPath $portable -Recurse -Force }
 New-Item -ItemType Directory -Force (Join-Path $portable "data") | Out-Null
 
 Copy-Item -LiteralPath $Binary -Destination (Join-Path $portable "invc.exe") -Force
+Copy-Item -LiteralPath $desktopBinary -Destination (Join-Path $portable "invc-desktop.exe") -Force
 Copy-Item -LiteralPath (Join-Path $repo "assets\icon.ico") -Destination (Join-Path $portable "invc.ico") -Force
 foreach ($doc in @("README.md", "LICENSE", "MANUAL.md")) {
   $p = Join-Path $repo $doc
@@ -67,13 +87,10 @@ $configJson = $configObj | ConvertTo-Json
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $portable "data\config.json"), $configJson, $utf8NoBom)
 
-$startCmd = '@echo off' + "`r`n" + '"%~dp0invc.exe" station --attach' + "`r`n"
-[System.IO.File]::WriteAllText((Join-Path $portable "Start INVC.cmd"), $startCmd, [System.Text.Encoding]::ASCII)
-
 $shortcutCmd = @(
   '@echo off',
   'setlocal',
-  'set "INVC_APP=%~dp0invc.exe"',
+  'set "INVC_APP=%~dp0invc-desktop.exe"',
   'set "INVC_DIR=%~dp0"',
   'powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $desktop = [Environment]::GetFolderPath(''Desktop''); $lnk = $ws.CreateShortcut((Join-Path $desktop ''INVC.lnk'')); $lnk.TargetPath = $env:INVC_APP; $lnk.Arguments = ''station --attach''; $lnk.WorkingDirectory = $env:INVC_DIR; $lnk.IconLocation = $env:INVC_APP + '',0''; $lnk.Description = ''INVC inventory terminal (attached to Linux hub)''; $lnk.Save()"',
   'if errorlevel 1 (echo Could not create the desktop shortcut. & pause & exit /b 1)',
@@ -95,14 +112,15 @@ How to use
 ----------
 1. Keep this whole folder together (for example in C:\Apps\INVC). You can
    move/copy it like any portable app.
-2. Double-click "Start INVC.cmd" (or run invc.exe station --attach).
+2. Double-click "invc-desktop.exe" (or the INVC Desktop shortcut). It opens only
+   the app window with the INVC icon and no console window.
 3. Enter the INVC API token once in the window token bar (click "set"); the
    dedicated profile in data\window-attach remembers it. The token is also in
    data\config.json for CLI use.
 4. For a Desktop shortcut, run "Create Desktop Shortcut.cmd" in this folder or
    use the already-created INVC shortcut. It launches:
-       invc.exe station --attach
-   with this folder as working dir and the embedded chest/graph icon.
+       invc-desktop.exe station --attach
+   with this folder as working dir and the embedded app icon.
 
 Remote server requirement
 -------------------------
@@ -141,14 +159,17 @@ if (-not $NoInstall) {
   $AppDir = (Resolve-Path -LiteralPath $AppDir).Path
   # Preserve an existing browser profile in data\window-attach; refresh executable/config.
   Copy-Item -Path (Join-Path $portable "*") -Destination $AppDir -Recurse -Force
+  # Older builds shipped a console Start INVC.cmd; remove it so nobody launches a cmd window.
+  Remove-Item -LiteralPath (Join-Path $AppDir "Start INVC.cmd") -ErrorAction SilentlyContinue
   Write-Host "installed app folder:  $AppDir"
   $shell = New-Object -ComObject WScript.Shell
   $lnkPath = Join-Path ([Environment]::GetFolderPath("Desktop")) "INVC.lnk"
   $lnk = $shell.CreateShortcut($lnkPath)
-  $lnk.TargetPath = Join-Path $AppDir "invc.exe"
+  $desktopTarget = Join-Path $AppDir "invc-desktop.exe"
+  $lnk.TargetPath = $desktopTarget
   $lnk.Arguments = "station --attach"
   $lnk.WorkingDirectory = $AppDir
-  $lnk.IconLocation = (Join-Path $AppDir "invc.exe") + ",0"
+  $lnk.IconLocation = $desktopTarget + ",0"
   $lnk.Description = "INVC inventory terminal (attached to Linux hub)"
   $lnk.Save()
   Write-Host "created shortcut:      $lnkPath"

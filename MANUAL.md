@@ -35,7 +35,11 @@ Environment variables override config, flags override environment:
 `INVC_DB`, `INVC_SERVER`, `INVC_TOKEN`, `INVC_AS`, `INVC_DATA_DIR`.
 `INVC_DATA_DIR` changes where config, default DB, and staged updates live (useful for
 tests and service accounts). `INVC_NO_AUTO_APPLY=1` stops a one-shot command from
-applying a staged update at startup.
+applying a staged update at startup. `serve`/`station` also read
+`INVC_GIT_DIR`, `INVC_GIT_REMOTE` (default `origin`) and `INVC_GIT_BRANCH`
+(default `main`) as the git auto-update source when the matching CLI flags are
+not given; `deploy/invc.service` uses these keys so a GitHub checkout refreshes
+without editing ExecStart.
 
 Where things live: `invc config` prints the paths. Default data directory is the
 OS user config directory plus `/invc` (Windows `%AppData%\invc`, Linux
@@ -125,6 +129,12 @@ window against an existing server (`URL` or `config server`) and never opens a
 local database or starts a local server/updater/backup loop (dedicated
 `window-attach` profile; first run enter the API token once). `exit`/`quit`/
 Ctrl+C in attach mode only close the client window; the server keeps running.
+The Windows portable client (`scripts/build-portable-windows.ps1`) ships
+`invc-desktop.exe`, a GUI-subsystem twin of the same binary with the embedded
+INVC icon: its Desktop shortcut runs `invc-desktop.exe station --attach`, so no
+cmd/console window pops up and the app window/taskbar uses the INVC icon (the
+hub must run v1.0.0+ so `/app` serves that favicon). The console `invc.exe`
+stays in the folder for terminal CLI commands.
 In `--kiosk`/attached pages `?attach=1`/`?kiosk=1`, Esc/windowed/fullscreen and
 exit/quit are blocked client-side and non-loopback attached clients explain
 that phone-host controls live on the station host; typing `fullscreen`/`/fullscreen` again or `windowed` returns to
@@ -430,7 +440,7 @@ invc -db /srv/invc/invc.db serve \
 | `--require-key` | require the token even from loopback â€” use behind a reverse proxy/tunnel |
 | `--open-to-internet` | allow non-private client addresses (off by default; avoid) |
 | `--cert <file>` / `--key <file>` | serve HTTPS (e.g. `tailscale cert` output) |
-| `--git-dir <dir>` `--git-remote <r>` `--git-branch <b>` | auto-update from a git checkout |
+| `--git-dir <dir>` `--git-remote <r>` `--git-branch <b>` | auto-update from a git checkout (also read from `INVC_GIT_DIR`/`INVC_GIT_REMOTE`/`INVC_GIT_BRANCH` when flags are omitted) |
 | `--inbox <dir>` | auto-update from dropped manifest+binary pairs |
 | `--update-interval <duration>` | poll interval (default `5m`, min `100ms`) |
 | `--no-update` | disable the updater and update-push endpoint |
@@ -499,6 +509,27 @@ shuts down its listener, spawns the new binary with the same arguments, and exit
 One-shot CLI invocations also apply a pending update at startup so the next run uses
 the new build. `update status` shows current version, pending version/source/hash,
 and stage directory.
+
+**GitHub auto-update on a Linux hub:** run once on the host:
+`sh scripts/setup-github-updates.sh https://github.com/<owner>/invc.git`. It clones
+`~/.config/invc/src`, builds `~/.local/bin/invc`, writes `INVC_GIT_DIR`/
+`INVC_GIT_REMOTE`/`INVC_GIT_BRANCH` into `~/.config/invc/invc.env`, installs
+`deploy/invc.service` and restarts it. Pushing to the branch is then enough: the
+service polls every minute, fetches/fast-forwards, rebuilds with Go, verifies and
+activates, exits 0 and systemd starts the new binary. Go 1.27+ and git are needed
+on the host; see [`docs/updates.md`](docs/updates.md) and
+[`docs/linux-niri-host.md`](docs/linux-niri-host.md).
+
+**Phone page:** `<base>/phone` is the same command terminal shrunk into a vertical
+mobile page: department selector, prompt accepting every CLI command (`add`,
+`take`, `stock`, `info`, `find`, `count`, `undo`, ...), `/` palette, live search,
+history, PWA manifest/service worker, a full-screen **ITEM BIBLIOGRAPHY** sheet on
+`info`/row tap (photo and attachment upload/get/remove, action buttons), plus a
+top bar with **QR**, **REM** (reminders/notifications) and **CONN** (loopback-only
+phone connection controls).
+The phone listener gates API access with the word passphrase (`X-Invc-Phone`) or
+the station token on loopback; because the terminal exposes `/api/v1/command` the
+passphrase carries station command authority, so keep it private.
 
 ---
 

@@ -240,13 +240,28 @@ client/backup smoke; M35 remains partial until that gate passes.
 
 ### Phone PWA and automatic LAN TLS
 
-`invc station` / `invc serve` serve a mobile web app at `<base>/phone`:
-token gate, search, item detail/photo, take/stock/count, PWA manifest (`manifest.webmanifest`),
-service-worker shell (`sw.js`) and local icons. The station `phone` command prints
-phone-reachable Tailscale/Wi-Fi/localhost URLs (the token is never placed in the
-URL). `/phone` on the station has a **PHONE CONNECTION** panel; typing `phone` or
-`/phone` in the station terminal opens the same controls as a full-screen overlay
-without leaving the terminal window. **Start phone
+`invc station` / `invc serve` serve the phone PWA at `<base>/phone`. It is now
+the **same embedded station terminal shrunk into a vertical mobile page**
+(shared `app.html` template in phone mode): department selector home, `name@shop>`
+prompt with every server-side CLI command via `POST /api/v1/command` (`add`,
+`take`, `stock`, `info`, `find`, `count`, `undo`, `/` palette, live search,
+history/Tab, clickable department/item rows, settings/editor), PWA manifest
+(`manifest.webmanifest`), v3 service-worker shell (`sw.js`) and local icons. Tapping
+an item or running `info C-###` opens the desktop **ITEM BIBLIOGRAPHY** (photo
+upload/replace/remove, take/stock/count/edit, fields/tags/description,
+attachments add/get/remove, recent activity) as a full-screen phone sheet. A slim
+top bar holds **QR**, **REM** (reminders + Enable phone notifications) and
+**CONN** (loopback-only **PHONE CONNECTION** panel). The station `phone` command
+prints phone-reachable Tailscale/Wi-Fi/localhost URLs (the token is never placed
+in the URL). `/phone` on the station has a **PHONE CONNECTION** panel; typing
+`phone` or `/phone` in the station terminal opens the same controls as a docked
+right-side panel so the terminal stays usable while the phone connection runs
+(typing `/phone` again or Close hides the panel; closing does not stop the
+listener).
+On the station host, `/phone` itself asks for the station access token when
+`--require-key` is set (sending `X-INVC-Token`) instead of looping on the phone
+passphrase gate; without `--require-key` loopback opens straight into the
+terminal. **Start phone
 connection** opens a separate HTTPS listener on `0.0.0.0` using the first free
 port in `8140–8149` (self-signed cert generated under DataDir), shows
 Tailscale/Wi-Fi URLs, an 8-word **passphrase** and a **Show QR** button; **Stop**
@@ -254,13 +269,15 @@ closes the listener. Phones scan the QR (address only), open `/phone`, enter the
 passphrase once (stored per browser) and then use `X-Invc-Phone` auth; station
 token never appears in URLs/QR. **New passphrase** rotates the words and restarts
 the listener if running. Host controls are loopback-only and blocked on the
-phone listener. `phone` command prints URLs. Start LAN access manually with a
-station token and `invc serve --lan --token ...`; with no `--cert/--key`, a
-P-256 self-signed certificate/key is generated under DataDir
+phone listener (CONN is hidden there). `phone` command prints URLs. Start LAN
+access manually with a station token and `invc serve --lan --token ...`; with no
+`--cert/--key`, a P-256 self-signed certificate/key is generated under DataDir
 (`tls-selfsigned.crt` / `tls-selfsigned.key` 0600) and HTTPS is used. The
 toggleable phone listener is the normal way to share from the desktop station;
 starting it while `serve --lan` is already listening works on its own port
-8140–8149.
+8140–8149. Because the phone terminal exposes `/api/v1/command`, the phone
+passphrase grants the same command authority as the station token; keep it
+private and rotate it if a device is lost.
 
 Phones click through the one-time self-signed warning (or use Tailscale/Caddy
 for a trusted cert). PWA install/service worker needs HTTPS or localhost. The
@@ -270,20 +287,20 @@ shipped in v0.15.0–v0.16.0.
 
 ### Reminders and iPhone notifications
 
-`/phone` includes a **QR** button (and **Show QR to open on phone** on the token
-gate) that displays a scannable QR for the current phone URL — address only,
+`/phone` includes a **QR** top-bar button (and **Show QR to open on phone** on
+the gate) that displays a scannable QR for the current phone URL — address only,
 never the token — with Copy URL. Useful when handing the link from the station
 desktop to a phone.
 
 `remind` lists open reminders; `remind add "reorder solder" --in 2h` (or
 `--due 2026-12-30T09:00`) creates one; `remind done <id>` completes it (undo
-reverts). On `/phone`, the bell opens reminders and **Enable phone
-notifications** subscribes the device to Web Push (VAPID key stored once in
-DataDir). The station push loop checks every 30s and wakes due reminders once;
-the service worker shows the notification and opens `/phone` on tap. iPhones
-need iOS 16.4+ and `/phone` installed to the Home Screen from a trusted HTTPS
-origin (Tailscale/Caddy or a trusted self-signed cert); in-app reminder lists
-work over plain LAN HTTP.
+reverts). On `/phone`, the **REM** button (or `/reminders` in the prompt) opens
+reminders and **Enable phone notifications** subscribes the device to Web Push
+(VAPID key stored once in DataDir). The station push loop checks every 30s and
+wakes due reminders once; the service worker shows the notification and opens
+`/phone` on tap. iPhones need iOS 16.4+ and `/phone` installed to the Home
+Screen from a trusted HTTPS origin (Tailscale/Caddy or a trusted self-signed
+cert); in-app reminder lists work over plain LAN HTTP.
 
 ## Observability and UI smoke
 
@@ -317,7 +334,12 @@ The template pairs `--exit-on-update` with `Restart=always`: after a verified up
 is activated, `serve` closes its listener and exits 0, and systemd starts the new
 binary (avoiding a spawned child inside a unit systemd is stopping). When running
 `serve` by hand (no service manager), omit `--exit-on-update` and it spawns the new
-process itself. `deploy/README.md` has the short install checklist.
+process itself. For GitHub auto-updates, run
+`sh scripts/setup-github-updates.sh https://github.com/<owner>/invc.git` once on the
+host: it clones `~/.config/invc/src`, builds the installed binary, writes
+`INVC_GIT_DIR`/`INVC_GIT_REMOTE`/`INVC_GIT_BRANCH` into `invc.env`, installs the
+unit and restarts the service; later commits to the branch are picked up within a
+minute (see `docs/updates.md`). `deploy/README.md` has the short install checklist.
 
 ## Windows / other hosts
 

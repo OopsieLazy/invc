@@ -15,8 +15,11 @@ week" unless listed in `roadmap.md`.
 - **Update push is code execution for token holders.** The token must stay secret.
   Checksum/version checks prevent accidental/corrupt installs, not a malicious
   token holder. No cryptographic code signature is required yet.
-- **Git auto-update needs Go + git on the host** and disk/time to build. It refuses
-  to merge over a dirty working tree.
+- **Git auto-update needs Go 1.27+ + git on the host** and disk/time to build. It
+  refuses to merge over a dirty working tree. On a Linux hub,
+  `scripts/setup-github-updates.sh` requires the host to reach the repo (public repo
+  or deploy key/HTTPS credential) and installs the unit/env keys; the service only
+  updates after commits are pushed to the configured branch.
 - **`serve` restart model:** default activation swaps the binary, shuts down the
   listener, spawns the new binary with the same arguments, and exits. Under systemd
   use `--exit-on-update` with `Restart=always` (see `deploy/invc.service`) so the
@@ -24,9 +27,12 @@ week" unless listed in `roadmap.md`.
 - **M35 Linux host/attached desktop limits (v0.20.0 partial):** attach mode
   (`station --attach/--remote`) and kiosk locks are implemented and unit/UI smoke
   tested, but real Arch+niri host cold boot with systemd `--user` + `enable-linger`,
-  niri `spawn-at-startup`/`window-rule`/Chromium Wayland app-id/fullscreen, Tailscale
-  Serve HTTPS from phone/desktop, and three-client write/read-back + backup/restore
-  drill are still pending on the physical Linux PC. `--attach` relies on entering
+  niri `spawn-at-startup`/`window-rule`/Chromium Wayland app-id/fullscreen, and
+  three-client write/read-back + backup/restore drill are still pending on the
+  physical Linux PC. Tailscale Serve HTTPS (`tailscale serve --bg 8139`) from the
+  Windows attached desktop was verified on the Arch host with v1.0.3; the remote
+  installer now starts Serve only when no Serve config exists. `--attach` relies on
+  entering
   the API token once in the dedicated `window-attach` profile; attached non-kiosk
   window fullscreen changes use F11 (remote server cannot control local window
   chrome); `--kiosk` locks fullscreen and disables exit/quit/windowed client-side.
@@ -41,9 +47,9 @@ week" unless listed in `roadmap.md`.
   and tags via reindexing. `/api/v1/metrics` counters are in-memory per process
   (reset on restart) and aggregate, not per-route; access log has no query/body/
   token by design, no rotation (use the service manager/journal or redirect), and
-  is optional. `deploy/invc.service` hardening is syntax-reviewed only, not yet
-  run on a real Arch/systemd host; `ReadWritePaths` must include any custom data
-  dir. Committed Playwright `test/ui/smoke.mjs` passed locally via existing
+  is optional. `deploy/invc.service` hardening runs on the Arch hub; keep
+  `AF_NETLINK` in `RestrictAddressFamilies` so phone LAN/Tailscale URL/QR
+  discovery works, and `ReadWritePaths` must include any custom data dir. Committed Playwright `test/ui/smoke.mjs` passed locally via existing
   playwright-core, but the GitHub Actions `ui-smoke` job has not run yet because
   the repo has no remote/push.
 - **M33 history/snapshot limits:** `redo` captures the post-mutation state before
@@ -66,9 +72,13 @@ week" unless listed in `roadmap.md`.
 - **Camera scanning needs HTTPS or localhost and `BarcodeDetector`** (Chrome / Edge
   / Android). Safari/Firefox fall back to typing the bin/C-ID. QR payload max 14
   bytes (`INV:1101` fits).
-- **No native mobile app.** Phone use is the `/phone` PWA (search/detail/actions/
-  attachments/reminders) plus `/scan` labels; no App Store app. iOS Web Push
-  requires Home Screen install over trusted HTTPS (iOS 16.4+).
+- **No native mobile app.** Phone use is the `/phone` PWA — now the station
+  terminal shrunk into a vertical mobile page (departments, prompt/commands,
+  `/` palette, live search, full-screen ITEM BIBLIOGRAPHY sheet with photo/
+  attachments, QR/reminders/CONN bar, settings/editor) — plus `/scan` labels; no
+  App Store app. The phone passphrase gates `/api/v1/command`, so it carries
+  station command authority. iOS Web Push requires Home Screen install over
+  trusted HTTPS (iOS 16.4+).
 - **No browse/edit command completion or curses TUI.** Line input only; history/tab
   completion depend on the user's terminal shell, not INVC.
 - **`import` expects a header row** with recognized column names (synonyms table in

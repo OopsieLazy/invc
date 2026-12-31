@@ -42,9 +42,22 @@ type serveOptions struct {
 }
 
 func parseServeOptions(args []string, fallbackToken string) (serveOptions, error) {
+	// Git auto-update settings may come from the environment so a service unit
+	// can enable GitHub updates by setting INVC_GIT_DIR in its env file without
+	// rewriting ExecStart; explicit flags still win.
+	envGitDir := strings.TrimSpace(os.Getenv("INVC_GIT_DIR"))
+	envGitRemote := strings.TrimSpace(os.Getenv("INVC_GIT_REMOTE"))
+	if envGitRemote == "" {
+		envGitRemote = "origin"
+	}
+	envGitBranch := strings.TrimSpace(os.Getenv("INVC_GIT_BRANCH"))
+	if envGitBranch == "" {
+		envGitBranch = "main"
+	}
 	o := serveOptions{
 		addr: "127.0.0.1:8139", port: 8139, basePath: "", token: fallbackToken,
-		gitRemote: "origin", gitBranch: "main", updateInterval: 5 * time.Minute,
+		gitDir: envGitDir, gitRemote: envGitRemote, gitBranch: envGitBranch,
+		updateInterval: 5 * time.Minute,
 		backupInterval: 24 * time.Hour, backupKeep: 7,
 		accessLog: os.Getenv("INVC_ACCESS_LOG") == "1",
 	}
