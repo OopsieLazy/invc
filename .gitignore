@@ -28,6 +28,7 @@ labels*.html
 *.p12
 *.pfx
 phone-passphrase.txt
+phone-host.enabled
 vapid-private.key
 tls-selfsigned.*
 config.json

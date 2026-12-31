@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -280,6 +281,11 @@ func (a *App) startLocalServer(o serveOptions) (*localServer, error) {
 	handler := srv.Handler()
 	phoneMgr := newPhoneHostManager(a.DataDir, o.basePath, o.token, handler)
 	srv.SetPhoneHost(phoneMgr.Status, phoneMgr.Start, phoneMgr.Stop, phoneMgr.Rotate)
+	// Reopen the phone listener when the user had left it enabled so installed
+	// phone PWAs keep working across service restarts/auto-updates.
+	if _, err := phoneMgr.AutoStart(); err != nil {
+		log.Printf("phone connection autostart: %v", err)
+	}
 	httpSrv := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
@@ -343,7 +349,7 @@ func (ls *localServer) shutdown() error {
 		ls.pushCancel()
 	}
 	if ls.phone != nil {
-		_ = ls.phone.Stop()
+		_ = ls.phone.Close()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

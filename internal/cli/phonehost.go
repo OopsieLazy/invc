@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -36,6 +37,52 @@ type phoneHostManager struct {
 	port         int
 	urls         []server.PhoneURL
 	pass         string
+	preferPort   int
+}
+
+const phoneHostMarker = "phone-host.enabled"
+
+func (m *phoneHostManager) markerPath() string { return filepath.Join(m.dataDir, phoneHostMarker) }
+
+// readMarker reports whether the user left the phone listener enabled and which
+// port it last used (so installed phone PWAs keep the same origin across service
+// restarts/auto-updates).
+func (m *phoneHostManager) readMarker() (bool, int) {
+	if m.dataDir == "" {
+		return false, 0
+	}
+	raw, err := os.ReadFile(m.markerPath())
+	if err != nil {
+		return false, 0
+	}
+	port, _ := strconv.Atoi(strings.TrimSpace(string(raw)))
+	return true, port
+}
+
+func (m *phoneHostManager) setEnabled(port int) error {
+	if m.dataDir == "" {
+		return nil
+	}
+	if err := os.MkdirAll(m.dataDir, 0o700); err != nil {
+		return err
+	}
+	path := m.markerPath()
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(strconv.Itoa(port)+"\n"), 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
+func (m *phoneHostManager) clearEnabled() {
+	if m.dataDir == "" {
+		return
+	}
+	_ = os.Remove(m.markerPath())
 }
 
 func newPhoneHostManager(dataDir, basePath, stationToken string, inner http.Handler) *phoneHostManager {
@@ -154,7 +201,18 @@ func (m *phoneHostManager) startLocked() (server.PhoneHostInfo, error) {
 	}
 	var ln net.Listener
 	port := 0
+	// Prefer the previously used port when re-enabling after a restart so the
+	// installed PWA's origin (port) stays stable; fall back to the range.
+	var order []int
+	if m.preferPort >= 8140 && m.preferPort <= 8149 {
+		order = append(order, m.preferPort)
+	}
 	for p := 8140; p <= 8149; p++ {
+		if p != m.preferPort {
+			order = append(order, p)
+		}
+	}
+	for _, p := range order {
 		l, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", p))
 		if err == nil {
 			ln, port = l, p
@@ -201,19 +259,54 @@ func (m *phoneHostManager) stopLocked() error {
 func (m *phoneHostManager) Start() (server.PhoneHostInfo, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.startLocked()
+	info, err := m.startLocked()
+	if err != nil {
+		return info, err
+	}
+	if err := m.setEnabled(info.Port); err != nil {
+		_ = m.stopLocked()
+		return server.PhoneHostInfo{}, fmt.Errorf("persist phone connection state: %w", err)
+	}
+	return info, nil
 }
 
 func (m *phoneHostManager) Stop() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	err := m.stopLocked()
+	m.clearEnabled()
+	return err
+}
+
+// Close stops the listener during process shutdown without clearing the
+// persisted enabled marker, so AutoStart reopens it after a restart/update.
+func (m *phoneHostManager) Close() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	return m.stopLocked()
+}
+
+// AutoStart reopens the phone listener at service startup when the user had left
+// it enabled, so phone PWAs keep working across auto-updates/reboots.
+func (m *phoneHostManager) AutoStart() (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	enabled, pref := m.readMarker()
+	if !enabled {
+		return false, nil
+	}
+	m.preferPort = pref
+	if _, err := m.startLocked(); err != nil {
+		return true, err
+	}
+	return true, nil
 }
 
 func (m *phoneHostManager) Rotate() (server.PhoneHostInfo, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	was := m.server != nil
+	wasPort := m.port
 	if was {
 		_ = m.stopLocked()
 	}
@@ -232,7 +325,12 @@ func (m *phoneHostManager) Rotate() (server.PhoneHostInfo, error) {
 	}
 	m.pass = p
 	if was {
-		return m.startLocked()
+		m.preferPort = wasPort
+		info, err := m.startLocked()
+		if err == nil {
+			_ = m.setEnabled(info.Port)
+		}
+		return info, err
 	}
 	return m.infoLocked(), nil
 }

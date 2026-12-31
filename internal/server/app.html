@@ -1605,38 +1605,51 @@
     var refresh=!!opts.refresh;
     var oldScroll=refresh?term.scrollTop:0;
     var seq=++viewSeq; deptLoading=false; moreRow=null;
+    var depts=null, loadErr=null;
+    try{
+      var dr=await fetch(apiBase+'depts',{headers:headers()});
+      checkAuth(dr);
+      if(seq!==viewSeq) return;
+      if(refresh && view && view.terminalDirty) return;
+      if(!dr.ok) throw new Error('HTTP '+dr.status);
+      depts=await dr.json();
+      if(seq!==viewSeq) return;
+      if(refresh && view && view.terminalDirty) return;
+    }catch(e){
+      if(e && e.message==='unauthorized') return;
+      loadErr=e;
+    }
+    if(seq!==viewSeq) return;
+    if(refresh && loadErr) return; // keep the last good view on a transient failure
     view={kind:'home', terminalDirty:false};
     if(!refresh){ clearBrowseSelection(); closeInspector(); }
     else { browseSel=-1; }
     deptLabels={}; deptMeta={}; sectionLabels={}; sectionsLoaded=false;
     currentBatch=0;
     out.textContent='';
-    try{
-      var dr=await fetch(apiBase+'depts',{headers:headers()});
-      checkAuth(dr);
-      if(seq!==viewSeq) return;
-      if(refresh && view && view.terminalDirty) return;
-      if(dr.ok){
-        var depts=await dr.json();
-        if(seq!==viewSeq) return;
-        appendLine('DEPARTMENTS','w');
-        depts.forEach(function(d){
-          deptLabels[d.n]=String(d.label||'');
-          deptMeta[d.n]={label:String(d.label||''), items:Number(d.items)||0, qty:Number(d.qty)||0};
-          var label=String(d.label||'');
-          var text;
-          if(PHONE_MODE){
-            if(label.length>26) label=label.slice(0,26);
-            text='  '+d.n+'  '+label.padEnd(26,' ')+' '+String(d.items).padStart(4,' ')+' items';
-          } else {
-            if(label.length>34) label=label.slice(0,34);
-            text='  '+d.n+'  '+label.padEnd(34,' ')+' '+String(d.items).padStart(5,' ')+' items  '+String(d.qty).padStart(6,' ')+' pcs';
-          }
-          appendLine(text,'g',{idx:true,title:'open department '+d.n,click:function(){ openDepartment(d.n,String(d.label||'')); }});
-        });
-      }
-    }catch(e){}
-    if(seq!==viewSeq) return;
+    if(loadErr){
+      appendOutput('error: cannot load departments: '+(loadErr&&loadErr.message?loadErr.message:String(loadErr)),true);
+      if(PHONE_MODE) appendLine('phone: check Tailscale/Wi-Fi and reload the page','d');
+      scrollBottom();
+      return;
+    }
+    if(depts){
+      appendLine('DEPARTMENTS','w');
+      depts.forEach(function(d){
+        deptLabels[d.n]=String(d.label||'');
+        deptMeta[d.n]={label:String(d.label||''), items:Number(d.items)||0, qty:Number(d.qty)||0};
+        var label=String(d.label||'');
+        var text;
+        if(PHONE_MODE){
+          if(label.length>26) label=label.slice(0,26);
+          text='  '+d.n+'  '+label.padEnd(26,' ')+' '+String(d.items).padStart(4,' ')+' items';
+        } else {
+          if(label.length>34) label=label.slice(0,34);
+          text='  '+d.n+'  '+label.padEnd(34,' ')+' '+String(d.items).padStart(5,' ')+' items  '+String(d.qty).padStart(6,' ')+' pcs';
+        }
+        appendLine(text,'g',{idx:true,title:'open department '+d.n,click:function(){ openDepartment(d.n,String(d.label||'')); }});
+      });
+    }
     appendLine('','g');
     appendLine('  COMMANDS','c',{idx:true,click:function(){ cmd.value='/'; onInput(); cmd.focus(); }});
     if(refresh){ term.scrollTop=Math.min(oldScroll, term.scrollHeight); return; }

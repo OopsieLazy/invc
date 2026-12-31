@@ -111,6 +111,53 @@ func TestPhoneHostTogglePassphraseAndListener(t *testing.T) {
 	}
 }
 
+func TestPhoneHostAutoStartPersistsAcrossRestart(t *testing.T) {
+	dir := t.TempDir()
+	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
+	mgr := newPhoneHostManager(dir, "/invc", "station-secret", inner)
+	info, err := mgr.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "phone-host.enabled")); err != nil {
+		t.Fatalf("enabled marker missing after Start: %v", err)
+	}
+	// Simulate the service process dying/restarting: drop the old listener without
+	// calling Stop (which would clear the marker), then AutoStart a new manager.
+	mgr.mu.Lock()
+	_ = mgr.stopLocked()
+	mgr.mu.Unlock()
+	restarted := newPhoneHostManager(dir, "/invc", "station-secret", inner)
+	enabled, err := restarted.AutoStart()
+	if err != nil || !enabled {
+		t.Fatalf("AutoStart enabled=%v err=%v", enabled, err)
+	}
+	after := restarted.Status()
+	if !after.Running || after.Port != info.Port || after.Passphrase != info.Passphrase {
+		t.Fatalf("autostart state=%+v want port=%d pass=%q", after, info.Port, info.Passphrase)
+	}
+	// Process shutdown must keep the marker (only explicit Stop clears it).
+	if err := restarted.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "phone-host.enabled")); err != nil {
+		t.Fatalf("enabled marker missing after Close: %v", err)
+	}
+	if enabled, err := restarted.AutoStart(); err != nil || !enabled {
+		t.Fatalf("AutoStart after Close enabled=%v err=%v", enabled, err)
+	}
+	if err := restarted.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "phone-host.enabled")); !os.IsNotExist(err) {
+		t.Fatalf("enabled marker still exists after Stop: %v", err)
+	}
+	again := newPhoneHostManager(dir, "/invc", "station-secret", inner)
+	if enabled, err := again.AutoStart(); err != nil || enabled {
+		t.Fatalf("AutoStart after Stop enabled=%v err=%v", enabled, err)
+	}
+}
+
 // The hardened systemd unit must keep AF_NETLINK available: net.Interfaces()
 // needs it to list LAN/Tailscale URLs, and without a URL the station phone
 // panel hides the QR code.

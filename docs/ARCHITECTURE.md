@@ -166,7 +166,13 @@ page, other CLI devices, and verified software updates.
   (CSP gained `manifest-src` and `worker-src 'self'`). Phone auth uses
   `X-Invc-Phone` on the phone listener (passphrase stored in `invc.phone`) or
   `X-INVC-Token` on loopback; the passphrase therefore carries full command
-  authority exposed by the terminal. Non-loopback listens without `--cert/--key`
+  authority exposed by the terminal. The phone listener persists its enabled
+  state + port in `DataDir/phone-host.enabled` (0600); `startLocalServer` calls
+  `phoneMgr.AutoStart()` on startup to reopen it on the same port (falling back
+  to 8140–8149) with the same passphrase, while process shutdown calls `Close()`
+  without clearing the marker; explicit **Stop** clears it. This keeps phone PWAs
+  on the same origin across service restarts and GitHub auto-updates.
+  Non-loopback listens without `--cert/--key`
   generate a persisted self-signed P-256 certificate/key (`tls-selfsigned.crt`,
   key 0600) in DataDir and serve HTTPS; token is never included in URLs/QR/phone
   info.

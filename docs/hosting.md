@@ -284,9 +284,14 @@ access manually with a station token and `invc serve --lan --token ...`; with no
 (`tls-selfsigned.crt` / `tls-selfsigned.key` 0600) and HTTPS is used. The
 toggleable phone listener is the normal way to share from the desktop station;
 starting it while `serve --lan` is already listening works on its own port
-8140–8149. Because the phone terminal exposes `/api/v1/command`, the phone
-passphrase grants the same command authority as the station token; keep it
-private and rotate it if a device is lost.
+8140–8149. The enabled state and port persist in `<DataDir>/phone-host.enabled`
+(mode 0600): `serve`/`station` reopens the listener on the same port with the same
+passphrase at startup, so installed phone PWAs keep their origin and stay
+connected across service restarts, reboots and GitHub auto-updates. **Stop**
+removes the marker; closing the process/update temporarily does not. Because the
+phone terminal exposes `/api/v1/command`, the phone passphrase grants the same
+command authority as the station token; keep it private and rotate it if a device
+is lost.
 
 Phones click through the one-time self-signed warning (or use Tailscale/Caddy
 for a trusted cert). PWA install/service worker needs HTTPS or localhost. The

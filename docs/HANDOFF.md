@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-31 (near-real-time sync across station + phones via O(1) SQLite revision polling; public GitHub repo configured; real Arch host systemd setup still pending)
+**Last updated:** 2026-12-31 (near-real-time sync live on hub; GitHub auto-update activation fixed and verified; phone listener now persists/auto-starts across restarts and updates; cached-PWA COMMANDS-only error fixed)
 
 ## What exists and works
 
@@ -1260,6 +1260,36 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   valid build until the next minute. `ValidateBinary` now sets
   `INVC_NO_AUTO_APPLY=1`; regression test
   `TestValidateBinaryIgnoresPendingAutoApply` passes.
+
+## Phone listener persistence after auto-update restart (2026-12-31)
+
+- **Symptom from user:** phone page only showed `COMMANDS`; add/other commands
+  did nothing. Host SSH/API inspection showed no listener on 8140–8149 and the
+  service had restarted at 01:03 for auto-update. Phones were installed against
+  the temporary phone-listener URL/port (8140, Tailscale IP) and the PWA service
+  worker served the cached page while API fetches failed; `loadHome()` swallowed
+  the fetch error and still rendered `COMMANDS`, making it look like the page
+  loaded but commands were dead. Logs earlier had iPhone TLS handshake EOFs on
+  the listener, confirming phone use; listener was not persisted across restart.
+- **Fix backend:** `phoneHostManager` persists enabled state + port to
+  `<DataDir>/phone-host.enabled` (0600) on successful `Start()`, removes on
+  explicit `Stop()`, preserves on `Close()` (used by `localServer.shutdown()`),
+  and `startLocalServer` calls `AutoStart()` which reopens on the saved port
+  (falling back to 8140–8149) with same passphrase. `Rotate` keeps saved port and
+  rewrites marker when running. Added `.gitignore` for marker. Test
+  `TestPhoneHostAutoStartPersistsAcrossRestart` covers marker, same port,
+  Close keeps marker, re-autostart, Stop clears marker.
+- **Fix frontend:** `loadHome` fetches depts before clearing/rendering, shows
+  `error: cannot load departments: ...` plus `phone: check Tailscale/Wi-Fi and
+  reload the page` when offline instead of bare COMMANDS, and keeps the last
+  good view on transient refresh failure (no blank wipe). Sync refresh already
+  skipped on failures.
+- **Host recovery action:** after pushing/deploying this build, start the phone
+  listener once via loopback host API so the marker is written for the first
+  time; then verify it auto-returns on 8140 after a service restart/next update.
+- **Verification:** gofmt/vet/go test all pass; phone UI + live sync + smoke
+  Playwright tests pass; real host auto-update to this commit then manual
+  restart/listener checks recorded here after deploy.
 
 ## Next step
 

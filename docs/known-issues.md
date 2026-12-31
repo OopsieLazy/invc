@@ -79,7 +79,12 @@ week" unless listed in `roadmap.md`.
   rewritten when a remote change lands (use `clear`/home or open the item sheet to
   see the refreshed view); home counts, department tables and pinned item sheets do
   refresh automatically. A phone listener passphrase or station token is required
-  for the revision call like any other API request.
+  for the revision call like any other API request. A phone listener left enabled
+  persists in `DataDir/phone-host.enabled` and auto-starts on the same port across
+  restarts/updates; **Stop** clears it. If a cached phone PWA can only show the old
+  shell while the listener is down, the page now shows a clear
+  `cannot load departments: ... check Tailscale/Wi-Fi` error instead of a bare
+  COMMANDS screen; reopen it after the listener is back.
 - **No offline remote mode.** Remote CLI mode requires reachability to the station.
   Local station mode works fully offline. There is deliberately no local replica
   merge (the old fingerprint-skip sync bug is documented in `docs/sync.md`).

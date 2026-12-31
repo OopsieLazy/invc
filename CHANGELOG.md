@@ -2,6 +2,17 @@
 
 ## Unreleased — activation fix + near-real-time device sync + phone mini terminal + GitHub auto-updates (2026-12-31)
 
+- **Phone listener persistence:** `phoneHostManager` now writes
+  `<DataDir>/phone-host.enabled` (0600, chosen port) when **Start** succeeds and
+  removes it on explicit **Stop**; process shutdown uses `Close()` so the marker
+  survives. `startLocalServer` calls `AutoStart()` to reopen the listener on the
+  same port/passphrase after service restarts, reboots and GitHub auto-updates —
+  fixing installed phone PWAs breaking after an update restart (cached page
+  showed only `COMMANDS` because API calls failed). Home loading now fetches
+  departments before clearing the view, keeps the last good view on transient
+  refresh errors, and shows a clear connection error instead of a bare COMMANDS
+  list. Test `TestPhoneHostAutoStartPersistsAcrossRestart` covers marker, same
+  port, Close-keeps-marker and Stop-clears-marker.
 - **GitHub update activation fix:** `deploy/invc.service` had
   `ReadWritePaths=%h/.config/invc` only, so `ProtectHome=read-only` blocked
   `Activate()` from creating `~/.local/bin/invc.new`/`.old`; updates fetched,

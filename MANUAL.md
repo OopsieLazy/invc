@@ -536,7 +536,9 @@ mobile page: department selector, prompt accepting every CLI command (`add`,
 history, PWA manifest/service worker, a full-screen **ITEM BIBLIOGRAPHY** sheet on
 `info`/row tap (photo and attachment upload/get/remove, action buttons), plus a
 top bar with **QR**, **REM** (reminders/notifications) and **CONN** (loopback-only
-phone connection controls).
+phone connection controls). The phone listener enable state and port persist in
+`<DataDir>/phone-host.enabled`, so after a service restart/auto-update the listener
+auto-starts on the same port with the same passphrase; **Stop** clears it.
 The phone listener gates API access with the word passphrase (`X-Invc-Phone`) or
 the station token on loopback; because the terminal exposes `/api/v1/command` the
 passphrase carries station command authority, so keep it private.
