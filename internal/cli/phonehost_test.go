@@ -111,6 +111,46 @@ func TestPhoneHostTogglePassphraseAndListener(t *testing.T) {
 	}
 }
 
+// The hardened systemd unit must keep AF_NETLINK available: net.Interfaces()
+// needs it to list LAN/Tailscale URLs, and without a URL the station phone
+// panel hides the QR code.
+func TestLinuxServiceAllowsNetlinkForPhoneURLs(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "deploy", "invc.service"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "RestrictAddressFamilies=") {
+			if !strings.Contains(line, "AF_NETLINK") {
+				t.Fatalf("deploy/invc.service blocks AF_NETLINK: %s", line)
+			}
+			return
+		}
+	}
+	t.Fatal("deploy/invc.service has no RestrictAddressFamilies line")
+}
+
+func TestLinuxServiceGitAutoUpdateReady(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "deploy", "invc.service"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(raw)
+	for _, want := range []string{
+		"--exit-on-update", "--update-interval 1m",
+		"GOCACHE=%h/.config/invc/go-cache", "GOPATH=%h/.config/invc/go",
+		"ReadWritePaths=%h/.config/invc", "EnvironmentFile=%h/.config/invc/invc.env",
+		"INVC_GIT_DIR",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("deploy/invc.service missing %q", want)
+		}
+	}
+	if strings.Contains(body, " --no-update") {
+		t.Fatal("deploy/invc.service still disables updates with --no-update")
+	}
+}
+
 func itoa64(n int64) string {
 	if n == 0 {
 		return "0"

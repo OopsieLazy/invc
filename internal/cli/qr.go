@@ -187,7 +187,7 @@ func qrSVG(text string) string {
 	const q = 2
 	const s = n + 2*q
 	var b strings.Builder
-	fmt.Fprintf(&b, `<svg viewBox="0 0 %d %d" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" role="img" aria-label="QR bin label">`, s, s)
+	fmt.Fprintf(&b, `<svg width="%d" height="%d" viewBox="0 0 %d %d" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" role="img" aria-label="QR bin label">`, s, s, s, s)
 	fmt.Fprintf(&b, `<rect width="%d" height="%d" fill="#fff"/><g fill="#000">`, s, s)
 	for r := 0; r < n; r++ {
 		for c := 0; c < n; c++ {

@@ -182,7 +182,9 @@ func (s *Server) Handler() http.Handler {
 // isAppPath reports whether an unprefixed request belongs to this app (used when
 // a reverse proxy strips the base path before forwarding).
 func isAppPath(p string) bool {
-	return p == "/" || p == "/app" || p == "/scan" || p == "/info" || strings.HasPrefix(p, "/api/")
+	return p == "/" || p == "/app" || p == "/scan" || p == "/info" ||
+		p == "/phone" || p == "/phone/qr.svg" || p == "/manifest.webmanifest" ||
+		p == "/sw.js" || strings.HasPrefix(p, "/icons/") || strings.HasPrefix(p, "/api/")
 }
 
 func (s *Server) recoverer(next http.Handler) http.Handler {

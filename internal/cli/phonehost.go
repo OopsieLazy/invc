@@ -13,8 +13,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -140,48 +138,6 @@ func (m *phoneHostManager) infoLocked() server.PhoneHostInfo {
 	}
 }
 
-func phoneInterfaceURLs(port int, basePath, scheme string, path string) []server.PhoneURL {
-	seen := map[string]bool{}
-	var out []server.PhoneURL
-	add := func(label, ip string) {
-		if ip == "" || seen[ip] {
-			return
-		}
-		seen[ip] = true
-		out = append(out, server.PhoneURL{Label: label, URL: scheme + "://" + net.JoinHostPort(ip, strconv.Itoa(port)) + basePath + path})
-	}
-	ifaces, _ := net.Interfaces()
-	for _, iface := range ifaces {
-		if iface.Flags&net.FlagUp == 0 {
-			continue
-		}
-		addrs, _ := iface.Addrs()
-		for _, a := range addrs {
-			ipn, ok := a.(*net.IPNet)
-			if !ok {
-				continue
-			}
-			ip4 := ipn.IP.To4()
-			if ip4 == nil {
-				continue
-			}
-			s := ip4.String()
-			if strings.HasPrefix(s, "100.") {
-				add("Tailscale", s)
-			} else if ipn.IP.IsPrivate() {
-				add("Wi-Fi / LAN", s)
-			}
-		}
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Label != out[j].Label {
-			return out[i].Label == "Tailscale"
-		}
-		return out[i].URL < out[j].URL
-	})
-	return out
-}
-
 func (m *phoneHostManager) startLocked() (server.PhoneHostInfo, error) {
 	if m.server != nil {
 		return m.infoLocked(), nil
@@ -214,7 +170,7 @@ func (m *phoneHostManager) startLocked() (server.PhoneHostInfo, error) {
 		IdleTimeout:       2 * time.Minute,
 	}
 	m.server, m.ln, m.port = srv, ln, port
-	m.urls = phoneInterfaceURLs(port, m.basePath, "https", "/phone")
+	m.urls = server.PhoneReachableURLs(port, m.basePath, "https", "/phone")
 	go func(s *http.Server, l net.Listener) {
 		err := s.ServeTLS(l, cert, key)
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {

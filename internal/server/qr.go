@@ -263,7 +263,7 @@ func qrEncodeSVG(text string) string {
 	const quiet = 4
 	size := n + quiet*2
 	var b strings.Builder
-	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" shape-rendering="crispEdges" role="img" aria-label="Phone access QR code"><rect width="%d" height="%d" fill="#fff"/><g fill="#000">`, size, size, size, size)
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" shape-rendering="crispEdges" role="img" aria-label="Phone access QR code"><rect width="%d" height="%d" fill="#fff"/><g fill="#000">`, size, size, size, size, size, size)
 	for r := 0; r < n; r++ {
 		for c := 0; c < n; c++ {
 			if m[r][c] == 1 {

@@ -71,7 +71,7 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 	if resp.StatusCode != 200 || !strings.Contains(body, `"service":"invc"`) {
 		t.Fatalf("stripped-root health %d %s", resp.StatusCode, body)
 	}
-	for _, stripped := range []string{"/app", "/info", "/scan"} {
+	for _, stripped := range []string{"/app", "/info", "/scan", "/phone", "/manifest.webmanifest", "/sw.js"} {
 		if resp, _ = get(stripped); resp.StatusCode != 200 {
 			t.Fatalf("stripped path %s status = %d, want 200", stripped, resp.StatusCode)
 		}
@@ -92,7 +92,12 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 			!strings.Contains(body, "view shelves, item, bin or search") || !strings.Contains(body, "audit stock & counts") ||
 			!strings.Contains(body, "CATEGORY") || !strings.Contains(body, "stored component") || !strings.Contains(body, "deptrow") ||
 			!strings.Contains(body, `id="editor"`) ||
-			!strings.Contains(body, "settings.cfg") || !strings.Contains(body, "deptbanner") {
+			!strings.Contains(body, "settings.cfg") || !strings.Contains(body, "deptbanner") ||
+			!strings.Contains(body, `rel="icon" href="./icons/icon-192.png"`) ||
+			!strings.Contains(body, "body.phone-open #stage") ||
+			!strings.Contains(body, "if(phoneOpen){ closePhonePanel(); return; }") ||
+			!strings.Contains(body, "function tailscalePhoneURL") ||
+			!strings.Contains(body, "white-space:nowrap") {
 			t.Fatalf("app page %s status=%d", appPath, resp.StatusCode)
 		}
 		if strings.Contains(body, "http://") || strings.Contains(body, "https://") {
@@ -221,7 +226,7 @@ func TestPhonePwaRoutes(t *testing.T) {
 		t.Fatalf("manifest code=%d type=%s", code, ctype)
 	}
 	code, body, _ = get("/invc/sw.js")
-	if code != 200 || !strings.Contains(body, "invc-phone-v2") || !strings.Contains(body, "addEventListener('push'") {
+	if code != 200 || !strings.Contains(body, "invc-phone-v3") || !strings.Contains(body, "addEventListener('push'") {
 		t.Fatalf("sw code=%d", code)
 	}
 	code, _, ctype = get("/invc/icons/icon-192.png")
@@ -237,8 +242,23 @@ func TestPhonePwaRoutes(t *testing.T) {
 		t.Fatalf("phone qr code=%d type=%s body=%s", code, ctype, body[:min(len(body), 120)])
 	}
 	code, body, _ = get("/invc/phone")
-	if !strings.Contains(body, `id="qrbox"`) || !strings.Contains(body, "Show QR to open on phone") || !strings.Contains(body, "phone/qr.svg") {
-		t.Fatalf("phone QR UI missing in phone page")
+	if !strings.Contains(body, `id="qrbox"`) || !strings.Contains(body, "Show QR to open on phone") || !strings.Contains(body, "phone/qr.svg") ||
+		!strings.Contains(body, `id="phonebar"`) || !strings.Contains(body, `id="phonegate"`) || !strings.Contains(body, `id="reminders"`) {
+		t.Fatalf("phone terminal UI missing phone bar/gate/QR/reminders")
+	}
+	if !strings.Contains(body, "X-INVC-Token") || !strings.Contains(body, "X-Invc-Phone") || !strings.Contains(body, "Access token required") ||
+		!strings.Contains(body, "applyPhoneGateMode") || !strings.Contains(body, "phoneModeBoot") ||
+		!strings.Contains(body, "phone/host/status',{headers:headers()}") || !strings.Contains(body, "indexOf('tailscale')") {
+		t.Fatalf("phone page missing loopback token / phone passphrase mode or Tailscale QR preference")
+	}
+	if !strings.Contains(body, "PHONE_MODE=/\\/phone\\/?$/.test(location.pathname)") ||
+		!strings.Contains(body, "body.phone-mode #inspector.open") {
+		t.Fatalf("phone page missing /phone mode activation or bibliography sheet")
+	}
+	if !strings.Contains(body, "line idx deptrow") || !strings.Contains(body, "COMMANDS") ||
+		!strings.Contains(body, "ITEM BIBLIOGRAPHY") || !strings.Contains(body, "PHONE CONNECTION") ||
+		!strings.Contains(body, "apiBase+'command'") {
+		t.Fatalf("phone page missing shared station terminal/department/command layout")
 	}
 	code, _, _ = get("/invc/phone/qr.svg?url=" + url.QueryEscape("javascript:alert(1)"))
 	if code != http.StatusBadRequest {
