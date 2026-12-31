@@ -22,6 +22,20 @@ labels*.html
 *.env
 !deploy/*.env.example
 *.token
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+phone-passphrase.txt
+vapid-private.key
+tls-selfsigned.*
+config.json
+invc.portable
+data/
+srv.out
+srv.err
+*.log
 
 # committed UI test deps/local artifacts
 test/ui/node_modules/
