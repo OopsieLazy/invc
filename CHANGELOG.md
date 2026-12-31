@@ -1,5 +1,39 @@
 # Changelog
 
+## v1.0.0 ? 2026-12-30
+
+Final v1.0 release build: new pixel-art chest/graph icon, portable Windows remote
+client, embedded Windows icon, PWA icon update, and M35 install/kiosk polish.
+
+### Added / changed
+
+- **New icon:** original black rounded-square app icon with a pixel Minecraft-like
+  chest whose front is a rising green square/candlestick graph
+  (`assets/icon.png`, `icon-512.png`, `icon-192.png`, `icon.ico`). Embedded as the
+  Windows amd64 executable icon via `cmd/invc/invc.rc` +
+  `rsrc_windows_amd64.syso`; phone PWA `/icons/icon-192.png` and `icon-512.png`
+  now serve the embedded PNGs (no longer the old programmatic `>_` glyph); app
+  page favicon uses the icon.
+- **Portable Windows remote client:** `invc.portable` marker makes
+  `config.DataDir()` use `<exe dir>/data`; `scripts/build-portable-windows.ps1`
+  builds a portable folder/zip with `invc.exe` + `invc.ico`, `data/config.json`
+  (server URL + token + operator desktop, no local DB), `Start INVC.cmd`,
+  `Create Desktop Shortcut.cmd`, README and checksums; installs to an app folder
+  (`C:\Apps\INVC`) and creates a Desktop `INVC.lnk` whose target is
+  `invc.exe station --attach` with the embedded icon.
+- **M35 follow-ups:** `invc-kiosk.sh` now sends the service token on its loopback
+  health probe (the hub runs `--require-key`, so the old probe looped forever);
+  added Windows SSH deployment helper `scripts/deploy-linux-ssh.ps1` +
+  `scripts/install-linux-remote.sh` and one-command Arch runbook section.
+- **Release archives:** build scripts include `invc.ico` and `invc.png` beside
+  the binary/docs in every release zip/tarball. Final cross-build: 6 binaries +
+  6 archives + SHA256SUMS v1.0.0; portable folder/zip built; live local station
+  restarted on v1.0.0.
+- Known limits unchanged: M35 real Arch/niri host cold-boot/Tailscale/three-
+  client/backup smoke still pending; portable clients need Tailscale Serve (or a
+  reachable HTTPS hub URL) and enter the token once per browser profile.
+
+## v0.20.0 ? 2026-12-30
 ## v0.20.0 — 2026-12-30
 
 M35 partial: Linux Arch/niri hub client mode, attached desktop/kiosk, kiosk

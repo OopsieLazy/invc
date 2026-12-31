@@ -70,11 +70,12 @@ the helper itself has not been run end-to-end against a physical Arch host yet.
    (`ProtectSystem=strict`, `ProtectHome=read-only`, `ReadWritePaths=%h/.config/invc`,
    etc.) and backups. `systemctl --user daemon-reload && systemctl --user enable
    --now invc.service`; `loginctl enable-linger "$USER"` for boot without login.
-4. Serve it to the tailnet with Tailscale Serve (HTTPS trusted cert). Confirm the
-   exact current `tailscale serve` flags with `tailscale serve status`; the
-   target is `https://<host>.<tailnet>.ts.net/invc` proxying to
-   `http://127.0.0.1:8139`. `--require-key` is already set in the unit, so every
-   request (even through the proxy/loopback) needs a token.
+4. Serve it to the tailnet with Tailscale Serve (HTTPS trusted cert):
+   `sudo tailscale serve --bg 8139` (root path on
+   `https://<host>.<tailnet>.ts.net` maps to `http://127.0.0.1:8139`; INVC's
+   `/invc` routes work through it). Confirm with `tailscale serve status`. The
+   `--require-key` in the unit means every request (even through the proxy/
+   loopback) needs a token.
 5. Verify:
    ```bash
    curl -fsS -H "X-INVC-Token: $TOKEN" http://127.0.0.1:8139/invc/api/v1/health

@@ -1,12 +1,9 @@
 package server
 
 import (
-	"bytes"
+	_ "embed"
 	"errors"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
 	"net"
 	"net/http"
 	"net/url"
@@ -40,39 +37,18 @@ self.addEventListener('fetch',e=>{
 });`)
 }
 
-var phoneIconCache = map[int][]byte{}
+//go:embed icon-192.png
+var phoneIcon192 []byte
+
+//go:embed icon-512.png
+var phoneIcon512 []byte
 
 func (s *Server) phoneIcon(size int) http.HandlerFunc {
+	data := phoneIcon192
+	if size == 512 {
+		data = phoneIcon512
+	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		data, ok := phoneIconCache[size]
-		if !ok {
-			img := image.NewRGBA(image.Rect(0, 0, size, size))
-			bg := color.RGBA{0, 0, 0, 255}
-			fg := color.RGBA{156, 204, 101, 255}
-			light := color.RGBA{242, 242, 242, 255}
-			for y := 0; y < size; y++ {
-				for x := 0; x < size; x++ {
-					img.Set(x, y, bg)
-				}
-			}
-			// simple terminal glyph: prompt chevron + underscore
-			p := size / 12
-			for i := 0; i < size/3; i++ {
-				for k := 0; k < p; k++ {
-					img.Set(size/4+i, size/4+i, fg)
-					img.Set(size*3/4-i, size/4+i, fg)
-				}
-			}
-			for y := size * 2 / 3; y < size*2/3+p; y++ {
-				for x := size / 4; x < size*3/4; x++ {
-					img.Set(x, y, light)
-				}
-			}
-			var buf bytes.Buffer
-			_ = png.Encode(&buf, img)
-			data = buf.Bytes()
-			phoneIconCache[size] = data
-		}
 		w.Header().Set("Content-Type", "image/png")
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 		_, _ = w.Write(data)

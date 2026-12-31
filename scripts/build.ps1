@@ -41,6 +41,10 @@ foreach ($t in $targets) {
     $docPath = Join-Path $repoRoot $doc
     if (Test-Path $docPath) { Copy-Item $docPath (Join-Path $stage $doc) }
   }
+  foreach ($asset in @(@("assets\icon.ico","invc.ico"), @("assets\icon-512.png","invc.png"))) {
+    $assetPath = Join-Path $repoRoot $asset[0]
+    if (Test-Path $assetPath) { Copy-Item $assetPath (Join-Path $stage $asset[1]) }
+  }
   $archivePath = Join-Path $outFull $archive
   Remove-Item -Force $archivePath -ErrorAction SilentlyContinue
   Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $archivePath -CompressionLevel Optimal

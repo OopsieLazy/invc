@@ -5,7 +5,7 @@ audit. `docs/roadmap.md` records owner-approved milestones;
 this file records the ordered engineering phases, acceptance gates, effort and
 dependencies so another agent can pick up without chat history.
 
-**Current release line:** v0.20.0 (Go, command-first, single binary, SQLite; M35 partial, real-host smoke pending).
+**Current release line:** v1.0.0 final release (Go, command-first, single binary, SQLite; M35 partial, real-host smoke pending).
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 

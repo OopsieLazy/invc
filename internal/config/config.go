@@ -24,16 +24,41 @@ type Config struct {
 	DBPath    string `json:"dbPath,omitempty"`    // empty = default under DataDir
 }
 
+// PortableMarker next to the executable switches DataDir to <exe dir>/data, so
+// a portable folder carries its own config/window profile without touching the
+// per-user config. Environment INVC_DATA_DIR still wins.
+const PortableMarker = "invc.portable"
+
 // DataDir is the per-user folder for the database, updates, and config file.
 // INVC_DATA_DIR overrides it for tests, portable profiles, and service accounts.
+// A portable build with an invc.portable marker beside the binary uses ./data.
 func DataDir() string {
 	if dir := strings.TrimSpace(os.Getenv("INVC_DATA_DIR")); dir != "" {
+		return dir
+	}
+	if dir, ok := portableDataDir(); ok {
 		return dir
 	}
 	if dir, err := os.UserConfigDir(); err == nil && dir != "" {
 		return filepath.Join(dir, "invc")
 	}
 	return ".invc"
+}
+
+func portableDataDir() (string, bool) {
+	exe, err := os.Executable()
+	if err != nil || exe == "" {
+		return "", false
+	}
+	if real, err := filepath.EvalSymlinks(exe); err == nil && real != "" {
+		exe = real
+	}
+	dir := filepath.Dir(exe)
+	fi, err := os.Stat(filepath.Join(dir, PortableMarker))
+	if err != nil || fi.IsDir() {
+		return "", false
+	}
+	return filepath.Join(dir, "data"), true
 }
 
 // DefaultDBPath is where a fresh local inventory database lives.

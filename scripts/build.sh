@@ -38,7 +38,12 @@ for target in $TARGETS; do
   for doc in README.md LICENSE MANUAL.md; do
     [ -f "$ROOT/$doc" ] && cp "$ROOT/$doc" "$stage/$doc"
   done
-  tar -czf "$OUT/$archive" -C "$stage" "$inside" README.md LICENSE MANUAL.md 2>/dev/null || \
+  [ -f "$ROOT/assets/icon.ico" ] && cp "$ROOT/assets/icon.ico" "$stage/invc.ico"
+  [ -f "$ROOT/assets/icon-512.png" ] && cp "$ROOT/assets/icon-512.png" "$stage/invc.png"
+  TARFILES="$inside README.md LICENSE MANUAL.md"
+  [ -f "$stage/invc.ico" ] && TARFILES="$TARFILES invc.ico"
+  [ -f "$stage/invc.png" ] && TARFILES="$TARFILES invc.png"
+  tar -czf "$OUT/$archive" -C "$stage" $TARFILES 2>/dev/null || \
     tar -czf "$OUT/$archive" -C "$stage" "$inside"
   rm -rf "$stage"
   echo "packaged $OUT/$archive"

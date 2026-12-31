@@ -103,7 +103,9 @@ network does not.
   HTTP (`-server`), and the phone scan page writes the same SQLite database. No
   local-only replica drift. `invc station --attach [URL]` opens the command window
   against a shared Linux/niri host without a local database (`--kiosk` locks
-  fullscreen; see `docs/linux-niri-host.md`).
+  fullscreen; see `docs/linux-niri-host.md`). A portable Windows remote client
+  (`scripts/build-portable-windows.ps1`) carries its own `data/` config and
+  Desktop shortcut with the new chest/graph icon.
 
 ## Quick start
 

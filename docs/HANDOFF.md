@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-30 (v0.20.0 M35 partial: station --attach/kiosk, niri/Wayland hooks, kiosk launcher, Linux runbook; real Arch/niri host smoke pending)
+**Last updated:** 2026-12-30 (v1.0.0 final release build: chest/graph icon embedded, portable Windows remote client + Desktop shortcut, M35 kiosk token fix/deploy helper; real Arch/niri host smoke pending)
 
 ## What exists and works
 
@@ -998,6 +998,26 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - **Pending M35 real-host gate:** physical Arch+niri cold boot/systemd linger,
   niri rule/app-id/fullscreen verification, Tailscale Serve TLS, three-client
   write/read-back and backup/restore drill. Roadmap keeps M35 open/partial.
+
+## v1.0.0 ? final release build: icon + portable remote client (2026-12-30)
+
+- New icon assets under `assets/` (black rounded square + pixel chest/graph);
+  Windows amd64 resource compiled via windres (`cmd/invc/invc.rc`,
+  `rsrc_windows_amd64.syso`); embedded icon verified via ExtractAssociatedIcon.
+  Phone PWA icons now embed `icon-192.png`/`icon-512.png`; app favicon points to
+  the icon.
+- Portable client: `config.DataDir()` checks `invc.portable` marker beside the
+  executable -> `<exe>/data`; `scripts/build-portable-windows.ps1` creates
+  folder/zip with remote `data/config.json`, Start/Create Desktop Shortcut cmds,
+  README/checksums, installs to `C:\Apps\INVC` and creates Desktop
+  `INVC.lnk` (target `invc.exe station --attach`, embedded icon). Build script
+  got explicit server URL `https://<host>.<tailnet>.ts.net/invc` and token
+  from existing `%APPDATA%\invc\config.json` (not committed).
+- M35 fixes: `invc-kiosk.sh` token header on health check; SSH deploy helper
+  (`scripts/deploy-linux-ssh.ps1`, `scripts/install-linux-remote.sh`) + runbook.
+- Final release build v1.0.0 (6 binaries + 6 archives incl. invc.ico/png +
+  SHA256SUMS), portable folder/zip built and installed; live local station
+  restarted on v1.0.0. Full Go gate + UI smoke rerun.
 
 ## Next step
 
