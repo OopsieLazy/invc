@@ -241,6 +241,14 @@ client/backup smoke; M35 remains partial until that gate passes.
 
 ### Phone PWA and automatic LAN TLS
 
+**Near-real-time updates:** station and phone pages share the same store, and the
+UI polls the lightweight `GET /api/v1/revision` counter once a second while idle
+and visible. Adding a resistor on one phone updates the station and other phones'
+home department counts, open department tables, and pinned item bibliography
+sheets within about a second (no manual reload; command scrollback and half-typed
+prompts are preserved). Set the phone/PWA aside and it pauses; returning to it
+catches up immediately.
+
 `invc station` / `invc serve` serve the phone PWA at `<base>/phone`. It is now
 the **same embedded station terminal shrunk into a vertical mobile page**
 (shared `app.html` template in phone mode): department selector home, `name@shop>`

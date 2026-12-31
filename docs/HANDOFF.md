@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-31 (public GitHub repo created at https://github.com/OopsieLazy/invc with sanitized history/tags, `.gitignore` secrets rules, branch protection and security settings; phone mini terminal + GitHub auto-update setup pushed; real Arch host systemd setup still pending)
+**Last updated:** 2026-12-31 (near-real-time sync across station + phones via O(1) SQLite revision polling; public GitHub repo configured; real Arch host systemd setup still pending)
 
 ## What exists and works
 
@@ -1199,6 +1199,44 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - **Added `SECURITY.md`** for private vulnerability reporting and secret-handling
   guidance; docs now reference the public repo URL and removed stale "no remote"
   caveats. CI (`ci` + `ui-smoke` jobs) triggered on the initial push.
+
+## Near-real-time sync across station + phones (2026-12-31)
+
+- **Symptom:** all clients share one SQLite store, but the UI loaded once; a
+  resistor added on one phone stayed invisible on the station/other phones until
+  manual reload/command.
+- **Store/server/remote:** `schema.sql` adds one-row `sync_state(id=1, revision)`
+  with `sync_log_ai`/`sync_log_au` triggers on `log` (covers all logged mutations
+  plus undo/redo) and `SetMeta` bumps revision in the same transaction (shop/UI
+  settings). `Store.Revision(ctx)` O(1) read; remote `Store.Revision` over
+  `GET /api/v1/revision`; server handler returns `{revision}` behind normal
+  auth/phone-listener/rate-limit middleware. Existing DBs get the table/triggers
+  idempotently from `schema.sql` on open (schema_version stays 5).
+- **Shared `app.html` UI:** polls `GET /api/v1/revision` every 1s while visible
+  and idle with a 5s AbortController timeout. On change: refresh current home
+  department counts (`loadHome({refresh:true})`), current department table
+  (`openDepartment(..., {refresh:true})`), and pinned ITEM BIBLIOGRAPHY sheet
+  (`loadInspector(pinnedCid)`), preserving scroll where practical; reloads
+  reminders if open. Polling pauses while busy/typing/palette/live search/editor
+  open or hidden/backgrounded; visibility/focus listeners trigger immediate
+  catch-up. Command scrollback is marked `view.terminalDirty` and never wiped by
+  a remote change; half-typed input untouched. Background refresh aborts if a
+  user command dirties the view mid-fetch. Live test bug fixed: `syncCanRun`
+  must not check `syncBusy` after `syncTick` sets it (refresh had been skipped).
+- **Tests:** store `TestRevisionTracksMutationsUndoRedoAndSettings`,
+  `TestRevisionMigratesExistingDatabase`; server
+  `TestRevisionEndpointAndRemoteStore`; phone page test asserts sync strings.
+  Live Edge Playwright: station + two phone pages + HTTPS phone-listener page —
+  phone A add → station/phone B home `1 items`; dept rows update on `take`;
+  open bibliography sheets update qty on `stock`; station `find` scrollback and
+  half-typed input preserved across remote adds; listener mode polls with
+  passphrase (`3 items`); zero errors/external requests. Existing phone UI test +
+  `test/ui/smoke.mjs` re-run PASS. `gofmt -l .` empty; `go vet ./...`; `go test
+  ./...` all packages pass.
+- **Docs:** ADR 0029, `docs/reviews/2026-12-31-live-sync-review.md`,
+  ARCHITECTURE, API, hosting, MANUAL, README, known-issues, CHANGELOG.
+- **Deploy note:** the Linux hub only picks this up after it pulls the commit
+  (GitHub auto-update setup must be active, or restart/update manually once).
 
 ## Next step
 

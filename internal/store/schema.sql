@@ -273,3 +273,19 @@ CREATE TABLE IF NOT EXISTS item_tags (
   PRIMARY KEY (cid, tag)
 );
 CREATE INDEX IF NOT EXISTS idx_item_tags_tag ON item_tags(tag);
+
+-- Live-sync revision. The log is the single write path for inventory mutations
+-- (including undo/redo UPDATEs), so triggers bump this one-row counter atomically;
+-- SetMeta bumps it too for shop/UI settings. Browser clients poll
+-- GET /api/v1/revision (O(1)) and refresh their visible view when it changes.
+CREATE TABLE IF NOT EXISTS sync_state (
+  id       INTEGER PRIMARY KEY CHECK (id = 1),
+  revision INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO sync_state(id, revision) VALUES (1, 0);
+CREATE TRIGGER IF NOT EXISTS sync_log_ai AFTER INSERT ON log BEGIN
+  UPDATE sync_state SET revision = revision + 1 WHERE id = 1;
+END;
+CREATE TRIGGER IF NOT EXISTS sync_log_au AFTER UPDATE ON log BEGIN
+  UPDATE sync_state SET revision = revision + 1 WHERE id = 1;
+END;

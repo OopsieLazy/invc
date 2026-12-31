@@ -202,6 +202,44 @@ func TestWindowFullscreenEndpoint(t *testing.T) {
 	}
 }
 
+func TestRevisionEndpointAndRemoteStore(t *testing.T) {
+	db := testStore(t)
+	srv := server.New(db)
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	getRev := func() int64 {
+		resp, err := http.Get(ts.URL + "/api/v1/revision")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		data, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != 200 {
+			t.Fatalf("revision status=%d body=%s", resp.StatusCode, data)
+		}
+		var out struct {
+			Revision int64 `json:"revision"`
+		}
+		if err := json.Unmarshal(data, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.Revision
+	}
+	before := getRev()
+	if _, err := db.AddItem(context.Background(), store.Item{Name: "resistor", Bin: 1101, Qty: 1}); err != nil {
+		t.Fatal(err)
+	}
+	after := getRev()
+	if after <= before {
+		t.Fatalf("revision did not increment over HTTP: %d -> %d", before, after)
+	}
+	rs := remote.New(ts.URL, "")
+	got, err := rs.Revision(context.Background())
+	if err != nil || got != after {
+		t.Fatalf("remote Revision = %d err=%v, want %d", got, err, after)
+	}
+}
+
 func TestPhonePwaRoutes(t *testing.T) {
 	db := testStore(t)
 	srv := server.New(db)
@@ -252,8 +290,9 @@ func TestPhonePwaRoutes(t *testing.T) {
 		t.Fatalf("phone page missing loopback token / phone passphrase mode or Tailscale QR preference")
 	}
 	if !strings.Contains(body, "PHONE_MODE=/\\/phone\\/?$/.test(location.pathname)") ||
-		!strings.Contains(body, "body.phone-mode #inspector.open") {
-		t.Fatalf("phone page missing /phone mode activation or bibliography sheet")
+		!strings.Contains(body, "body.phone-mode #inspector.open") ||
+		!strings.Contains(body, "apiBase+'revision'") || !strings.Contains(body, "applyRemoteChange") {
+		t.Fatalf("phone page missing /phone mode activation, bibliography sheet or live sync")
 	}
 	if !strings.Contains(body, "line idx deptrow") || !strings.Contains(body, "COMMANDS") ||
 		!strings.Contains(body, "ITEM BIBLIOGRAPHY") || !strings.Contains(body, "PHONE CONNECTION") ||

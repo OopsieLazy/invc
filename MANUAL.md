@@ -454,6 +454,16 @@ process); it is the station application and also exposes the HTTP API, command
 endpoint for the app window, and `/scan` page while running. The embedded app
 window is served at `/` and `/app`; plain server info remains at `/info`.
 
+**Near-real-time sync:** station and `/phone` clients poll
+`GET <base>/api/v1/revision` about once a second while visible and idle. Any
+mutation (add/take/stock/edit/undo/redo/photo/attachment/reminder/settings) bumps
+the revision; other open clients refresh home department counts, the current
+department table, or a pinned ITEM BIBLIOGRAPHY sheet without wiping command
+scrollback or a half-typed prompt. Polling pauses while a command runs, input is
+nonempty, the settings editor is open, or the page is hidden/backgrounded, and
+resumes on visibility/focus. CLI/remote commands always read the shared store
+directly, so their results are current.
+
 Scheduled backups: `invc serve --backup-dir /srv/invc/backups` (and `station`)
 writes a verified `invc-backup-YYYYMMDD-HHMMSS.db` at startup and every interval,
 keeping the newest `--backup-keep` (default 7) and never touching other files in

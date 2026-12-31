@@ -722,6 +722,14 @@ func (s *Store) Stats(ctx context.Context) (store.Stats, error) {
 	return out, err
 }
 
+func (s *Store) Revision(ctx context.Context) (int64, error) {
+	var out struct {
+		Revision int64 `json:"revision"`
+	}
+	err := s.do(ctx, http.MethodGet, "revision", nil, nil, &out)
+	return out.Revision, err
+}
+
 func (s *Store) Meta(ctx context.Context, key string) (string, error) {
 	var out struct {
 		Value string `json:"value"`

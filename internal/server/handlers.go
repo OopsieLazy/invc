@@ -15,6 +15,7 @@ import (
 func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/health", s.health)
 	mux.HandleFunc("GET /api/v1/stats", s.stats)
+	mux.HandleFunc("GET /api/v1/revision", s.revision)
 	mux.HandleFunc("GET /api/v1/metrics", s.metricsHandler)
 
 	mux.HandleFunc("GET /api/v1/items", s.listItems)
@@ -145,6 +146,17 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, st)
+}
+
+// revision is the tiny polling endpoint browser clients use for near-real-time
+// updates. It is O(1) and returns a single monotonic counter.
+func (s *Server) revision(w http.ResponseWriter, r *http.Request) {
+	rev, err := s.St.Revision(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int64{"revision": rev})
 }
 
 func intParam(r *http.Request, key string) (*int, error) {

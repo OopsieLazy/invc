@@ -217,6 +217,17 @@ page, other CLI devices, and verified software updates.
   `INVC_ACCESS_LOG=1` writes one JSON line per request to stderr with method,
   path, status, bytes, duration, remote, ts only (never tokens, bodies or query
   strings).
+- **Near-real-time sync:** SQLite `sync_state(id=1, revision)` is a one-row
+  monotonic counter. Triggers `sync_log_ai`/`sync_log_au` bump it on every log
+  insert/update (covering all logged mutations plus undo/redo), and `SetMeta`
+  bumps it in the same transaction for settings/theme changes. `Store.Revision`
+  reads it O(1); `GET /api/v1/revision` exposes `{revision}` (auth/phone-listener
+  rules apply like any API call). The shared `app.html` station and phone pages
+  poll it once per second while visible/idle with an AbortController timeout; on
+  change they refresh the current home/department view and any pinned ITEM
+  BIBLIOGRAPHY sheet/inspector, returning to the latest snapshot without touching
+  command scrollback or typed input. Polling pauses while busy/typing/editing or
+  hidden and resumes immediately on visibility/focus.
 - **Roles:** HTTP auth accepts static `--token` as admin or scoped `invc_...`
   tokens looked up by SHA-256 hash (revoked/unknown -> 401). `readonly` allows
   GET/HEAD only, `editor` allows data writes except admin routes/commands, and

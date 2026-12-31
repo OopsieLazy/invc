@@ -1,6 +1,20 @@
 # Changelog
 
-## Unreleased — phone mini terminal + GitHub auto-updates (2026-12-31)
+## Unreleased — near-real-time device sync + phone mini terminal + GitHub auto-updates (2026-12-31)
+
+- **Near-real-time sync:** new SQLite `sync_state` one-row revision bumped by log
+  insert/update triggers (all logged mutations + undo/redo) and `SetMeta`; new
+  `Store.Revision`/remote method and `GET /api/v1/revision` O(1) endpoint. The
+  shared station `/app` and phone `/phone` UIs poll once a second while idle and
+  visible, refreshing home department counts, the current department table and
+  pinned ITEM BIBLIOGRAPHY sheets within about a second across station + all
+  phones without wiping command scrollback or half-typed input; pauses while
+  busy/typing/editor/background and catches up on visibility/focus. Listener
+  passphrase headers work for the revision poll; AbortController 5s timeout
+  avoids stuck polls. Tests: `TestRevisionTracksMutationsUndoRedoAndSettings`,
+  `TestRevisionMigratesExistingDatabase`, `TestRevisionEndpointAndRemoteStore`,
+  live browser test with station + two phones + listener page.
+
 
 - `/phone` now serves the same embedded station terminal (`app.html`) in phone
   mode instead of a separate search/detail page: vertical mini version with

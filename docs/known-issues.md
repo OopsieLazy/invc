@@ -67,6 +67,16 @@ week" unless listed in `roadmap.md`.
   expiry; `readonly` cannot use `POST /api/v1/command`, `editor` is blocked from
   admin routes and admin CLI commands, and invalid presented tokens are rejected
   even from loopback. Static `--token` remains admin.
+- **Near-real-time sync is ~1s polling, not WebSocket push.** Open station/phone
+  pages poll `/api/v1/revision` once per second while visible and idle; updates
+  appear within roughly 1–2 seconds on a normal network. Polling deliberately
+  pauses while a command is running, input is non-empty, the settings editor is
+  open, or the page is hidden/backgrounded (mobile PWA suspension), and catches up
+  on visibility/focus. Command scrollback/history in a terminal output view is not
+  rewritten when a remote change lands (use `clear`/home or open the item sheet to
+  see the refreshed view); home counts, department tables and pinned item sheets do
+  refresh automatically. A phone listener passphrase or station token is required
+  for the revision call like any other API request.
 - **No offline remote mode.** Remote CLI mode requires reachability to the station.
   Local station mode works fully offline. There is deliberately no local replica
   merge (the old fingerprint-skip sync bug is documented in `docs/sync.md`).

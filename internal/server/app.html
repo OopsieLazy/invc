@@ -454,7 +454,8 @@
       photoTargetCid=0, currentPhotoUrl='', photoIds={}, photoIdsLoaded=false, photoIdsLoading=null,
       settingsMap={}, pageSize=100, editorOpen=false, editorOriginal='', editorEscArmed=false, settingsChanged=false,
       attachTargetCid=0, lastInspectorCid=0, phoneOpen=false,
-      phoneListener=false, phoneCred='', lastPhoneHost=null;
+      phoneListener=false, phoneCred='', lastPhoneHost=null,
+      syncRev=-1, syncTimer=null, syncBusy=false;
   function promptText(){
     var tpl=settingsMap['ui.prompt'];
     if(!tpl) tpl='{operator}@{shop}>';
@@ -994,6 +995,7 @@
     await loadHome();
     if(!phoneListener) loadPhoneHost();
     cmd.focus();
+    syncRev=-1; syncInit();
     try{ if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function(){}); }catch(e){}
   }
   async function phoneModeBoot(){
@@ -1546,11 +1548,15 @@
     if(seq===viewSeq){ scrollBottom(); cmd.focus(); }
   }
   /* Department click swaps the department index for that department's items. */
-  async function openDepartment(n, label){
+  async function openDepartment(n, label, opts){
+    opts=opts||{};
+    var refresh=!!opts.refresh;
     if(busy || deptLoading) return;
     deptLoading=true;
     var seq=++viewSeq;
-    clearBrowseSelection(); closeMenu(); clearLive(); closeInspector();
+    var oldScroll=refresh?term.scrollTop:0;
+    if(!refresh){ clearBrowseSelection(); closeMenu(); clearLive(); closeInspector(); }
+    else { browseSel=-1; }
     var page=null, err=null, limit=pageSize;
     try{
       var res=await fetch(apiBase+'items?dept='+encodeURIComponent(n)+'&sort=bin&limit='+encodeURIComponent(limit),{headers:headers()});
@@ -1559,13 +1565,14 @@
       if(!res.ok) throw new Error((body&&body.error)||('HTTP '+res.status));
       page=body;
     }catch(e){ err=e; }
-    if(seq!==viewSeq){ return; }
+    if(seq!==viewSeq){ deptLoading=false; return; }
     await ensureSections();
-    if(seq!==viewSeq){ return; }
+    if(seq!==viewSeq){ deptLoading=false; return; }
+    if(refresh && view && view.terminalDirty){ deptLoading=false; return; }
     deptLoading=false;
     out.textContent=''; live.textContent=''; menuItems=[]; menuSel=-1; liveItems=[]; liveSel=-1;
     moreRow=null; currentBatch++;
-    view={kind:'dept', n:n, label:String(label||''), nextCursor:'', total:0, loaded:0, limit:limit};
+    view={kind:'dept', n:n, label:String(label||''), nextCursor:'', total:0, loaded:0, limit:limit, terminalDirty:false};
     if(err){
       appendOutput('error: '+(err&&err.message?err.message:String(err)),true);
       scrollBottom(); cmd.focus(); return;
@@ -1585,23 +1592,33 @@
     renderDeptRows(page.rows||[]);
     if(!page.rows || !page.rows.length) appendLine('  no items in this department','d');
     addMoreRow();
+    if(refresh){
+      term.scrollTop=Math.min(oldScroll, term.scrollHeight);
+      return;
+    }
     scrollBottom(); cmd.focus();
   }
 
   /* Home screen: minimal department index like the original INVOS homepage. */
-  async function loadHome(){
-    viewSeq++; deptLoading=false; moreRow=null;
-    view={kind:'home'};
-    clearBrowseSelection();
-    closeInspector();
+  async function loadHome(opts){
+    opts=opts||{};
+    var refresh=!!opts.refresh;
+    var oldScroll=refresh?term.scrollTop:0;
+    var seq=++viewSeq; deptLoading=false; moreRow=null;
+    view={kind:'home', terminalDirty:false};
+    if(!refresh){ clearBrowseSelection(); closeInspector(); }
+    else { browseSel=-1; }
     deptLabels={}; deptMeta={}; sectionLabels={}; sectionsLoaded=false;
     currentBatch=0;
     out.textContent='';
     try{
       var dr=await fetch(apiBase+'depts',{headers:headers()});
       checkAuth(dr);
+      if(seq!==viewSeq) return;
+      if(refresh && view && view.terminalDirty) return;
       if(dr.ok){
         var depts=await dr.json();
+        if(seq!==viewSeq) return;
         appendLine('DEPARTMENTS','w');
         depts.forEach(function(d){
           deptLabels[d.n]=String(d.label||'');
@@ -1619,9 +1636,56 @@
         });
       }
     }catch(e){}
+    if(seq!==viewSeq) return;
     appendLine('','g');
     appendLine('  COMMANDS','c',{idx:true,click:function(){ cmd.value='/'; onInput(); cmd.focus(); }});
+    if(refresh){ term.scrollTop=Math.min(oldScroll, term.scrollHeight); return; }
     scrollBottom();
+  }
+
+  /* Near-real-time sync: poll the O(1) store revision once a second while the
+     page is visible and idle. A change refreshes the current home/department
+     view and any pinned ITEM BIBLIOGRAPHY sheet; command scrollback and input
+     are never wiped. */
+  function syncCanRun(){
+    if(document.hidden || busy || deptLoading || editorOpen) return false;
+    if(PHONE_MODE && $('phonegate').classList.contains('open')) return false;
+    if(cmd.value.trim() || menuItems.length || liveItems.length) return false;
+    return true;
+  }
+  async function applyRemoteChange(){
+    if(!view.terminalDirty){
+      if(view.kind==='home') await loadHome({refresh:true});
+      else if(view.kind==='dept') await openDepartment(view.n, view.label, {refresh:true});
+    }
+    if(pinnedCid) await loadInspector(pinnedCid);
+    if($('reminders').classList.contains('open')) loadReminders();
+  }
+  async function syncTick(){
+    if(syncBusy || !syncCanRun()) return;
+    syncBusy=true;
+    var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
+    var to=ctrl?setTimeout(function(){ try{ ctrl.abort(); }catch(e){} },5000):null;
+    try{
+      var opts={headers:headers()};
+      if(ctrl) opts.signal=ctrl.signal;
+      var res=await fetch(apiBase+'revision',opts);
+      if(res.status===401){ checkAuth(res); return; }
+      if(!res.ok) return;
+      var body=await res.json();
+      var rev=Number(body.revision);
+      if(!isFinite(rev)) return;
+      if(syncRev<0){ syncRev=rev; return; }
+      if(rev===syncRev) return;
+      if(!syncCanRun()) return;
+      await applyRemoteChange();
+      syncRev=rev;
+    }catch(e){}finally{ if(to) clearTimeout(to); syncBusy=false; }
+  }
+  async function syncInit(){
+    if(syncTimer) return;
+    await syncTick();
+    syncTimer=setInterval(syncTick,1000);
   }
 
   async function run(line){
@@ -1674,6 +1738,7 @@
       openSettingsEditor(); return;
     }
     busy=true;
+    if(view) view.terminalDirty=true;
     clearBrowseSelection();
     currentBatch++;
     clearLive(); closeMenu();
@@ -1931,6 +1996,8 @@
       quitStation();
     }
   });
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) syncTick(); });
+  window.addEventListener('focus',function(){ syncTick(); });
   if(PHONE_MODE){
     setupPhoneEvents();
     phoneModeBoot();
@@ -1939,6 +2006,7 @@
     clearInput(); updatePromptVisuals();
     loadHome();
     cmd.focus();
+    syncInit();
   }
 })();
 </script>

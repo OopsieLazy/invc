@@ -2208,12 +2208,29 @@ func (s *SQLite) Meta(ctx context.Context, key string) (string, error) {
 	return v, err
 }
 
-// SetMeta writes a shop-level setting.
+// Revision returns the live-sync revision bumped by log triggers and SetMeta.
+// sync_state has one row, so polling this is an O(1) primary-key lookup.
+func (s *SQLite) Revision(ctx context.Context) (int64, error) {
+	var rev int64
+	err := s.db.QueryRowContext(ctx, `SELECT revision FROM sync_state WHERE id=1`).Scan(&rev)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return rev, err
+}
+
+// SetMeta writes a shop-level setting and bumps the live-sync revision so
+// connected terminals refresh settings/theme changes too.
 func (s *SQLite) SetMeta(ctx context.Context, key, value string) error {
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO meta(key,value) VALUES(?,?)
-		 ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, value)
-	return err
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO meta(key,value) VALUES(?,?)
+			 ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, value); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE sync_state SET revision = revision + 1 WHERE id = 1`)
+		return err
+	})
 }
 
 // compile-time proof that SQLite satisfies the contract the SaaS build also targets

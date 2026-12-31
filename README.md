@@ -103,7 +103,10 @@ network does not.
   (`--access-log`), with no tokens/bodies logged.
 - **Shared store for phones/laptops** — another `invc` can attach to the station over
   HTTP (`-server`), and the phone page writes the same SQLite database. No
-  local-only replica drift. The `/phone` PWA is the station command terminal
+  local-only replica drift. The station app and phone pages poll an O(1) revision
+  counter once a second, so home counts, department tables and open item
+  bibliography sheets refresh across all devices in near real time while idle
+  (command scrollback and typed input are left alone). The `/phone` PWA is the station command terminal
   shrunk into a vertical phone screen: department selector, prompt with `add`/
   `take`/`stock`/`info`/`find` and the `/` palette, live search, a full-screen
   ITEM BIBLIOGRAPHY sheet (photo/attachments/actions) on `info`/row tap, plus

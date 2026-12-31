@@ -359,6 +359,9 @@ type Store interface {
 
 	// misc
 	Stats(ctx context.Context) (Stats, error)
+	// Revision is a cheap monotonic counter bumped by logged inventory mutations
+	// and SetMeta; clients poll it to refresh visible views in near real time.
+	Revision(ctx context.Context) (int64, error)
 	Meta(ctx context.Context, key string) (string, error)
 	SetMeta(ctx context.Context, key, value string) error
 	Close() error
