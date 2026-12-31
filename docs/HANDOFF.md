@@ -1252,8 +1252,14 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   test asserts both paths; docs/updates/linux-niri-host/deploy README/
   ARCHITECTURE/known-issues/CHANGELOG updated with troubleshooting.
 - **Host action:** copied updated unit to station, `daemon-reload`/restart;
-  pending sync commit activates and future pushes auto-update (verified via host
-  health/version + journal).
+  pending sync commit activated and future pushes auto-update (verified via host
+  health/version + journal). During activation the journal also exposed a second
+  bug: validating the new candidate while an older pending update existed made
+  the candidate auto-apply the pending update to itself and print
+  `invc: staged update activated...` instead of `invc <version>`, rejecting a
+  valid build until the next minute. `ValidateBinary` now sets
+  `INVC_NO_AUTO_APPLY=1`; regression test
+  `TestValidateBinaryIgnoresPendingAutoApply` passes.
 
 ## Next step
 

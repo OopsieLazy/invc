@@ -10,6 +10,12 @@
   updated tests/docs/runbook troubleshooting (including intermittent
   `Could not resolve host: github.com` guidance). Live Arch host unit patched and
   restarted; pending sync commit activated and subsequent pushes auto-update.
+- **Update validation vs pending update:** `ValidateBinary` now runs the
+  candidate `version` with `INVC_NO_AUTO_APPLY=1`. Previously, when an older
+  pending update existed (e.g. after a failed activation), the candidate's
+  startup auto-apply replaced itself and printed the activation notice, rejecting
+  a valid build and delaying the next retry by one poll interval. Regression test
+  `TestValidateBinaryIgnoresPendingAutoApply` added.
 
 - **Near-real-time sync:** new SQLite `sync_state` one-row revision bumped by log
   insert/update triggers (all logged mutations + undo/redo) and `SetMeta`; new

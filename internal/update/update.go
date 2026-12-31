@@ -193,6 +193,11 @@ func ValidateBinary(path, version string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, "version")
+	// Validation must be a pure read of the candidate's version line. Without
+	// INVC_NO_AUTO_APPLY, a candidate launched while an older pending update is
+	// still staged would auto-apply that update to itself and print the activation
+	// notice instead of its version, rejecting a valid build.
+	cmd.Env = append(os.Environ(), "INVC_NO_AUTO_APPLY=1")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("candidate does not run (version failed): %v: %s", err, oneLine(out))
