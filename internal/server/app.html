@@ -285,6 +285,10 @@
 <script>
 "use strict";
 (function(){
+  var APP_PARAMS=null;
+  try{ APP_PARAMS=new URLSearchParams(location.search||''); }catch(e){}
+  var ATTACH_CLIENT=!!(APP_PARAMS && APP_PARAMS.get('attach')==='1');
+  var KIOSK_MODE=!!(APP_PARAMS && APP_PARAMS.get('kiosk')==='1');
   /* =====================================================================
      INVC embedded command window — adapted from the original INV.OS terminal
      shell (one prompt line in flow, live item search, clickable rows, / command
@@ -530,6 +534,12 @@
     return Math.abs(window.outerWidth-window.innerWidth)<=2 && Math.abs(window.outerHeight-window.innerHeight)<=2;
   }
   function requestWindowMode(fullscreen){
+    if(KIOSK_MODE){
+      appendLine('kiosk mode: fullscreen is locked','d'); scrollBottom(); return;
+    }
+    if(ATTACH_CLIENT){
+      appendLine('attached window: use F11 to change fullscreen mode','d'); scrollBottom(); return;
+    }
     fetch(apiBase+'window/fullscreen',{method:'POST',headers:headers(),body:JSON.stringify({fullscreen:!!fullscreen})})
       .then(function(res){
         if(res.ok) return null;
@@ -540,7 +550,11 @@
       }).catch(function(){});
   }
   function quitStation(){
+    if(KIOSK_MODE){
+      appendLine('kiosk mode: exit/quit is disabled','d'); scrollBottom(); cmd.focus(); return;
+    }
     clearLiveTimer(); closeMenu(); clearLive();
+    if(ATTACH_CLIENT){ window.close(); return; }
     fetch(apiBase+'station/quit',{method:'POST',headers:headers(),body:'{}'})
       .then(function(res){
         if(res.ok) return null;
@@ -751,6 +765,12 @@
     }
   }
   function openPhonePanel(){
+    var h=String(location.hostname||'');
+    var isLocal=(h==='localhost'||h==='127.0.0.1'||h==='::1'||h==='[::1]'||h==='');
+    if(ATTACH_CLIENT && !isLocal){
+      appendLine('phone connection controls are only available on the station host (open /phone there)','d');
+      scrollBottom(); cmd.focus(); return;
+    }
     phoneOpen=true; phonebox.classList.add('open'); phonebox.setAttribute('aria-hidden','false');
     phoneStatus.textContent='checking…'; phoneQR.style.display='none';
     loadPhoneHost(); phoneClose.focus();
@@ -1524,7 +1544,11 @@
       if(browseSel>=0){ e.preventDefault(); clearBrowseSelection(); return; }
       if(menuItems.length || liveItems.length){ e.preventDefault(); closeMenu(); clearLive(); if(cmd.value.charAt(0)==='/') clearInput(); updatePromptVisuals(); return; }
       if(cmd.value){ e.preventDefault(); clearInput(); updatePromptVisuals(); return; }
-      if(isFullscreen()){ e.preventDefault(); requestWindowMode(false); }
+      if(isFullscreen()){
+        e.preventDefault();
+        if(KIOSK_MODE || ATTACH_CLIENT) return;
+        requestWindowMode(false);
+      }
       return;
     }
     if(e.ctrlKey && (e.key==='l'||e.key==='L')){ e.preventDefault(); out.textContent=''; viewSeq++; deptLoading=false; moreRow=null; view={kind:'home'}; clearLive(); closeMenu(); clearBrowseSelection(); scrollBottom(); return; }

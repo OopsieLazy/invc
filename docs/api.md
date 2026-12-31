@@ -62,7 +62,7 @@ curl -s -H "X-INVC-Token: $TOKEN" "$BASE/api/v1/health"
 | GET | `/api/v1/stats` | `{items, pieces, bins, low, projects, log, dbBytes}` |
 | GET | `/api/v1/metrics` | `{version, uptime_seconds, requests, errors, client_errors, server_errors, in_flight, latency_avg_ms, latency_max_ms, status_counts, items, pieces, bins, low, projects, log_entries, db_size_bytes}` (readonly GET allowed; counters reset on process restart; optional JSON access log via `--access-log` / `INVC_ACCESS_LOG=1` redacts tokens/bodies/query) |
 | GET | `/api/v1/scan?code=INV:1101` | resolves `INV:1101`, `1101`, `C-001` → `{code, kind, bin, cid, item, items, message}` |
-| GET | `/` or `<base>/` | embedded command window UI (`app.html`, single file; also at `/app`) |
+| GET | `/` or `<base>/` | embedded command window UI (`app.html`, single file; also at `/app`); `?attach=1` client mode (exit closes window, F11 fullscreen, remote phone controls hidden), `?kiosk=1` locks fullscreen and blocks exit/quit/windowed client-side |
 | GET | `/phone` | mobile PWA phone page (token gate, search/detail/take/stock/count, service worker) |
 | GET | `/manifest.webmanifest`, `/sw.js`, `/icons/icon-192.png`, `/icons/icon-512.png` | PWA shell assets |
 | GET | `/phone/qr.svg?url=<http(s) URL>` | server-generated SVG QR (up to 106 bytes; http/https only; never contains token/passphrase) |

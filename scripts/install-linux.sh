@@ -7,6 +7,7 @@
 # Installs:
 #   ~/.local/bin/invc              (binary; uses INVC_BIN, ./invc, or dist/invc-linux-{amd64,arm64})
 #   ~/.local/bin/invc-station      (Linux fullscreen window launcher; finds sibling invc)
+#   ~/.local/bin/invc-kiosk        (niri/attach kiosk loop; waits for invc.service health)
 #   ~/.local/share/applications/invc-station.desktop
 # With --service also installs the systemd user unit for headless `invc serve`
 # and creates ~/.config/invc/invc.env from the example if absent (edit the token!).
@@ -51,10 +52,12 @@ fi
 mkdir -p "$INSTALL_DIR" "$APPS_DIR" "$CONFIG_DIR" "$DATA_DIR"
 install -m 0755 "$SRC" "$INSTALL_DIR/invc"
 install -m 0755 "$ROOT/scripts/invc-station.sh" "$INSTALL_DIR/invc-station"
+install -m 0755 "$ROOT/scripts/invc-kiosk.sh" "$INSTALL_DIR/invc-kiosk"
 sed "s|^Exec=.*|Exec=$INSTALL_DIR/invc-station|" "$ROOT/deploy/invc-station.desktop" \
   > "$APPS_DIR/invc-station.desktop"
 echo "installed $INSTALL_DIR/invc"
 echo "installed $INSTALL_DIR/invc-station"
+echo "installed $INSTALL_DIR/invc-kiosk"
 echo "installed $APPS_DIR/invc-station.desktop"
 echo "data dir $DATA_DIR (shared by CLI, station and service)"
 
@@ -79,8 +82,8 @@ if ! command -v chromium >/dev/null 2>&1 && ! command -v chromium-browser >/dev/
    ! command -v google-chrome >/dev/null 2>&1 && ! command -v microsoft-edge >/dev/null 2>&1; then
   echo "note: no Chromium/Chrome/Edge found; station window needs one (or falls back to default browser)"
 fi
-if ! command -v xdotool >/dev/null 2>&1; then
-  echo "note: xdotool not found; Linux fullscreen Esc/windowed commands need it (or press F11)"
+if ! command -v xdotool >/dev/null 2>&1 && ! command -v niri >/dev/null 2>&1; then
+  echo "note: neither xdotool nor niri found; fullscreen Esc/windowed toggling needs niri IPC or xdotool (or F11)"
 fi
 
 case ":$PATH:" in

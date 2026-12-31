@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-30 (v0.19.0 M34 custom fields/tags + metrics/access log + systemd hardening + committed Playwright smoke/CI; M35 Linux/niri next per ADR 0027)
+**Last updated:** 2026-12-30 (v0.20.0 M35 partial: station --attach/kiosk, niri/Wayland hooks, kiosk launcher, Linux runbook; real Arch/niri host smoke pending)
 
 ## What exists and works
 
@@ -967,6 +967,37 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - Metadata docs updated: CHANGELOG, roadmap (M29–M34 complete, M35 next), BUILDPLAN,
   API, MANUAL, README, ARCHITECTURE, hosting, known-issues, development,
   `docs/reviews/2026-12-30-m34-release-review.md`.
+
+## v0.20.0 ? M35 partial: attach client + kiosk + Linux/niri runbook (2026-12-30)
+
+- `station --attach [URL]` / `--remote [URL]`: pure client mode; main
+  `stationAttachFlag` resolves target before store selection, so no local SQLite
+  is opened/created and no local server/updater/backup/phone host starts; opens
+  `<server>/app?attach=1` in Chromium app window with dedicated
+  `DataDir/window-attach` profile; URL validated/missing errors; exit/quit/Ctrl+C
+  close client window only.
+- Kiosk/attach page: URL params `attach=1`/`kiosk=1`; kiosk blocks
+  fullscreen/windowed/exit/quit/Esc client-side; attach exit uses `window.close`
+  and F11 guidance; non-loopback attached clients skip phone-host controls with
+  station-host message. `--kiosk`/`invc kiosk` locked fullscreen; `--kiosk` +
+  `--tui` rejected. Local `station --kiosk` appends `?kiosk=1`.
+- Linux: Chromium args add `--class=invc` and `--ozone-platform=wayland` when
+  `WAYLAND_DISPLAY` set; `window_other.go` tries `niri msg action fullscreen`
+  when niri available before xdotool fallback. `scripts/invc-kiosk.sh` waits for
+  `/api/v1/health` and loops attach kiosk; `install-linux.sh` installs
+  `invc-kiosk`; `deploy/niri-invc.kdl` snippet; hardened `deploy/invc.service`
+  hub ExecStart with `-db`, `--backup-dir`, `--no-update`.
+- Runbook `docs/linux-niri-host.md` (Arch/Tailscale Serve/systemd/niri/Windows/
+  phone/migration/rollback/verified-vs-pending). ADR 0027 marked partial.
+- Tests: CLI `TestM35ParseStationAttachAndKiosk` /
+  `TestM35AttachResolvesURLAndNeverOpensStoreOrServer` (nil Store, no DB, URL/
+  profile/kiosk), `cmd/invc` `TestStationAttachFlagDetection`, UI smoke extended
+  with `/app?attach=1&kiosk=1` locking windowed/exit with server still healthy;
+  `sh -n` for kiosk/station/install scripts. Full gate PASS; build v0.20.0;
+  live station restarted; UI smoke passed.
+- **Pending M35 real-host gate:** physical Arch+niri cold boot/systemd linger,
+  niri rule/app-id/fullscreen verification, Tailscale Serve TLS, three-client
+  write/read-back and backup/restore drill. Roadmap keeps M35 open/partial.
 
 ## Next step
 

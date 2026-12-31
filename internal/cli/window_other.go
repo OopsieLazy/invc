@@ -4,6 +4,7 @@ package cli
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 	"runtime"
 )
@@ -15,9 +16,18 @@ import (
 func setAppWindowFullscreen(_ *appWindow, fullscreen bool) error {
 	switch runtime.GOOS {
 	case "linux":
+		// Native Wayland/niri: toggle the focused window via niri IPC (no xdotool
+		// dependency). On X11/XWayland fall back to sending the browser's F11.
+		if os.Getenv("WAYLAND_DISPLAY") != "" || os.Getenv("NIRI_SOCKET") != "" {
+			if path, err := exec.LookPath("niri"); err == nil {
+				if err := exec.Command(path, "msg", "action", "fullscreen").Run(); err == nil {
+					return nil
+				}
+			}
+		}
 		path, err := exec.LookPath("xdotool")
 		if err != nil {
-			return errors.New("leaving fullscreen with Esc needs xdotool on Linux (or press F11)")
+			return errors.New("leaving fullscreen needs niri IPC or xdotool on Linux (or press F11)")
 		}
 		if err := exec.Command(path, "key", "F11").Run(); err != nil {
 			return errors.New("could not send F11 to the window (press F11 to leave fullscreen)")

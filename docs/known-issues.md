@@ -21,6 +21,18 @@ week" unless listed in `roadmap.md`.
   listener, spawns the new binary with the same arguments, and exits. Under systemd
   use `--exit-on-update` with `Restart=always` (see `deploy/invc.service`) so the
   service manager starts the new binary instead of a child in a stopping unit.
+- **M35 Linux host/attached desktop limits (v0.20.0 partial):** attach mode
+  (`station --attach/--remote`) and kiosk locks are implemented and unit/UI smoke
+  tested, but real Arch+niri host cold boot with systemd `--user` + `enable-linger`,
+  niri `spawn-at-startup`/`window-rule`/Chromium Wayland app-id/fullscreen, Tailscale
+  Serve HTTPS from phone/desktop, and three-client write/read-back + backup/restore
+  drill are still pending on the physical Linux PC. `--attach` relies on entering
+  the API token once in the dedicated `window-attach` profile; attached non-kiosk
+  window fullscreen changes use F11 (remote server cannot control local window
+  chrome); `--kiosk` locks fullscreen and disables exit/quit/windowed client-side.
+  `invc-kiosk.sh` requires curl or wget for health checks; niri fullscreen IPC
+  command/rule syntax is best-effort and must be verified on the installed niri
+  version.
 - **M34 customization/observability limits:** custom field definitions can be
   added/renamed but not deleted (keys stay for undo/history); tags are lowercase,
   single-token (no spaces), optional leading `#`; item delete/merge keeps field

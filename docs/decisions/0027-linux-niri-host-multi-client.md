@@ -1,6 +1,6 @@
 # ADR 0027 — Linux Arch/niri host, Windows desktop client, and fullscreen kiosk (post-M34 plan)
 
-- **Status:** Proposed (owner direction 2026-12-30); implement after M34
+- **Status:** Partially implemented in v0.20.0 (client mode, kiosk/attach launcher, niri/Wayland hooks, systemd/Tailscale runbook); real Arch+niri host smoke still pending. See `docs/linux-niri-host.md`.
 - **Supersedes/extends:** ADR 0003 (shared store, no replica), ADR 0026 (M30–M34)
 - **Target host:** Arch Linux + niri (Wayland), with a Windows desktop `invc.exe`
   and the `/phone` PWA as the three synced clients.
@@ -53,9 +53,9 @@ is no replica, merge, or offline fork.
   unreachable, clients show a clear error and stop; they do not queue divergent
   writes. Phone writes appear on the next desktop/Linux read and vice versa.
 
-## Client changes (new M35 work, not implemented yet)
+## Client changes (M35 implementation status v0.20.0)
 
-1. **`invc station --attach [URL]` / `--remote` mode**
+1. **`invc station --attach [URL]` / `--remote` mode** (implemented v0.20.0)
    - Resolve URL from the flag or configured client `server` (validated HTTP(S),
      no credentials in URL); token from config/`INVC_TOKEN` as today.
    - Do **not** open local SQLite, start a local HTTP server, updater, phone host
@@ -71,7 +71,7 @@ is no replica, merge, or offline fork.
    - On remote non-loopback pages, hide/disable phone-host controls (they are
      already loopback-only and return 403) so the single operator surface is the
      Linux host display or a loopback browser there.
-2. **Wayland/niri fullscreen and kiosk mode**
+2. **Wayland/niri fullscreen and kiosk mode** (implemented client hooks + scripts; real-host verification pending)
    - Add `--kiosk` (or make `--fullscreen` kiosk-aware): ignore Esc-to-windowed and
      reload/restart into fullscreen; no xdotool dependency. On Linux prefer niri
      IPC (`niri msg`) or the niri `window-rule` fullscreen rule; keep xdotool only

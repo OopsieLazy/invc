@@ -5,7 +5,7 @@ audit. `docs/roadmap.md` records owner-approved milestones;
 this file records the ordered engineering phases, acceptance gates, effort and
 dependencies so another agent can pick up without chat history.
 
-**Current release line:** v0.19.0 (Go, command-first, single binary, SQLite; M35 next).
+**Current release line:** v0.20.0 (Go, command-first, single binary, SQLite; M35 partial, real-host smoke pending).
 **Language decision:** stay Go (ADR 0005); ML helper may be Python/Rust only with a
 future ADR.
 
@@ -16,9 +16,9 @@ release (single binary, pure-Go SQLite, station app, phone PWA/HTTPS toggle,
 attachments, labels/scan watch, multi-location stock, recursive BOM, alternates,
 project docs, redo/offline rollback/snapshots, scoped API tokens/roles, custom
 fields/tags, metrics/JSON access log, hardened systemd unit and committed
-Playwright UI smoke/CI). Next is planned M35 (Linux Arch/niri host + Windows
-attached desktop + fullscreen kiosk, ADR 0027). See roadmap/ADR 0026 and
-known-issues for honest limits.
+Playwright UI smoke/CI). Next is M35 completion (real Arch+niri host smoke;
+attach client/kiosk/scripts/runbook landed in v0.20.0, ADR 0027). See roadmap/
+ADR 0026 and known-issues for honest limits.
 
 ## Phase 0 — Baseline (done, v0.1.0)
 
@@ -436,6 +436,11 @@ touching code.
   custom_fields/item_fields/item_tags + search/reindex + undo/redo; metrics and
   optional JSON access log (redacted); hardened systemd unit; committed
   Playwright `test/ui/smoke.mjs` + CI `ui-smoke` job; release archives/docs.
+
+- [ ] **M35 Linux Arch/niri host + Windows attached desktop + kiosk (partial v0.20.0):**
+  attach client mode/kiosk locks/Wayland+niri hooks/kiosk launcher/niri snippet/
+  runbook/tests shipped; real Arch+niri cold boot, Tailscale Serve TLS, three-
+  client write/read-back and backup/restore smoke pending. See `docs/linux-niri-host.md`.
 
 ## Release gates (every version)
 

@@ -204,17 +204,18 @@ invc station --no-window                       # headless serve mode
   `exit`/`quit` or Ctrl+C at the window prompt, or Ctrl+C / `Stop-Process` /
   service manager in its console.
 
-## Planned: Linux Arch/niri as the database host (post-M34)
+## M35 partial: Linux Arch/niri database host
 
-Current limitation: `invc station` always owns a local SQLite database and starts
-its own server, even when `invc config server` points at a remote host. Remote
-CLI commands and the `/app` browser page already work against a shared host; the
-full multi-client topology (Linux Arch+niri host + fullscreen kiosk + Windows
-`invc.exe` attached desktop + phone PWA) is planned in
-[`decisions/0027-linux-niri-host-multi-client.md`](decisions/0027-linux-niri-host-multi-client.md).
-That ADR records the systemd user service, Tailscale Serve HTTPS, `--attach`
-station mode, niri `spawn-at-startup`/window-rule kiosk setup, migration and
-rollback checklist. Not implemented yet; M33/M34 come first.
+`invc station --attach [URL]` is now a pure client (v0.20.0): no local SQLite/
+server/updater/backup/phone host, dedicated `DataDir/window-attach` profile,
+validated URL from flag or `config server`. `--kiosk` locks fullscreen and
+disables exit/quit/windowed; Linux adds Wayland Chromium flags, niri IPC
+fullscreen fallback and `scripts/invc-kiosk.sh` + `deploy/niri-invc.kdl`; the
+hardened `deploy/invc.service` runs the loopback hub with DB/backups. The full
+Arch/Tailscale Serve/systemd/niri/Windows/phone runbook, migration and rollback
+checklist is in [`docs/linux-niri-host.md`](linux-niri-host.md) (architecture
+ADR 0027). **Still pending:** real Arch+niri cold-boot/kiosk/Tailscale/three-
+client/backup smoke; M35 remains partial until that gate passes.
 
 ## Linux desktop PC checklist (tonight)
 

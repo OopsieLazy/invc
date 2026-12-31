@@ -194,7 +194,9 @@ func (a *App) Exec(args []string) error {
 		return a.cmdServe(rest)
 	case "station", "app", "gui", "window":
 		return a.cmdStation(rest)
-	case "kiosk", "fullscreen":
+	case "kiosk":
+		return a.cmdStation(append([]string{"--kiosk"}, rest...))
+	case "fullscreen":
 		return a.cmdStation(append([]string{"--fullscreen"}, rest...))
 	case "tui":
 		return a.cmdStation(append([]string{"--tui"}, rest...))
@@ -549,6 +551,8 @@ func (a *App) help() {
 	a.println("")
 	a.println("Updates and hosting:")
 	a.println("  station [serve flags]    station app: DB + server + embedded cmd window (default)")
+	a.println("  station --attach [URL]   remote client window (no local DB/server; URL from flag or config server)")
+	a.println("  station --attach [URL] --kiosk  locked fullscreen client (exit/windowed disabled)")
 	a.println("  station --tui            full-screen terminal UI instead of window (SSH/kiosk tty)")
 	a.println("  station --no-window      headless server (same as serve); --fullscreen hides the OS bar (Esc returns to a window)")
 	a.println("  update status|check|stage <file> --version V|apply")

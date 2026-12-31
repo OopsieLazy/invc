@@ -1,0 +1,17 @@
+// niri snippet for the M35 Linux host kiosk. Merge into ~/.config/niri/config.kdl
+// (after installing scripts/invc-kiosk.sh as ~/.local/bin/invc-kiosk).
+//
+// 1. invc.service (user systemd, enable + linger) owns the SQLite DB/API on
+//    http://127.0.0.1:8139/invc.
+// 2. `spawn-at-startup` launches invc-kiosk, which waits for /api/v1/health and
+//    keeps `invc station --attach http://127.0.0.1:8139/invc --kiosk --fullscreen`
+//    alive; the attached client starts no local DB/server.
+// 3. The window rule forces the INVC window fullscreen. Chromium on Wayland may
+//    report a different app-id; check with `niri msg windows` after first launch
+//    and adjust match app-id (or run `niri msg action fullscreen` from a hook).
+spawn-at-startup "invc-kiosk"
+
+window-rule {
+    match app-id=r#"^invc$"#
+    open-fullscreen true
+}

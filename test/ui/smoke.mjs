@@ -102,6 +102,27 @@ try {
   await run('find needs-review', 'Petg reel');
   await page.screenshot({ path: process.env.UI_SMOKE_SHOT || path.join(tmp, 'station.png') });
 
+  // Kiosk/attached client URL: windowed/fullscreen and exit/quit are locked
+  // client-side (never call the remote station quit/window endpoints).
+  const kiosk = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  kiosk.on('pageerror', (e) => errors.push('kiosk: ' + e.message));
+  await kiosk.goto(base + '/app?attach=1&kiosk=1', { waitUntil: 'networkidle' });
+  await kiosk.waitForFunction(() => document.getElementById('out').innerText.includes('DEPARTMENTS'));
+  const krun = async (line, expected) => {
+    await kiosk.fill('#cmd', line);
+    await kiosk.press('#cmd', 'Enter');
+    await kiosk.waitForFunction(
+      (want) => document.getElementById('out').innerText.includes(want),
+      expected,
+      { timeout: 10000 }
+    );
+  };
+  await krun('windowed', 'kiosk mode: fullscreen is locked');
+  await krun('exit', 'kiosk mode: exit/quit is disabled');
+  const stillHealthy = await fetch(base + '/api/v1/health');
+  if (!stillHealthy.ok) throw new Error('kiosk exit affected server: ' + stillHealthy.status);
+  await kiosk.close();
+
   // Metrics endpoint reflects real traffic and DB stats.
   const mr = await fetch(base + '/api/v1/metrics', { headers: { 'X-INVC-Token': token } });
   if (!mr.ok) throw new Error('metrics HTTP ' + mr.status);

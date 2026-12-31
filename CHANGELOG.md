@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.20.0 — 2026-12-30
+
+M35 partial: Linux Arch/niri hub client mode, attached desktop/kiosk, kiosk
+launcher, niri/Wayland hooks and cutover runbook. Real Arch+niri host smoke
+still pending.
+
+### Added / changed
+
+- **`invc station --attach [URL]` / `--remote`:** pure client mode. Resolves
+  URL from flag or `config server`, validates it, never opens/creates local
+  SQLite, never starts a local server/updater/backup/phone host; opens the
+  dedicated Chromium-family app window at `<server>/app?attach=1` using
+  `DataDir/window-attach/`. Main resolves attach target before store selection
+  so no local DB is touched. Invalid/missing URL errors clearly. `exit`/`quit`/
+  Ctrl+C close the client window only (never calls remote station/quit).
+- **Attached/kiosk page behavior:** `/app?attach=1` handles exit via
+  `window.close()`, explains F11 for fullscreen, and hides/implements phone-host
+  controls on non-loopback attached clients; `/app?kiosk=1` locks fullscreen and
+  blocks windowed/fullscreen/exit/quit/Esc locally. `station --kiosk` and `kiosk`
+  alias use locked fullscreen; `--kiosk` cannot combine with `--tui`.
+- **Linux Wayland/niri + launcher:** Chromium app window adds `--class=invc` and
+  `--ozone-platform=wayland` when `WAYLAND_DISPLAY` is set; fullscreen toggling
+  uses `niri msg action fullscreen` when niri is available, xdotool only as X11
+  fallback. `scripts/invc-kiosk.sh` waits for `/api/v1/health` and keeps
+  `invc station --attach ... --kiosk --fullscreen` alive; installer installs
+  `invc-kiosk`, `deploy/niri-invc.kdl` provides spawn + fullscreen window-rule
+  snippet; hardened `deploy/invc.service` now ships the hub command with DB,
+  backups and `--no-update` default.
+- **Runbook/docs:** `docs/linux-niri-host.md` covers Arch/Tailscale Serve/
+  systemd/niri setup, Windows/phone clients, migration/rollback checklist and
+  what is verified vs pending. README/MANUAL/hosting/roadmap/BUILDPLAN/HANDOFF/
+  known-issues/API updated. M35 remains open until real-host cold-boot/kiosk/
+  three-client/backup-drill smoke passes.
+- **Tests:** CLI `TestM35ParseStationAttachAndKiosk` and
+  `TestM35AttachResolvesURLAndNeverOpensStoreOrServer` (nil Store, no local DB,
+  URL/profile/kiosk assertions); `cmd/invc` attach flag detection test; committed
+  Playwright smoke extended with `/app?attach=1&kiosk=1` locking windowed/exit
+  without touching the server; `sh -n` for kiosk/station/install scripts. Full
+  Go gate PASS; build v0.20.0; live station restarted.
+
+## v0.19.0 — 2026-12-30
 ## v0.19.0 — 2026-12-30
 
 M34 customization + observability/release (completes the v1.0 M29–M34 roadmap).

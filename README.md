@@ -101,7 +101,9 @@ network does not.
   (`--access-log`), with no tokens/bodies logged.
 - **Shared store for phones/laptops** — another `invc` can attach to the station over
   HTTP (`-server`), and the phone scan page writes the same SQLite database. No
-  local-only replica drift.
+  local-only replica drift. `invc station --attach [URL]` opens the command window
+  against a shared Linux/niri host without a local database (`--kiosk` locks
+  fullscreen; see `docs/linux-niri-host.md`).
 
 ## Quick start
 

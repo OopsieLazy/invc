@@ -1,15 +1,16 @@
 # Roadmap
 
-> **WHERE WE ARE (updated 2026-12-30 · v0.19.0):** command-first Go/SQLite
+> **WHERE WE ARE (updated 2026-12-30 · v0.20.0):** command-first Go/SQLite
 > inventory terminal through **v0.17.0**. Shipped since v0.10.0: M29 data
 > interchange/valuation/tutorial, M30 phone PWA + toggleable HTTPS/passphrase/QR/
 > notifications, M31 attachments + Code128 labels + scan watch, M32 multi-location
 > stock, recursive BOM/subassemblies, alternates and project docs; M33 adds
 > redo, verified snapshots/offline rollback and scoped API tokens/roles; M34 adds
 > custom fields/tags, metrics/JSON access log, systemd hardening and committed
-> Playwright UI smoke/CI. The M29–M34 v1.0 roadmap is complete; M35 is
-> the planned Linux Arch/niri host plus Windows attached desktop/kiosk
-> (`decisions/0027-linux-niri-host-multi-client.md`). Node graph remains excluded;
+> Playwright UI smoke/CI. The M29–M34 v1.0 roadmap is complete; M35 (Linux
+> Arch/niri host + attached Windows desktop + kiosk) is partial v0.20.0: attach
+> client, kiosk locks, niri/Wayland hooks, launcher/runbook shipped, real Arch
+> host smoke pending. Node graph remains excluded;
 > ML Scan Identifier is gated on owner approval; native Windows service/code
 > signing remain owner ops.
 > **Status:** Approved v0.1 scope by the owner on 2026-12-26 (branch-out request
@@ -343,14 +344,19 @@ node graph/visual fluff. Methodology + senior audit:
   - Hardened `deploy/invc.service`; committed `test/ui/smoke.mjs` + `package.json`
     and GitHub Actions `ui-smoke` job (local Playwright run PASS; GitHub run
     awaits first push); release archives/checksums/docs updated.
-- [ ] **M35 — Linux Arch/niri host + Windows attached desktop + fullscreen kiosk (post-M34, planned)**
-  - Owner goal: Linux PC hosts the canonical SQLite store; regular Windows
-    `invc.exe` attaches like Ularis; Linux display shows fullscreen INVC from
-    session launch; phone joins via Tailscale HTTPS. Current CLI remote mode and
-    phone PWA are the base; planned additions are `invc station --attach` (no
-    local DB/server), niri/Wayland fullscreen kiosk launcher, systemd user unit +
-    Tailscale Serve HTTPS, migration/cutover runbook and real-host tests. Plan:
-    `decisions/0027-linux-niri-host-multi-client.md`. Not started yet.
+- [ ] **M35 — Linux Arch/niri host + Windows attached desktop + fullscreen kiosk (partial v0.20.0)**
+  - Done: `invc station --attach [URL]`/`--remote` (no local DB/server, dedicated
+    `window-attach` profile, URL validation, main resolves before store open),
+    `/app?attach=1`/`?kiosk=1` client locks (exit via window.close, kiosk blocks
+    fullscreen/exit/quit/Esc, non-loopback phone controls disabled), niri IPC
+    fullscreen fallback + Wayland Chromium args, `scripts/invc-kiosk.sh` health-
+    wait/restart loop, `invc-kiosk` installer, `deploy/niri-invc.kdl`, hardened
+    hub unit with DB/backups/`--no-update`, `docs/linux-niri-host.md` runbook;
+    CLI/main/Playwright UI smoke tests + `sh -n` script checks.
+  - Pending real-host gate: Arch+niri cold boot with systemd user service +
+    `enable-linger`, actual niri window-rule/app-id/fullscreen, Tailscale Serve
+    TLS phone/desktop, three-way write/read-back and backup/restore drill. See
+    ADR 0027.
 
 ## Deferred / proposed next (owner decides)
 

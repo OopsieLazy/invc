@@ -12,7 +12,13 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"invc/internal/config"
 )
+
+// openAppWindowHook is overridable in tests so attach-mode paths can be
+// exercised without launching a real browser.
+var openAppWindowHook = openAppWindow
 
 // cmdStation is the station application. By default it owns the local SQLite
 // database, starts the embedded HTTP/scan/update server in-process, and opens the
@@ -24,6 +30,9 @@ func (a *App) cmdStation(args []string) error {
 	o, so, err := parseStationOptions(args, a.Cfg.Token)
 	if err != nil {
 		return err
+	}
+	if so.attachSet {
+		return a.runAttachStation(o, so)
 	}
 	if so.noWindow {
 		return a.runServeOptions(o)
@@ -41,11 +50,14 @@ func (a *App) cmdStation(args []string) error {
 	}
 	// Window mode is the default station experience.
 	windowURL := strings.TrimRight(ls.baseURL(), "/") + "/app"
+	if so.kiosk {
+		windowURL += "?kiosk=1"
+	}
 	profileDir := ""
 	if a.DataDir != "" {
 		profileDir = filepath.Join(a.DataDir, "window")
 	}
-	win, winErr := openAppWindow(windowURL, profileDir, so.fullscreen)
+	win, winErr := openAppWindowHook(windowURL, profileDir, so.fullscreen)
 	if winErr != nil {
 		if a.IsTTY && isTerminalWriter(a.Out) {
 			a.printf("app window unavailable (%v); falling back to terminal UI\n", winErr)
@@ -70,19 +82,38 @@ type stationOptions struct {
 	tui        bool
 	noWindow   bool
 	fullscreen bool
+	kiosk      bool
+	attachSet  bool
+	attachURL  string
 }
 
 func parseStationOptions(args []string, fallbackToken string) (serveOptions, stationOptions, error) {
 	var rest []string
 	var so stationOptions
-	for _, arg := range args {
-		switch arg {
-		case "--tui", "-tui":
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--tui" || arg == "-tui":
 			so.tui = true
-		case "--no-window", "-no-window":
+		case arg == "--no-window" || arg == "-no-window":
 			so.noWindow = true
-		case "--fullscreen", "-fullscreen", "--kiosk":
+		case arg == "--fullscreen" || arg == "-fullscreen":
 			so.fullscreen = true
+		case arg == "--kiosk" || arg == "-kiosk":
+			so.kiosk = true
+			so.fullscreen = true
+		case arg == "--attach" || arg == "-attach" || arg == "--remote" || arg == "-remote":
+			so.attachSet = true
+			if i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+				i++
+				so.attachURL = args[i]
+			}
+		case strings.HasPrefix(arg, "--attach=") || strings.HasPrefix(arg, "-attach=") ||
+			strings.HasPrefix(arg, "--remote=") || strings.HasPrefix(arg, "-remote="):
+			so.attachSet = true
+			if _, v, ok := strings.Cut(arg, "="); ok {
+				so.attachURL = v
+			}
 		default:
 			rest = append(rest, arg)
 		}
@@ -90,8 +121,80 @@ func parseStationOptions(args []string, fallbackToken string) (serveOptions, sta
 	if so.tui && so.noWindow {
 		return serveOptions{}, so, errors.New("--tui and --no-window cannot be combined")
 	}
+	if so.attachSet && (so.tui || so.noWindow) {
+		return serveOptions{}, so, errors.New("--attach cannot be combined with --tui or --no-window")
+	}
+	if so.kiosk && so.tui {
+		return serveOptions{}, so, errors.New("--kiosk cannot be combined with --tui")
+	}
 	o, err := parseServeOptions(rest, fallbackToken)
 	return o, so, err
+}
+
+// attachTarget resolves the validated remote server URL for station --attach.
+func (a *App) attachTarget(so stationOptions) (string, error) {
+	raw := strings.TrimSpace(so.attachURL)
+	if raw == "" {
+		raw = strings.TrimSpace(a.Cfg.ServerURL)
+	}
+	if raw == "" {
+		return "", errors.New("station --attach needs a server URL: pass --attach <http(s)://host[:port][/prefix]> or set `config server <url>`")
+	}
+	norm, err := config.ValidateServerURL(raw)
+	if err != nil {
+		return "", err
+	}
+	if norm == "" {
+		return "", errors.New("station --attach needs a server URL")
+	}
+	return norm, nil
+}
+
+// runAttachStation is the M35 remote-client mode: it opens the dedicated app
+// window against an already-running server and never opens local SQLite, starts
+// a local HTTP server, updater, backup loop or phone host.
+func (a *App) runAttachStation(_ serveOptions, so stationOptions) error {
+	target, err := a.attachTarget(so)
+	if err != nil {
+		return err
+	}
+	base := strings.TrimRight(target, "/")
+	windowURL := base + "/app?attach=1"
+	if so.kiosk {
+		windowURL += "&kiosk=1"
+	}
+	profileDir := ""
+	if a.DataDir != "" {
+		profileDir = filepath.Join(a.DataDir, "window-attach")
+	}
+	win, err := openAppWindowHook(windowURL, profileDir, so.fullscreen || so.kiosk)
+	if err != nil {
+		return err
+	}
+	a.printf("invc attach %s\n", a.Version)
+	a.printf("  server    %s\n", target)
+	if win.appMode {
+		a.printf("  window    %s (dedicated app window)\n", windowURL)
+	} else {
+		a.printf("  window    %s (default browser fallback)\n", windowURL)
+	}
+	if so.kiosk {
+		a.println("  kiosk mode: fullscreen locked; exit/quit/windowed are disabled")
+	} else {
+		a.println("  enter the API token once in the window (key <token>); this profile keeps it")
+	}
+	a.println("  no local database or server is started by --attach")
+	a.println("  press ctrl+c in this terminal to close the client window")
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sigCh)
+	select {
+	case <-sigCh:
+		win.Close()
+		return nil
+	case <-win.Done():
+		return nil
+	}
 }
 
 func (a *App) activateStationUpdate(ls *localServer, o serveOptions) error {

@@ -118,8 +118,16 @@ full-screen `settings.cfg` editor (line-number gutter, status bar): edit
 Esc warns once on unsaved changes and closes/discards on the next press.
 
 Station flags (in addition to the `serve` options below): `--fullscreen` (alias
-`kiosk`/`fullscreen` command) starts the app window fullscreen, hiding the OS
-taskbar/title bar; typing `fullscreen`/`/fullscreen` again or `windowed` returns to
+`fullscreen` command) starts the app window fullscreen, hiding the OS
+taskbar/title bar; `--kiosk` locks fullscreen and disables exit/quit/windowed
+(`kiosk` command alias); `--attach [URL]` / `--remote [URL]` opens a client
+window against an existing server (`URL` or `config server`) and never opens a
+local database or starts a local server/updater/backup loop (dedicated
+`window-attach` profile; first run enter the API token once). `exit`/`quit`/
+Ctrl+C in attach mode only close the client window; the server keeps running.
+In `--kiosk`/attached pages `?attach=1`/`?kiosk=1`, Esc/windowed/fullscreen and
+exit/quit are blocked client-side and non-loopback attached clients explain
+that phone-host controls live on the station host; typing `fullscreen`/`/fullscreen` again or `windowed` returns to
 the windowed 1024x640 frame (Esc also leaves fullscreen). `--tui` (alias `tui`)
 runs the native full-screen terminal UI instead (alternate screen, header,
 scrollback, prompt) for SSH/kiosk TTYs or when no browser window is available;
@@ -269,6 +277,20 @@ operations (tokens, snapshots/rollback, update push, meta writes, phone host
 controls, station quit, admin CLI commands via `/command`), `admin` does
 everything. Requests without `X-INVC-Operator` are attributed to the scoped
 token name; revocation is immediate and undoable.
+
+### Linux host + attached desktop/kiosk (M35 partial)
+
+`invc station --attach [URL]` is a pure client for a shared Linux server: no
+local SQLite, server, updater, backup loop or phone host; it opens
+`<server>/app?attach=1` in a dedicated Chromium-family window with profile under
+`DataDir/window-attach/`. Configure the target with `invc config server
+https://host/invc` + `invc config token <token>` (or pass `--attach URL`), then
+enter the token once in the window. `--kiosk` / `invc kiosk` locks fullscreen and
+disables exit/quit/windowed. On Linux, Chromium uses Wayland Ozone when
+`WAYLAND_DISPLAY` is set, fullscreen toggling prefers `niri msg action
+fullscreen`, and `scripts/invc-kiosk.sh` waits for `/api/v1/health` then loops
+the attached kiosk window (see `deploy/niri-invc.kdl` and
+`docs/linux-niri-host.md`). Real Arch/niri host smoke is still pending.
 
 ### Multi-location stock and subassemblies
 

@@ -3,7 +3,10 @@
 #   systemctl --user daemon-reload && systemctl --user enable --now invc
 # Use --exit-on-update with Restart=always so an automatic update exits 0 and the
 # service manager starts the verified new binary (do not let serve spawn a child
-# inside a unit that systemd is about to stop).
+# inside a unit that systemd is about to stop). --no-update is the safe default
+# for a hub; remove it and add --git-dir/--inbox only if update checks are wanted.
+# M35 hub topology: this unit owns the DB/API; Linux kiosk and Windows desktop
+# attach as clients (`invc station --attach ...`), never starting a second DB.
 [Unit]
 Description=INVC inventory command server
 After=network-online.target
@@ -12,7 +15,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 EnvironmentFile=%h/.config/invc/invc.env
-ExecStart=%h/.local/bin/invc serve --addr 127.0.0.1:8139 --base-path /invc --require-key --exit-on-update
+ExecStart=%h/.local/bin/invc -db %h/.config/invc/invc.db serve --addr 127.0.0.1:8139 --base-path /invc --require-key --backup-dir %h/.config/invc/backups --exit-on-update --no-update
 Restart=always
 RestartSec=2
 # Hardening: the service only needs its data directory read-write, loopback/LAN

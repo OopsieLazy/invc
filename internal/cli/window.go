@@ -16,6 +16,16 @@ type appWindow struct {
 	cmd     *exec.Cmd
 	appMode bool
 	url     string
+	done    chan error
+}
+
+// Done closes/receives when the launched window process exits (nil for
+// fallbacks without a dedicated process).
+func (w *appWindow) Done() <-chan error {
+	if w == nil {
+		return nil
+	}
+	return w.done
 }
 
 func chromiumWindowArgs(url, profileDir string, fullscreen bool) []string {
@@ -28,6 +38,12 @@ func chromiumWindowArgs(url, profileDir string, fullscreen bool) []string {
 		// Keep the normal-mode size even when starting fullscreen: Chromium restores
 		// its non-fullscreen bounds to this when Esc/F11 leaves fullscreen.
 		"--window-size=1024,640",
+	}
+	if runtime.GOOS == "linux" {
+		args = append(args, "--class=invc")
+		if os.Getenv("WAYLAND_DISPLAY") != "" {
+			args = append(args, "--ozone-platform=wayland")
+		}
 	}
 	if fullscreen {
 		args = append(args, "--start-fullscreen")
@@ -90,7 +106,9 @@ func openAppWindow(url, profileDir string, fullscreen bool) (*appWindow, error) 
 		if err := cmd.Start(); err != nil {
 			return nil, fmt.Errorf("start app window (%s): %w", exe, err)
 		}
-		return &appWindow{cmd: cmd, appMode: true, url: url}, nil
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		return &appWindow{cmd: cmd, appMode: true, url: url, done: done}, nil
 	}
 	// Fallback: default browser / OS URL handler.
 	var cmd *exec.Cmd
@@ -105,8 +123,9 @@ func openAppWindow(url, profileDir string, fullscreen bool) (*appWindow, error) 
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("no Chromium/Edge window browser found and could not open the default browser: %w", err)
 	}
-	go func() { _ = cmd.Wait() }()
-	return &appWindow{cmd: nil, appMode: false, url: url}, nil
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	return &appWindow{cmd: nil, appMode: false, url: url, done: done}, nil
 }
 
 // SetFullscreen switches the dedicated app window between browser fullscreen

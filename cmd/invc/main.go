@@ -139,15 +139,36 @@ parsed:
 	if len(args) > 0 {
 		firstCmd = strings.ToLower(args[0])
 	}
+	// Station --attach/--remote is a pure client: resolve its target before store
+	// selection so it never opens or creates a local SQLite database. `kiosk`
+	// alias only selects attach mode when an attach URL/config is present.
+	attachMode, attachURL := stationAttachFlag(args)
+	if attachMode {
+		raw := attachURL
+		if raw == "" {
+			raw = cfg.ServerURL
+		}
+		norm, err := config.ValidateServerURL(raw)
+		if err != nil {
+			return fail("station --attach: " + err.Error())
+		}
+		if norm == "" {
+			return fail("station --attach needs a server URL: pass --attach <http(s)://host[:port][/prefix]> or set `config server <url>`")
+		}
+		cfg.ServerURL = norm
+	}
 	localOnly := firstCmd == "serve" || firstCmd == "daemon" || firstCmd == "host" ||
 		firstCmd == "station" || firstCmd == "app" || firstCmd == "gui" || firstCmd == "window" ||
 		firstCmd == "kiosk" || firstCmd == "fullscreen" || firstCmd == "tui"
+	if attachMode {
+		localOnly = false
+	}
 	// Apply a previously staged update before doing work. Activation swaps the
 	// binary on disk; this process keeps running its current code for the command
 	// in progress, and the next invocation uses the new build. `serve`, `station`
 	// and their aliases leave activation to their in-process updater loop so the
 	// new binary actually serves.
-	skipAutoApply := firstCmd == "update" || localOnly || firstCmd == "rollback"
+	skipAutoApply := firstCmd == "update" || localOnly || firstCmd == "rollback" || attachMode
 	if os.Getenv("INVC_NO_AUTO_APPLY") != "1" && firstCmd != "" && !skipAutoApply {
 		mgr := update.New(dataDir, executablePath(), version)
 		if ok, err := mgr.Activate(); err == nil && ok {
@@ -221,4 +242,32 @@ func executablePath() string {
 		return p
 	}
 	return os.Args[0]
+}
+
+// stationAttachFlag detects station/app/kiosk --attach/--remote before store
+// selection. It returns the optional URL directly following the flag or after '='.
+func stationAttachFlag(args []string) (bool, string) {
+	if len(args) == 0 {
+		return false, ""
+	}
+	switch strings.ToLower(args[0]) {
+	case "station", "app", "gui", "window", "kiosk", "fullscreen":
+	default:
+		return false, ""
+	}
+	for i := 1; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--attach" || arg == "-attach" || arg == "--remote" || arg == "-remote":
+			if i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+				return true, args[i+1]
+			}
+			return true, ""
+		case strings.HasPrefix(arg, "--attach=") || strings.HasPrefix(arg, "-attach=") ||
+			strings.HasPrefix(arg, "--remote=") || strings.HasPrefix(arg, "-remote="):
+			_, v, _ := strings.Cut(arg, "=")
+			return true, v
+		}
+	}
+	return false, ""
 }
