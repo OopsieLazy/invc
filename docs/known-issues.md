@@ -19,7 +19,10 @@ week" unless listed in `roadmap.md`.
   refuses to merge over a dirty working tree. On a Linux hub,
   `scripts/setup-github-updates.sh` requires the host to reach the repo (public repo
   or deploy key/HTTPS credential) and installs the unit/env keys; the service only
-  updates after commits are pushed to the configured branch.
+  updates after commits are pushed to the configured branch. The unit must include
+  the binary directory in `ReadWritePaths` (the shipped unit has
+  `%h/.config/invc %h/.local/bin`); otherwise the candidate stages but activation
+  fails with `read-only file system` and health shows `pendingUpdate`.
 - **`serve` restart model:** default activation swaps the binary, shuts down the
   listener, spawns the new binary with the same arguments, and exits. Under systemd
   use `--exit-on-update` with `Restart=always` (see `deploy/invc.service`) so the

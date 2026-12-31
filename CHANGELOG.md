@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased — near-real-time device sync + phone mini terminal + GitHub auto-updates (2026-12-31)
+## Unreleased — activation fix + near-real-time device sync + phone mini terminal + GitHub auto-updates (2026-12-31)
+
+- **GitHub update activation fix:** `deploy/invc.service` had
+  `ReadWritePaths=%h/.config/invc` only, so `ProtectHome=read-only` blocked
+  `Activate()` from creating `~/.local/bin/invc.new`/`.old`; updates fetched,
+  built and staged (`pendingUpdate` in `/api/v1/health`) but every activation
+  failed with `read-only file system`. Added `%h/.local/bin` to ReadWritePaths,
+  updated tests/docs/runbook troubleshooting (including intermittent
+  `Could not resolve host: github.com` guidance). Live Arch host unit patched and
+  restarted; pending sync commit activated and subsequent pushes auto-update.
 
 - **Near-real-time sync:** new SQLite `sync_state` one-row revision bumped by log
   insert/update triggers (all logged mutations + undo/redo) and `SetMeta`; new

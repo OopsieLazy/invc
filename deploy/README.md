@@ -6,7 +6,7 @@ automatically.
 - `invc.service` — systemd user unit running loopback on 8139 with `--base-path
   /invc`, `--require-key`, `--exit-on-update --update-interval 1m` +
   `Restart=always`, Go cache/path env and hardening (`ProtectSystem=strict`,
-  `ProtectHome=read-only`, `ReadWritePaths=%h/.config/invc`, `NoNewPrivileges`,
+  `ProtectHome=read-only`, `ReadWritePaths=%h/.config/invc %h/.local/bin`, `NoNewPrivileges`,
   private tmp/devices, restricted address families, empty capability sets,
   `MemoryDenyWriteExecute`, `UMask=0077`). Keep `AF_NETLINK` in
   `RestrictAddressFamilies`: Go's `net.Interfaces()` needs it to find LAN/

@@ -1238,6 +1238,23 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - **Deploy note:** the Linux hub only picks this up after it pulls the commit
   (GitHub auto-update setup must be active, or restart/update manually once).
 
+## GitHub update activation fix on Linux hub (2026-12-31)
+
+- **Diagnosis from live hub:** `GET /api/v1/health` reported
+  `version=git-7401b823b40f`, `pendingUpdate=git-73ea1f44bdea`; journal showed
+  repeated `update activation failed: stage beside executable: open
+  /home/station/.local/bin/invc.new: read-only file system`. Fetch + Go build +
+  stage worked; activation was blocked because `deploy/invc.service` had
+  `ProtectHome=read-only` and `ReadWritePaths=%h/.config/invc` only (binary lives
+  in `~/.local/bin`). Also saw early-boot `git fetch: Could not resolve host:
+  github.com` transients; later fetch succeeded and staged.
+- **Fix:** unit `ReadWritePaths=%h/.config/invc %h/.local/bin` (with comment);
+  test asserts both paths; docs/updates/linux-niri-host/deploy README/
+  ARCHITECTURE/known-issues/CHANGELOG updated with troubleshooting.
+- **Host action:** copied updated unit to station, `daemon-reload`/restart;
+  pending sync commit activates and future pushes auto-update (verified via host
+  health/version + journal).
+
 ## Next step
 
 Owner review of v0.9 INVC, then decide whether to:

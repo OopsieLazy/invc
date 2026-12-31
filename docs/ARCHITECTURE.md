@@ -85,7 +85,9 @@ page, other CLI devices, and verified software updates.
   relative `api/v1/scan?code=...` → JSON resolved rows → buttons call qty/count
   endpoints (same-origin, token header).
 - **Auto-update:** `serve` runs an updater loop on `--update-interval` plus a wake
-  channel from the push handler. Git source settings can come from
+  channel from the push handler. The systemd unit allows writes to both the data
+  dir and `~/.local/bin` so `Activate()` can create `<exe>.new`/`.old` beside the
+  running binary. Git source settings can come from
   `INVC_GIT_DIR`/`INVC_GIT_REMOTE`/`INVC_GIT_BRANCH` (read by `serve` and used by
   `deploy/invc.service`'s env file) or explicit flags. A verified pending update
   signals the main loop, which swaps the binary, shuts the listener down, spawns

@@ -139,7 +139,7 @@ func TestLinuxServiceGitAutoUpdateReady(t *testing.T) {
 	for _, want := range []string{
 		"--exit-on-update", "--update-interval 1m",
 		"GOCACHE=%h/.config/invc/go-cache", "GOPATH=%h/.config/invc/go",
-		"ReadWritePaths=%h/.config/invc", "EnvironmentFile=%h/.config/invc/invc.env",
+		"ReadWritePaths=%h/.config/invc %h/.local/bin", "EnvironmentFile=%h/.config/invc/invc.env",
 		"INVC_GIT_DIR",
 	} {
 		if !strings.Contains(body, want) {

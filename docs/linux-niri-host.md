@@ -195,7 +195,15 @@ window chrome).
   the checkout is clean (`git -C ~/.config/invc/src status --porcelain` empty),
   the branch/remote match `INVC_GIT_BRANCH`/`INVC_GIT_REMOTE`, and the host can
   run `go` and `git` from the unit PATH. `invc update status` shows any pending
-  verified build. If the build fails with `operation not permitted` under the
+  verified build. `update activation failed: stage beside executable: open
+  /home/.../.local/bin/invc.new: read-only file system` means the unit's
+  `ReadWritePaths=` does not include the binary directory; the updated unit has
+  `ReadWritePaths=%h/.config/invc %h/.local/bin`. Re-copy
+  `deploy/invc.service` and `systemctl --user daemon-reload && systemctl --user
+  restart invc.service`; the already-staged pending update activates on restart.
+  If `git fetch` intermittently says `Could not resolve host: github.com`, check
+  host DNS/network after boot; `Wants=network-online.target` alone cannot force a
+  broken resolver. If the build fails with `operation not permitted` under the
   unit hardening, verify `Go` is a current pure-Go toolchain and the caches
   under `~/.config/invc/go-cache` / `go` are writable; on exotic distros where
   the Go linker needs writable+executable mappings, remove

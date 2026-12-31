@@ -44,9 +44,12 @@ restarts it. From then on:
 
 The host needs read access to the repo (a public repo works with no credentials; a
 private repo needs a deploy key or HTTPS credential for the service user). The unit
-sets `GOCACHE=%h/.config/invc/go-cache`, `GOPATH=%h/.config/invc/go` and writes only
-under `~/.config/invc`, so it fits the existing `ProtectHome=read-only` +
-`ReadWritePaths=%h/.config/invc` hardening. First-run deploy over SSH
+sets `GOCACHE=%h/.config/invc/go-cache`, `GOPATH=%h/.config/invc/go` and writes under
+`~/.config/invc` plus `~/.local/bin` (the updater must create `<exe>.new`/`.old`
+beside the running binary during activation), so it fits the
+`ProtectHome=read-only` + `ReadWritePaths=%h/.config/invc %h/.local/bin` hardening.
+If you change the binary path (`INVC_BIN`/custom install dir), add its directory to
+`ReadWritePaths=` as well. First-run deploy over SSH
 (`scripts/deploy-linux-ssh.ps1`) is still useful to bootstrap the host, but later
 updates come from GitHub.
 

@@ -31,12 +31,15 @@ Restart=always
 RestartSec=2
 # Hardening: the service only needs its data directory read-write, loopback/LAN
 # sockets and the outbound HTTPS needed for git fetch/Go modules/push checks.
+# ReadWritePaths also includes ~/.local/bin because the updater activates a new
+# binary by creating <exe>.new/.old beside the running executable; without it
+# activation fails with "read-only file system" while the service keeps serving.
 NoNewPrivileges=true
 PrivateTmp=true
 PrivateDevices=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=%h/.config/invc
+ReadWritePaths=%h/.config/invc %h/.local/bin
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
