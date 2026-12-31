@@ -18,13 +18,26 @@ fi
 URL="${INVC_URL:-http://127.0.0.1:8139/invc}"
 WAIT="${INVC_KIOSK_WAIT:-60}"
 
+# The hub runs with --require-key, so even the loopback health probe needs the
+# token from the service env file (or an already-exported INVC_TOKEN).
+if [ -z "${INVC_TOKEN:-}" ]; then
+  ENV_FILE="${INVC_ENV_FILE:-$HOME/.config/invc/invc.env}"
+  if [ -f "$ENV_FILE" ]; then
+    INVC_TOKEN=$(sed -n 's/^INVC_TOKEN=//p' "$ENV_FILE" | head -n 1)
+  fi
+fi
+
 wait_health() {
   i=0
   while [ "$i" -lt "$WAIT" ]; do
     if command -v curl >/dev/null 2>&1; then
-      if curl -fsS "$URL/api/v1/health" >/dev/null 2>&1; then return 0; fi
+      if [ -n "${INVC_TOKEN:-}" ]; then
+        if curl -fsS -H "X-Invc-Token: $INVC_TOKEN" "$URL/api/v1/health" >/dev/null 2>&1; then return 0; fi
+      elif curl -fsS "$URL/api/v1/health" >/dev/null 2>&1; then return 0; fi
     elif command -v wget >/dev/null 2>&1; then
-      if wget -q -O /dev/null "$URL/api/v1/health" 2>/dev/null; then return 0; fi
+      if [ -n "${INVC_TOKEN:-}" ]; then
+        if wget -q -O /dev/null --header="X-Invc-Token: $INVC_TOKEN" "$URL/api/v1/health" 2>/dev/null; then return 0; fi
+      elif wget -q -O /dev/null "$URL/api/v1/health" 2>/dev/null; then return 0; fi
     else
       echo "invc-kiosk: curl or wget is required to wait for $URL/api/v1/health" >&2
       return 1
