@@ -35,6 +35,29 @@ still pending**. See ADR 0027 for the architecture rationale.
   controls remain loopback-only (visible on the Linux host's kiosk at
   `http://127.0.0.1:8139/invc`; hidden/explained on remote desktop attach).
 
+## One-command deploy from Windows (SSH)
+
+From Windows PowerShell in the repo root (requires the built Linux binary in
+`dist/` and OpenSSH `ssh`/`scp`):
+
+```powershell
+.\scripts\deploy-linux-ssh.ps1 -Target youruser@arch-niri -ConfigureNiri
+```
+
+Optional flags: `-IdentityFile $HOME\.ssh\id_ed25519`, `-Port 22`,
+`-Binary <path>`. The helper copies `scripts/`, `deploy/`, docs and
+`dist/invc-linux-amd64` to `~/invc-deploy`, then runs
+`scripts/install-linux-remote.sh` over SSH. That installs the binary/launchers/
+unit, generates a real token into `~/.config/invc/invc.env` if it is still the
+placeholder (or reuses an existing one), enables/starts/lingers
+`invc.service`, waits for `/api/v1/health`, prints `INVC_TOKEN=...` and
+`DEPLOY_OK`, and with `-ConfigureNiri` appends the kiosk spawn + fullscreen rule
+to `~/.config/niri/config.kdl` if not already present. The user only needs to
+paste the printed token into the Windows/phone clients.
+
+Verified locally: PowerShell parser clean, remote shell script passes `sh -n`;
+the helper itself has not been run end-to-end against a physical Arch host yet.
+
 ## Arch install + service (user-level)
 
 1. Install Tailscale and a Chromium-family browser (`chromium` package) plus
