@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-30 (v1.0.1 icon correction: pure square-grid/graph icon without chest; portable/release artifacts rebuilt; real Arch/niri host smoke pending)
+**Last updated:** 2026-12-30 (v1.0.2 icon: plain black rounded square with 5x5 white squares; artifacts rebuilt; real Arch/niri host smoke pending)
 
 ## What exists and works
 
@@ -1027,6 +1027,12 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - Rebuilt v1.0.1 release binaries/zips + `SHA256SUMS`; rebuilt portable
   `invc-v1.0.1-windows-amd64-portable(.zip)`, refreshed `C:\Apps\INVC`
   and Desktop `INVC.lnk`; restarted live station on v1.0.1.
+
+## v1.0.2 ? plain white-grid icon (2026-12-30)
+
+- Icon assets are now pure black rounded square + 5x5 solid white squares (no
+  chest/green/shading/outline); regenerated Windows syso, PWA icons/favicon,
+  v1.0.2 release archives and portable folder/zip/app folder/Desktop shortcut.
 
 ## Next step
 

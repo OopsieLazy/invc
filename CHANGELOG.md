@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.2 ? 2026-12-30
+
+Icon simplification: pure black rounded-square with a plain 5x5 grid of solid
+white squares (no green, chest, shading, outline or highlights). Rebuilt
+Windows embedded resource/PWA icons, portable app folder/shortcut and v1.0.2
+release archives.
+
+## v1.0.1 ? 2026-12-30
 ## v1.0.1 ? 2026-12-30
 
 Icon correction: black rounded-square icon now shows the Minecraft-style square
