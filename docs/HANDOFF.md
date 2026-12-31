@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-30 (v1.0.0 final release build: chest/graph icon embedded, portable Windows remote client + Desktop shortcut, M35 kiosk token fix/deploy helper; real Arch/niri host smoke pending)
+**Last updated:** 2026-12-30 (v1.0.1 icon correction: pure square-grid/graph icon without chest; portable/release artifacts rebuilt; real Arch/niri host smoke pending)
 
 ## What exists and works
 
@@ -1018,6 +1018,15 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - Final release build v1.0.0 (6 binaries + 6 archives incl. invc.ico/png +
   SHA256SUMS), portable folder/zip built and installed; live local station
   restarted on v1.0.0. Full Go gate + UI smoke rerun.
+
+## v1.0.1 ? icon correction (2026-12-30)
+
+- Replaced chest icon with pure black rounded-square + 5x5 pixel square grid and
+  rising green/white graph blocks (`assets/icon*.png`, `icon.ico`); regenerated
+  `cmd/invc/rsrc_windows_amd64.syso`, embedded PWA icons and favicon.
+- Rebuilt v1.0.1 release binaries/zips + `SHA256SUMS`; rebuilt portable
+  `invc-v1.0.1-windows-amd64-portable(.zip)`, refreshed `C:\Apps\INVC`
+  and Desktop `INVC.lnk`; restarted live station on v1.0.1.
 
 ## Next step
 

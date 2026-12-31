@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.0.1 ? 2026-12-30
+
+Icon correction: black rounded-square icon now shows the Minecraft-style square
+grid/graph itself (5x5 pixel grid with rising green/white square blocks), with
+no wooden chest. Rebuilt Windows executable/PWA icons, portable client/app
+folder/shortcut and the v1.0.1 release archives.
+
+- Asset/source change only (icon PNG/ICO + embedded Windows resource + mobile
+  PWA icons + app favicon); no Go API or database changes.
+- `scripts/build-portable-windows.ps1 -Version v1.0.1` refreshed
+  `C:\Apps\INVC` (preserving the browser profile) and the Desktop
+  shortcut; portable zip and 6 release zips rebuilt with `SHA256SUMS`.
+
+## v1.0.0 ? 2026-12-30
 ## v1.0.0 ? 2026-12-30
 
 Final v1.0 release build: new pixel-art chest/graph icon, portable Windows remote
