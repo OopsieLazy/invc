@@ -1452,8 +1452,15 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   ADR 0031, MANUAL, known-issues, CHANGELOG updated. `gofmt -l .` empty; `go vet
   ./...` clean; `go test ./...` all pass; built `invc.exe` `v1.0.6`; JS syntax OK;
   all five Playwright Edge suites PASS (smoke, classification, Esc/Backspace,
-  live refresh/autocomplete/add-stock, new history/command-scroll test). Commit
-  and Linux hub auto-update deploy performed next (recorded below once verified).
+  live refresh/autocomplete/add-stock, new history/command-scroll test).
+- **Committed/pushed/deployed (2027-01-01 follow-up 2):** commit `95597a9`
+  (`fix(ui): restore home arrow navigation and command history browsing`) pushed
+  to `origin/main`. Linux Arch hub auto-updated via GitHub: `/invc/api/v1/health`
+  reports `version=git-95597a913338`; `~/.local/bin/invc version` matches;
+  checkout `~/.config/invc/src` clean at `95597a9`; `invc.service` active;
+  `/invc/app` serves the new UI (`historyBrowsing` present); host DB still has
+  its data (`stats`: 4 items / 113 pcs / 4 bins / 25 log entries). All local
+  checks/smokes above re-ran clean before push.
 
 ## Next step
 
