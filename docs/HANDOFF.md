@@ -1404,8 +1404,19 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   list), two-version push update smoke (`UPDATE_SMOKE_OK`: v1 -> push v2 ->
   health v2, pending consumed, on-disk binary v2). All four Playwright suites
   re-run PASS. Linux hub pre-check: `invc.service` active, GitHub auto-update env
-  keys present, source checkout clean at `4766f17`; deploy is commit + push main
-  and verify health/version flip.
+  keys present, source checkout clean at `4766f17`.
+- **Committed/pushed/deployed (2027-01-01):** commit `849576a`
+  (`feat: live refresh, stock autocomplete, explicit classification, dept
+  navigation`) pushed to `origin/main`. Linux Arch hub auto-updated within the
+  minute: journal showed `update git: staged git-849576aebc01` -> activation ->
+  systemd restart; `/invc/api/v1/health` reports `version=git-849576aebc01`;
+  `~/.local/bin/invc version` matches; checkout `~/.config/invc/src` clean at
+  `849576a`; `invc.service` active; Tailscale Serve still proxies
+  `https://station.tailc18501.ts.net` -> `127.0.0.1:8139`. Host verification
+  (read-only): `/invc/app` contains the new UI (`function itemDept`), API items
+  return `dept`/`sec` fields, host DB `stats` = 2 items / 12 pcs / 2 bins /
+  0 low / 20 log entries (schema v6 migrated on startup, data preserved), app
+  token still protects API. No manual Linux binary copy was needed.
 
 ## Next step
 
