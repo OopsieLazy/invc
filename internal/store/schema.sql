@@ -8,8 +8,9 @@ CREATE TABLE IF NOT EXISTS meta (
 );
 
 -- Dewey-style location model: bin is a 4-digit number that encodes where the thing
--- physically is: bin/1000 = department (0-9), (bin/100)%10 = section (0-9).
--- Nothing stores a redundant category: it is always derived from the bin.
+-- physically is. Items also carry explicit classification dept/sec (defaulting to
+-- the bin digits) so an item can be classified into one department while sitting
+-- in another department's physical bin; see ADR 0031.
 CREATE TABLE IF NOT EXISTS depts (
   n     INTEGER PRIMARY KEY CHECK (n BETWEEN 0 AND 9),
   label TEXT NOT NULL
@@ -26,7 +27,9 @@ CREATE TABLE IF NOT EXISTS items (
   cid        INTEGER PRIMARY KEY AUTOINCREMENT,
   name       TEXT    NOT NULL,
   norm       TEXT    NOT NULL DEFAULT '',    -- normalized search haystack
-  bin        INTEGER NOT NULL,
+  bin        INTEGER NOT NULL,               -- physical primary bin
+  class_dept INTEGER NOT NULL DEFAULT 0,     -- classification department 0-9
+  class_sec  INTEGER NOT NULL DEFAULT 0,     -- classification section 0-9
   qty        INTEGER NOT NULL DEFAULT 0,
   min        INTEGER NOT NULL DEFAULT 0,
   cost_cents INTEGER NOT NULL DEFAULT 0,    -- unit cost in minor currency units (report/valuation); component value stays in value
@@ -94,32 +97,11 @@ CREATE TABLE IF NOT EXISTS shelf_counts (
   PRIMARY KEY (dept, digit)
 );
 
--- shelf_counts is derived from physical locations, not merely the primary bin:
--- splitting stock across departments moves both pieces and quantity counters.
-CREATE TRIGGER IF NOT EXISTS shelf_ai AFTER INSERT ON item_locations BEGIN
-  INSERT INTO shelf_counts(dept, digit, items, qty)
-       VALUES (new.bin / 1000, (new.bin / 100) % 10, 1, new.qty)
-  ON CONFLICT(dept, digit) DO UPDATE
-     SET items = shelf_counts.items + 1,
-         qty   = shelf_counts.qty + new.qty;
-END;
-
-CREATE TRIGGER IF NOT EXISTS shelf_ad AFTER DELETE ON item_locations BEGIN
-  UPDATE shelf_counts
-     SET items = items - 1, qty = qty - old.qty
-   WHERE dept = old.bin / 1000 AND digit = (old.bin / 100) % 10;
-END;
-
-CREATE TRIGGER IF NOT EXISTS shelf_au AFTER UPDATE OF bin, qty ON item_locations BEGIN
-  UPDATE shelf_counts
-     SET items = items - 1, qty = qty - old.qty
-   WHERE dept = old.bin / 1000 AND digit = (old.bin / 100) % 10;
-  INSERT INTO shelf_counts(dept, digit, items, qty)
-       VALUES (new.bin / 1000, (new.bin / 100) % 10, 1, new.qty)
-  ON CONFLICT(dept, digit) DO UPDATE
-     SET items = shelf_counts.items + 1,
-         qty   = shelf_counts.qty + new.qty;
-END;
+-- shelf_counts is derived from item classification (class_dept/class_sec), not
+-- physical bins: home/department totals group by where an item is classified,
+-- even if its stock is physically split across another department's bin. The
+-- triggers are installed by shelfTriggerSQL in seed/migrate (not here) so an
+-- existing v5 database can add the class columns before triggers reference them.
 
 CREATE TABLE IF NOT EXISTS projects (
   pid        INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -66,7 +66,7 @@ func TestM33CLIRedoTokenSnapshotAndRollback(t *testing.T) {
 
 	// snapshots + verify
 	out, err = a.runLine(t, "snapshot before-test")
-	if err != nil || !strings.Contains(out, "snapshot created:") || !strings.Contains(out, "schema 5") {
+	if err != nil || !strings.Contains(out, "snapshot created:") || !strings.Contains(out, "schema 6") {
 		t.Fatalf("snapshot create out=%q err=%v", out, err)
 	}
 	if out, err := a.runLine(t, "snapshots"); err != nil || !strings.Contains(out, "before-test") {

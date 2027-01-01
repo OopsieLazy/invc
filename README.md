@@ -35,7 +35,8 @@ network does not.
   runs the embedded HTTP/scan/update server in-process, and opens its own
   Chromium/Edge app window (`INVC`, default 1024×640) with an embedded single-file
   terminal UI modelled on the original INV.OS shell (department home, live search,
-  `/` command palette, ghost examples, clickable rows, prompt in flow), rendered
+  `/` command palette, stock-aware ghost autofill, clickable rows, prompt in flow),
+  where Tab completes command/item names without running the line, rendered
   as a sharp pure-black pane (no blue, crisp 13px monospace). The native OS window
   bar is the single title bar: its title follows `ui.title` (default `Command
   Prompt - INVC`, prefixed with `shop_name`), and the terminal has a classic
@@ -49,7 +50,9 @@ network does not.
   department index for a Fallout-style terminal table with a centered large
   department header and spelled-out pieces count (C-ID/BIN/CATEGORY/TYPE/QTY/
   MIN/VALUE/STATE/NAME headers, clean grid rows with only the green header line
-  and a white C-ID/BIN divider, back row or Backspace, cursor-paged `more` rows
+  and a white C-ID/BIN divider, back row or Esc (Backspace off the typing line also
+  returns home; backspacing to an empty focused prompt stays in the table),
+  cursor-paged `more` rows
   past the page size). Clicking an item opens its
   **ITEM BIBLIOGRAPHY** with a
   HUD-framed photo of the stored component (undoable photo attach/replace/remove,
@@ -69,9 +72,11 @@ network does not.
   (`invc import scripts/demo-parts.csv`).
 
 ![INVC station app window](docs/assets/app-window.png)
-- **Self-describing bins** — `1101` = department 1, section 1, drawer 01. Category is
-  derived from the number, so it cannot drift from where the part physically is.
-  Rename departments/sections with `set dept` / `set section`.
+- **Self-describing bins** — `1101` = department 1, section 1, drawer 01. Items are
+  classified by department/section (defaulting to the bin digits), and can be
+  reclassified independently with `add --dept/--section` or `edit dept=/section=`
+  so a bin can hold mixed-department items. Rename departments/sections with
+  `set dept` / `set section`.
 - **Permanent IDs** — `C-001`, `C-002`, ... are never reused, even after
   delete and undo; a printed label always points at one thing.
 - **Real undo/redo** — every mutation is one transaction and one log entry;
@@ -105,8 +110,11 @@ network does not.
   HTTP (`-server`), and the phone page writes the same SQLite database. No
   local-only replica drift. The station app and phone pages poll an O(1) revision
   counter once a second, so home counts, department tables and open item
-  bibliography sheets refresh across all devices in near real time while idle
-  (command scrollback and typed input are left alone). The `/phone` PWA is the station command terminal
+  bibliography sheets refresh across all devices in near real time while idle,
+  including the device's own home counts right after its own `add`/`stock`/`take`
+  (command scrollback and typed input are left alone). `add` with the exact same
+  name in the same bin stocks the existing item instead of duplicating it;
+  `stock` adds quantity and `edit <C-ID> qty=<n>` sets an exact quantity. The `/phone` PWA is the station command terminal
   shrunk into a vertical phone screen: department selector, prompt with `add`/
   `take`/`stock`/`info`/`find` and the `/` palette, live search, a full-screen
   ITEM BIBLIOGRAPHY sheet (photo/attachments/actions) on `info`/row tap, plus
@@ -139,8 +147,8 @@ No arguments opens the interactive prompt. Piping lines runs them as a script.
 
 | Command | What it does |
 | --- | --- |
-| `add <name> [xN] [@BIN] [--min N]` | add an item, auto-filing by keyword into the Dewey sections |
-| `take <C-ID\|bin> <n>` · `stock <C-ID\|bin> <n>` | off the shelf / back on the shelf |
+| `add <name> [xN] [@BIN] [--dept N] [--section N] [--min N]` | add an item, auto-filing by keyword into the Dewey sections; explicit `--dept`/`--section` can classify it independently of the physical bin; exact same name in the same bin adds to its qty instead of duplicating |
+| `take <C-ID\|bin> <n>` · `stock <C-ID\|bin\|"name"> <n>` | off the shelf / add stock to an existing item (`edit <C-ID> qty=<n>` sets an exact amount) |
 | `find <text>` or just type | substring search across name, value, package, part, notes, bin, shelf labels |
 | `list [dept\|section\|bin]` · `low [scope]` | browse inventory or low stock |
 | `info <C-ID\|bin>` · `map` · `bins` · `stats` | inspect detail, shelf tree, bins, totals |

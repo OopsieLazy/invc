@@ -47,9 +47,13 @@ page, other CLI devices, and verified software updates.
    silently losing data.
 3. **C-IDs are permanent.** `items.cid INTEGER PRIMARY KEY AUTOINCREMENT` prevents
    reuse after delete/undo. `BulkAdd` reserves a block up front.
-4. **Bins encode category.** `dept = bin/1000`, `section = (bin/100)%10`. No category
-   column exists. Department/section labels live in `depts`/`sections` rows and are
-   folded into the search haystack.
+4. **Classification is explicit; bin is physical.** Items store `class_dept`/
+   `class_sec` (schema v6, defaulting to `bin/1000` and `(bin/100)%10` for legacy
+   callers and data), so an item can be classified in one department/section while
+   physically sitting in another department's bin (ADR 0031). Home/department
+   counts and filters use classification; `items.bin`/`item_locations` remain the
+   physical bin/stock. Department/section labels live in `depts`/`sections` rows
+   and are folded into the search haystack using classification.
 5. **Search index + counters are derived.** `items_fts` (trigram tokenizer) and
    `shelf_counts` are maintained by triggers; search normalization folds µ→u, Ω→ohm.
 6. **Projects build atomically.** `BuildProject` takes all BOM lines (or available
@@ -140,20 +144,23 @@ page, other CLI devices, and verified software updates.
   variables, prompt, title and page size. `ui.prompt` defaults to the template
   `{operator}@{shop}>` (placeholders `{operator}`/`{user}`/`{name}` and
   `{shop}`/`{station}`/`{host}`; blank names fall back to `invc`/`shop`).
-- **SQLite schema v5 (v0.19.0):** v2 added
+- **SQLite schema v6 (v0.19.0 + ADR 0031):** v2 added
   `items.cost_cents INTEGER NOT NULL DEFAULT 0` for reports (component `value`
   remains the electrical text); v3 adds `item_locations(cid,bin,qty)` seeded
-  from each legacy single bin, derives `shelf_counts` triggers from physical
-  locations, adds `attachments.pid` for project docs and `item_alternates`,
-  and adds `project_components` subassembly links; v4 adds `log.redo` for the
-  redo stack and `api_tokens(id,name,role,token_hash,created_at,revoked_at)`
-  (SHA-256 hashes only); v5 adds `custom_fields(key,label,created_at)`,
+  from each legacy single bin, adds `attachments.pid` for project docs and
+  `item_alternates`, and adds `project_components` subassembly links; v4 adds
+  `log.redo` for the redo stack and
+  `api_tokens(id,name,role,token_hash,created_at,revoked_at)` (SHA-256 hashes
+  only); v5 adds `custom_fields(key,label,created_at)`,
   `item_fields(cid,key,value)` and `item_tags(cid,tag)` (no FK cascade so item
-  delete/undo preserves them). Startup migrations are idempotent and
-  transactional; `meta.schema_version` is 5.
-  Legacy import (`import legacy`) parses old INVOS JSON envelopes client-side into
-  `Store.ImportLegacyItems`, which preserves explicit C-IDs only into an empty
-  inventory in one transaction/log/undo entry.
+  delete/undo preserves them); v6 adds `items.class_dept`/`items.class_sec`
+  (0-9, backfilled from `bin` on migration), classification indexes, and moves
+  `shelf_counts` triggers onto `items` classification/qty so home counts follow
+  classification while `item_locations` stays the physical stock distribution.
+  Startup migrations are idempotent and transactional; `meta.schema_version`
+  is 6. Legacy import (`import legacy`) parses old INVOS JSON envelopes
+  client-side into `Store.ImportLegacyItems`, which preserves explicit C-IDs
+  only into an empty inventory in one transaction/log/undo entry.
 - **Phone PWA + auto TLS:** `/phone` serves the same embedded `app.html` terminal
   template in phone mode (detected from `/phone` path; PWA head tags injected by
   `phonePage`): the vertical mobile mini station with departments, prompt, `/`
@@ -233,9 +240,21 @@ page, other CLI devices, and verified software updates.
   rules apply like any API call). The shared `app.html` station and phone pages
   poll it once per second while visible/idle with an AbortController timeout; on
   change they refresh the current home/department view and any pinned ITEM
-  BIBLIOGRAPHY sheet/inspector, returning to the latest snapshot without touching
-  command scrollback or typed input. Polling pauses while busy/typing/editing or
-  hidden and resumes immediately on visibility/focus.
+  BIBLIOGRAPHY sheet/inspector. Home rows update their counts in place and the
+  department table swaps only its nodes before a comment sentinel, so command
+  scrollback and typed input are never wiped (ADR 0030). A device also calls the
+  sync tick right after its own command completes so its own add/stock/take is
+  reflected without typing `home`. Polling pauses while busy, a palette/live
+  result or editor is open, or hidden, and resumes immediately on visibility/focus.
+- **Stock-aware autocomplete + add dedupe:** `add` normalizes the name; an exact
+  normalized name in the same explicit `@BIN` (or in the keyword-classified
+  section when no bin is given) calls `AdjustQty(+qty)` instead of inserting a
+  duplicate item (logged, undoable stock). `resolveItem` falls back to a unique
+  name search after C-ID/numeric/bin refs, so `stock "10k resistor" 5` and
+  `edit "10k resistor" qty=50` work alongside `stock C-001 5` / `edit C-001
+  qty=50`. The station/phone page debounces the existing `GET /api/v1/items`
+  query to render command, item-name and C-ID ghost completions from current
+  stock; Tab accepts the completion into the prompt without submitting it.
 - **Roles:** HTTP auth accepts static `--token` as admin or scoped `invc_...`
   tokens looked up by SHA-256 hash (revoked/unknown -> 401). `readonly` allows
   GET/HEAD only, `editor` allows data writes except admin routes/commands, and

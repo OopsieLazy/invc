@@ -2,6 +2,36 @@
 
 ## Unreleased — activation fix + near-real-time device sync + phone mini terminal + GitHub auto-updates (2026-12-31)
 
+- **Live home/dept refresh + stock-aware autocomplete + same-bin add stock
+  (2027-01-01):** home counts and the current department table now refresh in
+  place across devices and right after a device's own `add`/`stock`/`take`
+  without typing `home`, while preserving command scrollback and half-typed input
+  (`syncTick(true)` after commands; in-place home row updates; department table
+  swapped before a comment sentinel). `add` with the exact same normalized name
+  and same bin (or same classified section when no `@BIN`) now increases the
+  existing item's qty via the normal undoable stock path instead of creating a
+  duplicate; explicit different bins still create separate items. `stock` adds,
+  `edit <C-ID> qty=<n>` sets an exact amount, and item refs now also accept a
+  unique item name (ambiguous names list C-IDs). Inline ghost autofill completes
+  command words, item names and C-IDs from current inventory as you type; Tab
+  accepts the completion into the prompt without sending it so you can edit
+  before Enter. New tests `TestAddSameNameBinStocksAndAmountCommands`, HTML marker
+  assertions, Playwright live refresh/autocomplete/add-stock test; ADR 0030 and
+  review note added.
+- **Department Esc/Backspace + explicit classification (2027-01-01 follow-up):**
+  in a department view Esc now goes straight back to the department selector home;
+  backspacing to an empty focused prompt only clears the line and never exits the
+  department/settings view, while Backspace with focus clicked off the typing line
+  still returns home. Schema v6 adds explicit `items.class_dept`/`class_sec`
+  (default/backfilled from physical bin digits) so items can be classified in one
+  department/section while physically living in another department's bin; home and
+  department counts, tables, `dept`/`sec` filters, labels and search follow
+  classification, while physical bins/locations stay as before. CLI `add
+  --dept/--section` (with or without `@bin`), `edit C-ID dept=/section=`, CSV/XLSX
+  `dept,sec` columns, JSON/API `dept`/`sec` fields and undo/redo preserve
+  classification; `move`/`edit bin=` keep classification. New store/CLI/server
+  tests + migration test; ADR 0031 + review note; Esc/Backspace/classification
+  Playwright Edge tests pass.
 - **Phone listener persistence:** `phoneHostManager` now writes
   `<DataDir>/phone-host.enabled` (0600, chosen port) when **Start** succeeds and
   removes it on explicit **Stop**; process shutdown uses `Close()` so the marker

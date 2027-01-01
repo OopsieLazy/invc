@@ -77,9 +77,9 @@ func assertLocationInvariants(t *testing.T, db *SQLite, ctx context.Context) {
 			t.Fatalf("item %d qty=%d but primary bin %04d empty", it.cid, it.qty, it.bin)
 		}
 	}
-	var locQty, locCount int
+	var itemQty, itemCount int
 	if err := db.db.QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(qty),0), COUNT(*) FROM item_locations`).Scan(&locQty, &locCount); err != nil {
+		`SELECT COALESCE(SUM(qty),0), COUNT(*) FROM items`).Scan(&itemQty, &itemCount); err != nil {
 		t.Fatal(err)
 	}
 	var shelfQty, shelfCount int
@@ -87,8 +87,8 @@ func assertLocationInvariants(t *testing.T, db *SQLite, ctx context.Context) {
 		`SELECT COALESCE(SUM(qty),0), COALESCE(SUM(items),0) FROM shelf_counts`).Scan(&shelfQty, &shelfCount); err != nil {
 		t.Fatal(err)
 	}
-	if shelfQty != locQty || shelfCount != locCount {
-		t.Fatalf("shelf_counts qty/count=%d/%d, locations=%d/%d", shelfQty, shelfCount, locQty, locCount)
+	if shelfQty != itemQty || shelfCount != itemCount {
+		t.Fatalf("shelf_counts qty/count=%d/%d, items=%d/%d", shelfQty, shelfCount, itemQty, itemCount)
 	}
 }
 
@@ -117,8 +117,8 @@ func TestM32MultiLocationSplitMoveUndo(t *testing.T) {
 			d1qty, d1items = d.Qty, d.Items
 		}
 	}
-	if d1qty != 10 || d1items != 2 {
-		t.Fatalf("dept1 after split = %d items %d pcs, want 2/10", d1items, d1qty)
+	if d1qty != 10 || d1items != 1 {
+		t.Fatalf("dept1 after split = %d items %d pcs, want 1/10 (classification count)", d1items, d1qty)
 	}
 
 	// Take 7 consumes the primary 6 then 1 from the overflow bin and promotes it.
@@ -453,7 +453,7 @@ func TestM32AlternatesProjectDocsAndMigration(t *testing.T) {
 		t.Fatalf("reopen/migrate: %v", err)
 	}
 	defer reopened.Close()
-	if v, _ := reopened.Meta(ctx, "schema_version"); v != "5" {
+	if v, _ := reopened.Meta(ctx, "schema_version"); v != "6" {
 		t.Fatalf("schema_version after migration = %q", v)
 	}
 	ga := locMap(t, reopened, ctx, a.CID)

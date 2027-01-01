@@ -97,7 +97,14 @@ func TestRoutesBasePathCoHostingAndHeaders(t *testing.T) {
 			!strings.Contains(body, "body.phone-open #stage") ||
 			!strings.Contains(body, "if(phoneOpen){ closePhonePanel(); return; }") ||
 			!strings.Contains(body, "function tailscalePhoneURL") ||
-			!strings.Contains(body, "white-space:nowrap") {
+			!strings.Contains(body, "white-space:nowrap") ||
+			!strings.Contains(body, "function itemDept") ||
+			!strings.Contains(body, "function completionContext") ||
+			!strings.Contains(body, "function tabComplete") ||
+			!strings.Contains(body, "stockSuggestion") ||
+			!strings.Contains(body, "function updateHomeInPlace") ||
+			!strings.Contains(body, "dept-view-end") ||
+			!strings.Contains(body, "syncTick(true)") {
 			t.Fatalf("app page %s status=%d", appPath, resp.StatusCode)
 		}
 		if strings.Contains(body, "http://") || strings.Contains(body, "https://") {
@@ -747,6 +754,75 @@ func TestPushUpdateEndpoint(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("update on tokenless server status=%d, want 403", resp.StatusCode)
+	}
+}
+
+func TestRemoteClassificationIndependentOfBin(t *testing.T) {
+	db := testStore(t)
+	srv := server.New(db)
+	srv.Version = "test-1"
+	srv.BasePath = "/invc"
+	srv.Token = testToken
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	t.Setenv("INVC_DATA_DIR", t.TempDir())
+	cfg := config.Config{ServerURL: ts.URL + "/invc", Token: testToken, Operator: "laptop"}
+	var out bytes.Buffer
+	app := cli.New(remote.New(cfg.ServerURL, cfg.Token), cfg, &out, strings.NewReader(""), false,
+		"test", "source", config.DataDir())
+	run := func(line string) string {
+		out.Reset()
+		args, err := cli.SplitArgs(line)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := app.Exec(args); err != nil {
+			t.Fatalf("%q: %v (out=%s)", line, err, out.String())
+		}
+		return out.String()
+	}
+	if got := run(`add "Mixed relay" x2 @3201 --dept 1 --section 4`); !strings.Contains(got, "3201") {
+		t.Fatalf("remote classified add = %q", got)
+	}
+	if got := run("info C-001"); !strings.Contains(got, "bin      3201") || !strings.Contains(got, "class    1 / 4") {
+		t.Fatalf("remote classified info = %q", got)
+	}
+	if got := run("list 14"); !strings.Contains(got, "Mixed relay") {
+		t.Fatalf("remote classified list = %q", got)
+	}
+	api := func(method, path, body string) (int, string) {
+		req, err := http.NewRequest(method, ts.URL+"/invc/api/v1/"+path, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-INVC-Token", testToken)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		data, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(data)
+	}
+	code, body := api("GET", "items?dept=1", "")
+	if code != 200 || !strings.Contains(body, `"name":"Mixed relay"`) || !strings.Contains(body, `"dept":1`) || !strings.Contains(body, `"sec":4`) {
+		t.Fatalf("API classification filter = %d %s", code, body)
+	}
+	code, body = api("PATCH", "items/1", `{"dept":2,"section":1}`)
+	if code != 200 || !strings.Contains(body, `"dept":2`) || !strings.Contains(body, `"bin":3201`) {
+		t.Fatalf("API classification patch = %d %s", code, body)
+	}
+	if got := run("list 21"); !strings.Contains(got, "Mixed relay") {
+		t.Fatalf("remote list after patch = %q", got)
+	}
+	code, body = api("POST", "items", `{"name":"API mixed","bin":3202,"qty":1,"dept":1,"sec":4}`)
+	if code != 201 || !strings.Contains(body, `"dept":1`) || !strings.Contains(body, `"sec":4`) {
+		t.Fatalf("API classified add = %d %s", code, body)
+	}
+	if got := run("list 14"); !strings.Contains(got, "API mixed") || strings.Contains(got, "Mixed relay") {
+		t.Fatalf("remote list 14 after API add = %q", got)
 	}
 }
 

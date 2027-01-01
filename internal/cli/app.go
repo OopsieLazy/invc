@@ -368,7 +368,24 @@ func (a *App) resolveItem(ref string) (store.Item, error) {
 				bin, len(page.Rows), strings.Join(ids, ", "))
 		}
 	}
-	return store.Item{}, fmt.Errorf("no item %q (use C-0042, or a 4-digit bin number)", ref)
+	// A quoted/unique item name also works ("stock \"10k resistor\" 5"), which
+	// keeps autocomplete helpful without forcing the user to look up a C-ID.
+	page, err := a.St.Items(a.ctx(), store.ItemQuery{Search: ref, Limit: 5})
+	if err != nil {
+		return store.Item{}, err
+	}
+	switch {
+	case page.Total == 1 && len(page.Rows) >= 1:
+		return page.Rows[0], nil
+	case page.Total > 1:
+		var ids []string
+		for _, it := range page.Rows {
+			ids = append(ids, cidStr(it.CID))
+		}
+		return store.Item{}, fmt.Errorf("%q matches %d items (%s) — name a C-ID", ref, page.Total, strings.Join(ids, ", "))
+	default:
+		return store.Item{}, fmt.Errorf("no item %q (use C-0042, a 4-digit bin number, or a unique name)", ref)
+	}
 }
 
 func parseBin(s string) (int, bool) {
@@ -508,8 +525,12 @@ func (a *App) help() {
 	a.println("")
 	a.println("Everyday:")
 	a.println("  add <name> [xN] [@BIN] [--min N] [--value V] [--pkg P] [--part P] [--notes T]")
+	a.println("                           [--dept 0-9] [--section 0-9] classify independently of bin")
+	a.println("                           exact same name in the same bin adds to its qty")
 	a.println("  take C-0042 <n>          take stock off the shelf")
-	a.println("  stock C-0042 <n>         put stock back")
+	a.println("  stock C-0042 <n>         add stock to an existing item (unique name also works)")
+	a.println("  edit C-0042 qty=<n>      set an exact quantity (or edit C-0042 qty 50)")
+	a.println("  edit C-0042 dept=1 section=2  reclassify without moving the physical bin")
 	a.println("  find <text>              search (or just type the words)")
 	a.println("  list [1|15|1101]         list inventory, dept, section, or bin")
 	a.println("  low [scope]              items at or below minimum")
@@ -524,7 +545,7 @@ func (a *App) help() {
 	a.println("  alternate [add|rm] <C-ID> [<alt C-ID>]  substitute parts list")
 	a.println("  field [list] | field add <key> <label> | field set <C-ID> <key> <value> | field show <C-ID> | field rm <C-ID> <key>")
 	a.println("  tag <C-ID> [add|rm <tag>]  custom tags (searchable, undoable)")
-	a.println("  edit <C-ID> field=value  change name/bin/qty/min/value/pkg/part/supplier/notes")
+	a.println("  edit <C-ID> field=value  change name/bin/dept/section/qty/min/value/pkg/part/supplier/notes")
 	a.println("  del <C-ID>               delete (undo puts it back with the same C-ID)")
 	a.println("  undo                     reverse the last change")
 	a.println("  redo                     reapply the last undone change")

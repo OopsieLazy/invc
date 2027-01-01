@@ -260,7 +260,8 @@ func (a *App) checkBin(bin int, actual *int) error {
 func (a *App) auditItem(it store.Item) error {
 	a.printf("%s  %s\n", cidStr(it.CID), it.Name)
 	dlabel, slabel := a.itemShelfLabels(it)
-	a.printf("  bin      %04d  %s / %s\n", it.Bin, dlabel, slabel)
+	a.printf("  bin      %04d\n", it.Bin)
+	a.printf("  class    %d / %d  %s / %s\n", it.Dept(), it.Section(), dlabel, slabel)
 	state := "ok"
 	if it.Low() {
 		state = "LOW"

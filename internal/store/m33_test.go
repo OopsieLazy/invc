@@ -423,13 +423,13 @@ func TestM33SnapshotsVerifyAndOfflineRollback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("snapshot create: %v", err)
 	}
-	if info.SHA256 == "" || info.SchemaVersion != "5" || info.Bytes <= 0 {
+	if info.SHA256 == "" || info.SchemaVersion != "6" || info.Bytes <= 0 {
 		t.Fatalf("snapshot info=%+v", info)
 	}
 	if list, _ := SnapshotList(snapDir); len(list) != 1 || list[0].File != info.File {
 		t.Fatalf("snapshot list=%+v", list)
 	}
-	if verified, err := VerifySnapshotFile(filepath.Join(snapDir, info.File), &info); err != nil || verified.SchemaVersion != "5" {
+	if verified, err := VerifySnapshotFile(filepath.Join(snapDir, info.File), &info); err != nil || verified.SchemaVersion != "6" {
 		t.Fatalf("verify snapshot = %+v err=%v", verified, err)
 	}
 	// Add a second item after the snapshot, then close cleanly for offline rollback.

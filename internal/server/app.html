@@ -455,7 +455,9 @@
       settingsMap={}, pageSize=100, editorOpen=false, editorOriginal='', editorEscArmed=false, settingsChanged=false,
       attachTargetCid=0, lastInspectorCid=0, phoneOpen=false,
       phoneListener=false, phoneCred='', lastPhoneHost=null,
-      syncRev=-1, syncTimer=null, syncBusy=false;
+      syncRev=-1, syncTimer=null, syncBusy=false,
+      homeRows=null, deptNodes=null, deptSentinel=null,
+      suggestRows=[], suggestFor='', suggestSeq=0;
   function promptText(){
     var tpl=settingsMap['ui.prompt'];
     if(!tpl) tpl='{operator}@{shop}>';
@@ -476,7 +478,7 @@
   })();
   var COMMANDS=[
     {k:'help',      d:'list every command'},
-    {k:'add',       d:'add an item — add "10k resistor" x50 @1101', fill:'add '},
+    {k:'add',       d:'add an item — same name+bin adds to qty; add "10k resistor" x50 @1101 --dept 1 --section 1', fill:'add '},
     {k:'find',      d:'search everything — find 10k resistor', fill:'find '},
     {k:'list',      d:'list inventory / dept / section / bin — list 15', fill:'list '},
     {k:'low',       d:'items at or below minimum', fill:'low '},
@@ -488,12 +490,12 @@
     {k:'field',     d:'custom fields — field add <key> <label>; field set C-001 <key> <value>; field show C-001', fill:'field '},
     {k:'tag',       d:'item tags — tag C-001 [add|rm <tag>]', fill:'tag '},
     {k:'take',      d:'take stock off the shelf — take C-001 5', fill:'take '},
-    {k:'stock',     d:'put stock back — stock C-001 20', fill:'stock '},
+    {k:'stock',     d:'add stock to an existing item — stock C-001 20 (or stock "10k resistor" 20)', fill:'stock '},
     {k:'move',      d:'move stock to another bin — move C-001 1102 [qty]', fill:'move '},
     {k:'split',     d:'split stock into another bin — split C-001 1202 4', fill:'split '},
     {k:'locations', d:'show per-bin stock — locations C-001', fill:'locations '},
     {k:'alternate', d:'substitute parts — alternate [add|rm] C-001 C-002', fill:'alternate '},
-    {k:'edit',      d:'edit fields — edit C-001 value=10k', fill:'edit '},
+    {k:'edit',      d:'edit fields incl. exact qty/dept/section — edit C-001 qty=50 dept=1 section=2', fill:'edit '},
     {k:'del',       d:'delete an item — del C-001', fill:'del '},
     {k:'undo',      d:'reverse the last change'},
     {k:'token',     d:'scoped API tokens — token list | add <name> --role editor | revoke <id>', fill:'token '},
@@ -1381,7 +1383,7 @@
       return sec;
     }
     var top=section(null);
-    var dept=Math.floor(item.bin/1000), secDigit=Math.floor(item.bin/100)%10;
+    var dept=itemDept(item), secDigit=itemSec(item);
     var dlabel=deptLabels[dept]||'';
     var slabel=sectionLabels[String(dept)+String(secDigit)]||'';
     var where=[dlabel,slabel].filter(function(x){return x;}).join(' / ');
@@ -1473,25 +1475,34 @@
   }
   inspectorClose.addEventListener('click',function(){ closeInspector(); cmd.focus(); });
 
-  function appendActionRow(text,cls,fn,title){
-    var d=appendLine(text,cls,{});
+  function appendActionRow(text,cls,fn,title,parent){
+    var d=appendLine(text,cls,{parent:parent});
     d.classList.add('actionline');
     if(title) d.title=title;
     d.addEventListener('click',fn);
     return d;
   }
+  function itemDept(it){
+    return (it && it.dept!==undefined && it.dept!==null) ? Number(it.dept) : Math.floor((it.bin||0)/1000);
+  }
+  function itemSec(it){
+    return (it && it.sec!==undefined && it.sec!==null) ? Number(it.sec) : Math.floor((it.bin||0)/100)%10;
+  }
   function deptCategory(it){
-    var code=String(Math.floor(it.bin/100)).padStart(2,'0');
+    var code=String(itemDept(it)*10+itemSec(it)).padStart(2,'0');
     return sectionLabels[code]||'-';
   }
-  function renderDeptHeader(){
+  function renderDeptHeader(parent){
+    var target=parent||out;
     var d=el('div',undefined,'line depthead');
     [['C-ID','c-cid'],['BIN','c-bin'],['CATEGORY','c-cat'],['TYPE','c-type'],
      ['QTY','c-qty'],['MIN','c-min'],['VALUE','c-val'],['STATE','c-state'],['NAME','c-name']]
       .forEach(function(h){ d.appendChild(el('span',h[0],h[1])); });
-    out.appendChild(d);
+    target.appendChild(d);
+    return d;
   }
-  function renderDeptRows(rows){
+  function renderDeptRows(rows,parent){
+    var target=parent||out, nodes=[];
     (rows||[]).forEach(function(it){
       var low=it.qty<=it.min;
       var d=el('div',undefined,'line idx deptrow'+(low?' low':''));
@@ -1508,22 +1519,42 @@
       d.appendChild(el('span',low?'LOW':'','c-state'));
       d.appendChild(el('span',it.name,'c-name'));
       d.addEventListener('click',d._activate);
-      out.appendChild(d);
+      target.appendChild(d);
+      nodes.push(d);
     });
     if(view && view.kind==='dept') view.loaded += (rows||[]).length;
+    return nodes;
   }
-  function addMoreRow(){
-    if(!view || view.kind!=='dept') return;
-    if(moreRow){ moreRow.remove(); moreRow=null; }
-    if(!view.nextCursor) return;
-    var row=appendLine('  more ('+view.loaded+' of '+view.total+')','d',{});
-    row.classList.add('actionline');
-    row.classList.add('idx');
+  function makeMoreRow(){
+    if(!view || view.kind!=='dept' || !view.nextCursor) return null;
+    var row=el('div','  more ('+view.loaded+' of '+view.total+')','line d actionline idx');
     row.dataset.batch=String(currentBatch);
     row.title='load more items';
     row._activate=function(){ loadDepartmentMore(); };
     row.addEventListener('click',function(){ loadDepartmentMore(); });
-    moreRow=row;
+    return row;
+  }
+  // buildDeptNodes creates the department view elements off-DOM so a live
+  // refresh can swap only the table portion and leave command scrollback intact.
+  function buildDeptNodes(page,n,label){
+    var tmp=document.createElement('div'), nodes=[];
+    var back=appendActionRow('\u2039 DEPARTMENTS','d',function(){ if(!busy && !deptLoading) loadHome(); },'back to departments (Backspace)',tmp);
+    nodes.push(back);
+    var meta=deptMeta[n]||{};
+    var banner=el('div',undefined,'deptbanner');
+    banner.appendChild(el('div','DEPARTMENT '+n,'deptkicker'));
+    banner.appendChild(el('div',label||('Department '+n),'depttitle'));
+    var counts=String(view.total)+' item'+(view.total===1?'':'s');
+    if(meta.qty!==undefined) counts+='  |  '+String(meta.qty)+' piece'+(Number(meta.qty)===1?'':'s');
+    banner.appendChild(el('div',counts,'deptstats'));
+    tmp.appendChild(banner); nodes.push(banner);
+    nodes.push(renderDeptHeader(tmp));
+    var rows=page.rows||[];
+    renderDeptRows(rows,tmp).forEach(function(nd){ nodes.push(nd); });
+    if(!rows.length){ nodes.push(appendLine('  no items in this department','d',{parent:tmp})); }
+    var more=makeMoreRow();
+    if(more){ tmp.appendChild(more); nodes.push(more); moreRow=more; } else { moreRow=null; }
+    return nodes;
   }
   async function loadDepartmentMore(){
     if(deptLoading || !view || view.kind!=='dept' || !view.nextCursor) return;
@@ -1536,10 +1567,14 @@
       var body=null; try{ body=await res.json(); }catch(e){}
       if(!res.ok) throw new Error((body&&body.error)||('HTTP '+res.status));
       if(seq!==viewSeq) return;
-      if(moreRow){ moreRow.remove(); moreRow=null; }
+      if(moreRow){ var mi=deptNodes?deptNodes.indexOf(moreRow):-1; if(mi>=0) deptNodes.splice(mi,1); moreRow.remove(); moreRow=null; }
       view.nextCursor=body.nextCursor||'';
-      renderDeptRows(body.rows||[]);
-      addMoreRow();
+      var tmp=document.createElement('div');
+      var newRows=renderDeptRows(body.rows||[],tmp);
+      var at=(deptSentinel && deptSentinel.parentNode===out)?deptSentinel:null;
+      newRows.forEach(function(nd){ if(at) out.insertBefore(nd,at); else out.appendChild(nd); if(deptNodes) deptNodes.push(nd); });
+      var more=makeMoreRow();
+      if(more){ if(at) out.insertBefore(more,at); else out.appendChild(more); if(deptNodes) deptNodes.push(more); moreRow=more; }
     }catch(err){
       if(seq===viewSeq) appendOutput('error: '+(err&&err.message?err.message:String(err)),true);
     } finally {
@@ -1566,12 +1601,42 @@
       page=body;
     }catch(e){ err=e; }
     if(seq!==viewSeq){ deptLoading=false; return; }
+    if(refresh && err){ deptLoading=false; return; } // keep the last good view on a transient failure
+    if(refresh){
+      try{
+        var dr=await fetch(apiBase+'depts',{headers:headers()});
+        checkAuth(dr);
+        if(dr.ok){
+          var ds=await dr.json();
+          (ds||[]).forEach(function(d){
+            deptLabels[d.n]=String(d.label||'');
+            deptMeta[d.n]={label:String(d.label||''), items:Number(d.items)||0, qty:Number(d.qty)||0};
+          });
+        }
+      }catch(e){}
+      if(seq!==viewSeq){ deptLoading=false; return; }
+    }
     await ensureSections();
     if(seq!==viewSeq){ deptLoading=false; return; }
-    if(refresh && view && view.terminalDirty){ deptLoading=false; return; }
     deptLoading=false;
+    var inPlace=refresh && view && view.kind==='dept' && view.n===n && deptSentinel && deptSentinel.parentNode===out;
+    if(refresh && !inPlace && view && view.terminalDirty) return;
+    var wasDirty=!!(view && view.terminalDirty);
+    currentBatch++;
+    if(inPlace){
+      (deptNodes||[]).forEach(function(nd){ if(nd && nd.parentNode===out) out.removeChild(nd); });
+      moreRow=null;
+      view={kind:'dept', n:n, label:String(label||''), nextCursor:'', total:0, loaded:0, limit:limit, terminalDirty:wasDirty};
+      view.total=Number(page.total)||0;
+      view.nextCursor=page.nextCursor||'';
+      var built=buildDeptNodes(page,n,label);
+      built.forEach(function(nd){ out.insertBefore(nd,deptSentinel); });
+      deptNodes=built;
+      term.scrollTop=Math.min(oldScroll, term.scrollHeight);
+      return;
+    }
     out.textContent=''; live.textContent=''; menuItems=[]; menuSel=-1; liveItems=[]; liveSel=-1;
-    moreRow=null; currentBatch++;
+    moreRow=null; deptNodes=null; deptSentinel=null;
     view={kind:'dept', n:n, label:String(label||''), nextCursor:'', total:0, loaded:0, limit:limit, terminalDirty:false};
     if(err){
       appendOutput('error: '+(err&&err.message?err.message:String(err)),true);
@@ -1579,19 +1644,11 @@
     }
     view.total=Number(page.total)||0;
     view.nextCursor=page.nextCursor||'';
-    appendActionRow('\u2039 DEPARTMENTS','d',function(){ if(!busy && !deptLoading) loadHome(); },'back to departments (Backspace)');
-    var meta=deptMeta[n]||{};
-    var banner=el('div',undefined,'deptbanner');
-    banner.appendChild(el('div','DEPARTMENT '+n,'deptkicker'));
-    banner.appendChild(el('div',label||('Department '+n),'depttitle'));
-    var counts=String(view.total)+' item'+(view.total===1?'':'s');
-    if(meta.qty!==undefined) counts+='  |  '+String(meta.qty)+' piece'+(Number(meta.qty)===1?'':'s');
-    banner.appendChild(el('div',counts,'deptstats'));
-    out.appendChild(banner);
-    renderDeptHeader();
-    renderDeptRows(page.rows||[]);
-    if(!page.rows || !page.rows.length) appendLine('  no items in this department','d');
-    addMoreRow();
+    var full=buildDeptNodes(page,n,label);
+    full.forEach(function(nd){ out.appendChild(nd); });
+    deptNodes=full;
+    deptSentinel=document.createComment('dept-view-end');
+    out.appendChild(deptSentinel);
     if(refresh){
       term.scrollTop=Math.min(oldScroll, term.scrollHeight);
       return;
@@ -1600,6 +1657,32 @@
   }
 
   /* Home screen: minimal department index like the original INVOS homepage. */
+  function homeRowText(d){
+    var label=String(d.label||'');
+    if(PHONE_MODE){
+      if(label.length>26) label=label.slice(0,26);
+      return '  '+d.n+'  '+label.padEnd(26,' ')+' '+String(d.items).padStart(4,' ')+' items';
+    }
+    if(label.length>34) label=label.slice(0,34);
+    return '  '+d.n+'  '+label.padEnd(34,' ')+' '+String(d.items).padStart(5,' ')+' items  '+String(d.qty).padStart(6,' ')+' pcs';
+  }
+  function homeInPlaceReady(){
+    if(!homeRows) return false;
+    var row=homeRows[0]||homeRows[1]||homeRows[2];
+    return !!(row && row.isConnected);
+  }
+  function updateHomeInPlace(depts){
+    deptLabels={}; deptMeta={};
+    (depts||[]).forEach(function(d){
+      deptLabels[d.n]=String(d.label||'');
+      deptMeta[d.n]={label:String(d.label||''), items:Number(d.items)||0, qty:Number(d.qty)||0};
+      var row=homeRows&&homeRows[d.n];
+      if(row && row.isConnected){
+        row.textContent=homeRowText(d);
+        row.title='open department '+d.n;
+      }
+    });
+  }
   async function loadHome(opts){
     opts=opts||{};
     var refresh=!!opts.refresh;
@@ -1610,44 +1693,51 @@
       var dr=await fetch(apiBase+'depts',{headers:headers()});
       checkAuth(dr);
       if(seq!==viewSeq) return;
-      if(refresh && view && view.terminalDirty) return;
       if(!dr.ok) throw new Error('HTTP '+dr.status);
       depts=await dr.json();
       if(seq!==viewSeq) return;
-      if(refresh && view && view.terminalDirty) return;
     }catch(e){
       if(e && e.message==='unauthorized') return;
       loadErr=e;
     }
     if(seq!==viewSeq) return;
     if(refresh && loadErr) return; // keep the last good view on a transient failure
+    if(refresh){
+      // Update the home counts in place so command output/scrollback and typed
+      // input are never wiped, even after this device ran an add/take/stock.
+      if(view && view.kind==='home' && homeInPlaceReady()){
+        updateHomeInPlace(depts||[]);
+        term.scrollTop=Math.min(oldScroll, term.scrollHeight);
+        return;
+      }
+      if(view && view.terminalDirty) return;
+    }
     view={kind:'home', terminalDirty:false};
     if(!refresh){ clearBrowseSelection(); closeInspector(); }
     else { browseSel=-1; }
     deptLabels={}; deptMeta={}; sectionLabels={}; sectionsLoaded=false;
     currentBatch=0;
     out.textContent='';
+    deptNodes=null; deptSentinel=null;
     if(loadErr){
+      homeRows=null;
       appendOutput('error: cannot load departments: '+(loadErr&&loadErr.message?loadErr.message:String(loadErr)),true);
       if(PHONE_MODE) appendLine('phone: check Tailscale/Wi-Fi and reload the page','d');
       scrollBottom();
       return;
     }
+    homeRows={};
     if(depts){
       appendLine('DEPARTMENTS','w');
       depts.forEach(function(d){
         deptLabels[d.n]=String(d.label||'');
         deptMeta[d.n]={label:String(d.label||''), items:Number(d.items)||0, qty:Number(d.qty)||0};
-        var label=String(d.label||'');
-        var text;
-        if(PHONE_MODE){
-          if(label.length>26) label=label.slice(0,26);
-          text='  '+d.n+'  '+label.padEnd(26,' ')+' '+String(d.items).padStart(4,' ')+' items';
-        } else {
-          if(label.length>34) label=label.slice(0,34);
-          text='  '+d.n+'  '+label.padEnd(34,' ')+' '+String(d.items).padStart(5,' ')+' items  '+String(d.qty).padStart(6,' ')+' pcs';
-        }
-        appendLine(text,'g',{idx:true,title:'open department '+d.n,click:function(){ openDepartment(d.n,String(d.label||'')); }});
+        var row=appendLine(homeRowText(d),'g',{idx:true,title:'open department '+d.n,click:function(){
+          var meta=deptMeta[d.n]||{};
+          openDepartment(d.n,String(meta.label||('Department '+d.n)));
+        }});
+        row.dataset.dept=String(d.n);
+        homeRows[d.n]=row;
       });
     }
     appendLine('','g');
@@ -1663,18 +1753,16 @@
   function syncCanRun(){
     if(document.hidden || busy || deptLoading || editorOpen) return false;
     if(PHONE_MODE && $('phonegate').classList.contains('open')) return false;
-    if(cmd.value.trim() || menuItems.length || liveItems.length) return false;
+    if(menuItems.length || liveItems.length) return false;
     return true;
   }
   async function applyRemoteChange(){
-    if(!view.terminalDirty){
-      if(view.kind==='home') await loadHome({refresh:true});
-      else if(view.kind==='dept') await openDepartment(view.n, view.label, {refresh:true});
-    }
+    if(view.kind==='home') await loadHome({refresh:true});
+    else if(view.kind==='dept') await openDepartment(view.n,view.label,{refresh:true});
     if(pinnedCid) await loadInspector(pinnedCid);
     if($('reminders').classList.contains('open')) loadReminders();
   }
-  async function syncTick(){
+  async function syncTick(forceRefresh){
     if(syncBusy || !syncCanRun()) return;
     syncBusy=true;
     var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
@@ -1688,7 +1776,11 @@
       var body=await res.json();
       var rev=Number(body.revision);
       if(!isFinite(rev)) return;
-      if(syncRev<0){ syncRev=rev; return; }
+      if(syncRev<0){
+        syncRev=rev;
+        if(forceRefresh) await applyRemoteChange();
+        return;
+      }
       if(rev===syncRev) return;
       if(!syncCanRun()) return;
       await applyRemoteChange();
@@ -1775,23 +1867,255 @@
     busy=false; scrollBottom(); cmd.focus();
     if(/^settings\s+set\b/i.test(line)) loadSettings();
     scheduleInspector();
+    // Own add/stock/take/etc. bumped the shared revision; refresh home/table
+    // now instead of waiting for the next poll.
+    syncTick(true);
   }
 
   function clearInput(){
     cmd.value=''; idle.classList.add('on'); ghost.textContent=''; ghost.style.left='0ch';
+    suggestRows=[]; suggestFor=''; suggestSeq++;
   }
   function updatePromptVisuals(){
     var v=cmd.value;
     idle.classList.toggle('on', v.length===0);
-    // ghost examples, erasing behind the cursor (original INV.OS behaviour)
+    ghost.style.left=(v.length)+'ch';
+    // Stock-aware ghost: complete commands, item names and C-IDs from the
+    // current inventory; static examples remain the last-resort hint.
     var g='';
-    if(v && v.indexOf('/')!==0){
-      for(var i=0;i<GHOST_EXAMPLES.length;i++){
-        if(GHOST_EXAMPLES[i].indexOf(v)===0){ g=GHOST_EXAMPLES[i].slice(v.length); break; }
+    if(v && v.indexOf('/')!==0 && (typeof cmd.selectionStart!=='number' || cmd.selectionStart===v.length)){
+      var ctx=completionContext(v);
+      if(ctx && ctx.kind==='command'){
+        var cand=(ctx.candidates&&ctx.candidates[0])||'';
+        if(cand.toLowerCase().indexOf(v.toLowerCase())===0 && cand.trim().toLowerCase()!==v.toLowerCase()) g=cand.slice(v.length);
+      } else if(ctx && ctx.kind==='stock'){
+        var sug=stockSuggestion(ctx,false);
+        if(sug && sug.ghost) g=sug.ghost;
+      }
+      if(!g){
+        for(var i=0;i<GHOST_EXAMPLES.length;i++){
+          if(GHOST_EXAMPLES[i].toLowerCase().indexOf(v.toLowerCase())===0){ g=GHOST_EXAMPLES[i].slice(v.length); break; }
+        }
       }
     }
     ghost.textContent=g;
-    ghost.style.left=(v.length)+'ch';
+  }
+
+  var REF_ARG_COMMANDS={take:true,stock:true,'add-stock':true,info:true,edit:true,del:true,rm:true,delete:true,
+    locations:true,loc:true,locs:true,count:true,countlog:true,photo:true,attach:true,attachment:true,attachments:true,
+    move:true,split:true,field:true,tag:true,alternate:true,alternates:true,alt:true,merge:true};
+  var SEARCH_ARG_COMMANDS={find:true,search:true,list:true,ls:true,l:true,add:true,
+    look:true,examine:true,inspect:true,x:true,check:true,verify:true};
+  function lookLocatorPrefix(rest){
+    var m=String(rest||'').match(/^\s*(?:(?:at|in|inside|into|on|for|up|the|a|an|bin|drawer|shelf|shelves|section|sections|department|dept|item)\s+)+/i);
+    return m?m[0]:'';
+  }
+  function formatItemArg(name){
+    name=String(name||'');
+    if(/[\s"']/.test(name)){
+      if(name.indexOf('"')<0) return '"'+name+'"';
+      if(name.indexOf("'")<0) return "'"+name+"'";
+      return '"'+name.replace(/"/g,'')+'"';
+    }
+    return name;
+  }
+  // completionContext describes what the user is part-way through typing:
+  // a command word, a stock item name/search phrase, or an item reference.
+  function completionContext(v){
+    if(!v || v.charAt(0)==='/') return null;
+    if(typeof cmd.selectionStart==='number' && cmd.selectionStart!==v.length) return null;
+    var sp=v.indexOf(' ');
+    if(sp<0){
+      var lw=v.toLowerCase(), cands=[], seen={};
+      COMMANDS.forEach(function(c){ if(c.k.indexOf(lw)===0 && !seen[c.k]){ seen[c.k]=true; cands.push(c.k+' '); } });
+      Object.keys(COMMAND_WORDS).sort().forEach(function(k){ if(k.indexOf(lw)===0 && !seen[k]){ seen[k]=true; cands.push(k+' '); } });
+      if(cands.length) return {kind:'command', value:v, candidates:cands};
+      return {kind:'stock', mode:'search', value:v, base:'', fragment:v, core:v, quote:false, quoteChar:'', query:v, cmd:''};
+    }
+    var first=v.slice(0,sp).toLowerCase();
+    var rest=v.slice(sp+1);
+    if(!COMMAND_WORDS[first]){
+      var lead=(v.match(/^\s*/)||[''])[0];
+      var fragBare=v.slice(lead.length);
+      if(!fragBare) return null;
+      var qBare=false, qchBare='', coreBare=fragBare;
+      if(/^["']/.test(fragBare)){
+        qBare=true; qchBare=fragBare.charAt(0); coreBare=fragBare.slice(1);
+        if(coreBare.indexOf(qchBare)>=0) return null;
+      }
+      if(!coreBare) return null;
+      return {kind:'stock', mode:'search', value:v, base:lead, fragment:fragBare, core:coreBare, quote:qBare, quoteChar:qchBare, query:coreBare, cmd:''};
+    }
+    if(SEARCH_ARG_COMMANDS[first]){
+      var fragRest=rest;
+      if(first==='look'||first==='examine'||first==='inspect'||first==='x'||first==='check'||first==='verify'){
+        var loc=lookLocatorPrefix(rest);
+        fragRest=rest.slice(loc.length);
+      }
+      if(first==='add' && /(^|\s)(@|--)|\s+[x*]\d*(\s|$)/.test(rest)) return null;
+      if(!fragRest || !fragRest.trim()) return null;
+      var leadSearch=(fragRest.match(/^\s*/)||[''])[0];
+      var frag=fragRest.slice(leadSearch.length);
+      if(!frag) return null;
+      var qQuote=false, qch='', core=frag;
+      if(/^["']/.test(frag)){
+        qQuote=true; qch=frag.charAt(0); core=frag.slice(1);
+        if(core.indexOf(qch)>=0) return null;
+      }
+      if(core.indexOf('"')>=0 || core.indexOf("'")>=0) return null;
+      if(!core) return null;
+      return {kind:'stock', mode:(first==='add'?'add':'name'), value:v, base:v.slice(0,v.length-frag.length),
+        fragment:frag, core:core, quote:qQuote, quoteChar:qch, query:core, cmd:first};
+    }
+    if(REF_ARG_COMMANDS[first]){
+      var leadRef=(rest.match(/^\s*/)||[''])[0];
+      var arg=rest.slice(leadRef.length);
+      if(!arg) return null;
+      var qRef=false, qchRef='', coreRef=arg;
+      if(/^["']/.test(arg)){
+        qRef=true; qchRef=arg.charAt(0); coreRef=arg.slice(1);
+        if(coreRef.indexOf(qchRef)>=0) return null;
+      } else if(/\s/.test(arg)){
+        return null; // first argument complete; leave qty/extra fields alone
+      }
+      if(!coreRef) return null;
+      return {kind:'stock', mode:'ref', value:v, base:v.slice(0,v.length-arg.length),
+        fragment:arg, core:coreRef, quote:qRef, quoteChar:qchRef, query:coreRef, cmd:first};
+    }
+    return null;
+  }
+  // stockSuggestion picks the best inventory match for the current input.
+  // Prefix matches drive the inline ghost; allowContains lets Tab complete a
+  // middle-word match too (without pretending it can append inline).
+  function stockSuggestion(ctx, allowContains){
+    if(!ctx || ctx.kind!=='stock') return null;
+    var q=String(ctx.query||'');
+    if(!q || !suggestFor || suggestFor.toLowerCase()!==q.toLowerCase()) return null;
+    var rows=suggestRows||[];
+    if(!rows.length) return null;
+    var coreLower=ctx.core.toLowerCase();
+    if(ctx.mode==='ref' && /^c/i.test(ctx.core)){
+      var want=ctx.core.toUpperCase();
+      var cidMatches=[];
+      rows.forEach(function(it){
+        var cid=fmtCID(it.cid);
+        if(cid.toUpperCase().indexOf(want)===0) cidMatches.push({it:it, cid:cid});
+      });
+      if(cidMatches.length){
+        cidMatches.sort(function(a,b){ return (a.cid.length-b.cid.length)||a.it.cid-b.it.cid; });
+        var cm=cidMatches[0];
+        return {type:'cid', item:cm.it, name:cm.cid, fillText:cm.cid, ghost:cm.cid.slice(ctx.core.length), score:0};
+      }
+      if(/^c-?\d*$/i.test(ctx.core)) return null;
+    }
+    var matches=[];
+    rows.forEach(function(it){
+      var nm=String(it.name||''), ln=nm.toLowerCase();
+      if(ln.indexOf(coreLower)===0){
+        var score=ln===coreLower?0:(ln.indexOf(coreLower+' ')===0?1:2);
+        matches.push({it:it, name:nm, score:score, len:nm.length});
+      } else if(allowContains && ln.indexOf(coreLower)>=0){
+        matches.push({it:it, name:nm, score:4, len:nm.length});
+      }
+    });
+    if(!matches.length) return null;
+    matches.sort(function(a,b){ return a.score-b.score || a.len-b.len || a.it.bin-b.it.bin || a.it.cid-b.it.cid; });
+    var best=matches[0];
+    var ghost='';
+    if(best.score<4){
+      ghost=best.name.slice(ctx.core.length);
+      if(ctx.quote) ghost+=ctx.quoteChar;
+    }
+    return {type:'name', item:best.it, name:best.name, fillText:formatItemArg(best.name), ghost:ghost, score:best.score};
+  }
+  function completionFill(v){
+    var ctx=completionContext(v);
+    if(!ctx) return null;
+    if(ctx.kind==='command') return (ctx.candidates&&ctx.candidates[0])||null;
+    if(ctx.kind==='stock'){
+      var sug=stockSuggestion(ctx,true);
+      if(sug){
+        var txt=sug.fillText;
+        if(ctx.quote && sug.type==='name' && !/^["']/.test(txt)) txt='"'+sug.name.replace(/"/g,'')+'"';
+        var extra=(ctx.mode==='ref'||ctx.mode==='add'||ctx.cmd)?' ':'';
+        return ctx.base+txt+extra;
+      }
+      if(ctx.mode==='search' && liveItems.length){
+        var it=liveItems[liveSel>=0?liveSel:0]||liveItems[0];
+        if(it) return formatItemArg(it.name);
+      }
+    }
+    return null;
+  }
+  function applyCompletion(fill){
+    if(!fill) return;
+    cmd.value=fill;
+    onInput();
+    try{ var n=cmd.value.length; cmd.setSelectionRange(n,n); }catch(e){}
+    cmd.focus();
+  }
+  function clearLiveTimer(){ if(liveTimer){ clearTimeout(liveTimer); liveTimer=null; } }
+  async function fetchStockRows(q){
+    var res=await fetch(apiBase+'items?q='+encodeURIComponent(q)+'&limit=20&approx=1',{headers:headers()});
+    checkAuth(res);
+    if(!res.ok) return [];
+    var page=await res.json();
+    return page.rows||[];
+  }
+  function fetchLive(seq, query, liveQuery, showLive, expectValue){
+    fetchStockRows(query).then(function(rows){
+      if(seq!==suggestSeq) return;
+      if(cmd.value!==expectValue) return;
+      suggestFor=query; suggestRows=rows;
+      if(showLive){
+        if(cmd.value.trim()!==liveQuery) return;
+        liveItems=rows.slice(0,8); liveSel=-1; renderLive(); scrollBottom();
+      }
+      updatePromptVisuals();
+    }).catch(function(){
+      if(seq!==suggestSeq) return;
+      suggestRows=[]; suggestFor='';
+      if(showLive) clearLive();
+      updatePromptVisuals();
+    });
+  }
+  function tabComplete(v){
+    if(cmd.value!==v) return;
+    var ctx=completionContext(v);
+    if(!ctx){
+      if(liveItems.length){
+        var it=liveItems[liveSel>=0?liveSel:0]||liveItems[0];
+        if(it) applyCompletion(formatItemArg(it.name));
+      }
+      return;
+    }
+    if(ctx.kind==='command'){
+      var f=completionFill(v);
+      if(f && f!==v) applyCompletion(f);
+      return;
+    }
+    if(ctx.kind!=='stock') return;
+    if(ctx.query && suggestFor.toLowerCase()!==ctx.query.toLowerCase()){
+      fetchStockRows(ctx.query).then(function(rows){
+        if(cmd.value!==v) return;
+        suggestSeq++;
+        suggestFor=ctx.query; suggestRows=rows;
+        updatePromptVisuals();
+        var fill=completionFill(v);
+        if((!fill||fill===v) && ctx.mode==='search' && liveItems.length){
+          var it=liveItems[liveSel>=0?liveSel:0]||liveItems[0];
+          if(it) fill=formatItemArg(it.name);
+        }
+        if(fill && fill!==v) applyCompletion(fill);
+      }).catch(function(){});
+      return;
+    }
+    var fill=completionFill(v);
+    if((!fill||fill===v) && ctx.mode==='search' && liveItems.length){
+      var it=liveItems[liveSel>=0?liveSel:0]||liveItems[0];
+      if(it) fill=formatItemArg(it.name);
+    }
+    if(fill && fill!==v) applyCompletion(fill);
   }
 
   /* Live item search (like original INVOS): typing a non-command fragment shows
@@ -1821,28 +2145,26 @@
     updatePromptVisuals();
     clearBrowseSelection();
     if(v.charAt(0)==='/'){
-      clearLiveTimer(); showMenu(v.slice(1));
+      clearLiveTimer(); suggestSeq++; suggestRows=[]; suggestFor=''; showMenu(v.slice(1));
       return;
     }
     closeMenu();
     clearLiveTimer();
+    suggestSeq++; suggestRows=[]; suggestFor='';
+    var ctx=completionContext(v);
     var trimmed=v.trim();
-    if(!trimmed){ clearLive(); return; }
-    var first=trimmed.split(/\s+/)[0].toLowerCase();
-    if(COMMAND_WORDS[first]){ clearLive(); return; }
-    liveTimer=setTimeout(function(){ fetchLive(trimmed); },90);
-  }
-  function clearLiveTimer(){ if(liveTimer){ clearTimeout(liveTimer); liveTimer=null; } }
-  async function fetchLive(q){
-    try{
-      var res=await fetch(apiBase+'items?q='+encodeURIComponent(q)+'&limit=8&approx=1',{headers:headers()});
-      checkAuth(res);
-      if(!res.ok){ clearLive(); return; }
-      var page=await res.json();
-      if(cmd.value.trim()!==q) return;
-      liveItems=(page.rows||[]);
-      liveSel=-1; renderLive(); scrollBottom();
-    }catch(e){ clearLive(); }
+    var first=trimmed?trimmed.split(/\s+/)[0].toLowerCase():'';
+    var bare=!!trimmed && !COMMAND_WORDS[first];
+    if(!trimmed){ clearLive(); updatePromptVisuals(); return; }
+    if(!ctx || ctx.kind!=='stock' || !ctx.query){
+      clearLive(); updatePromptVisuals(); return;
+    }
+    if(!bare) clearLive();
+    var seq=suggestSeq, query=ctx.query, showLive=bare;
+    liveTimer=setTimeout(function(){
+      liveTimer=null;
+      fetchLive(seq, query, showLive?trimmed:'', showLive, v);
+    },80);
   }
 
   /* / command menu (original INVOS palette): filter, arrows/tab, enter runs or fills. */
@@ -1909,9 +2231,10 @@
 
   cmd.addEventListener('input',onInput);
   cmd.addEventListener('keydown',function(e){
-    if(e.key==='Backspace' && cmd.value==='' && view && (view.kind==='dept'||view.kind==='settings')){
+    // Deleting all the way to an empty prompt must only clear the line; it
+    // never exits the department/settings view while the prompt is focused.
+    if(e.key==='Backspace' && cmd.value===''){
       e.preventDefault();
-      if(!busy && !deptLoading) loadHome();
       return;
     }
     if(e.key==='Enter'){
@@ -1961,19 +2284,25 @@
       return;
     }
     if(e.key==='Tab'){
+      e.preventDefault();
       var v=cmd.value;
-      if(v.indexOf('/')===0){ e.preventDefault(); if(menuItems.length){ menuSel=(menuSel+1)%menuItems.length; renderMenu(); } return; }
-      var m=v.match(/^(\S+)$/);
-      if(m){
-        var matches=COMMANDS.filter(function(c){return c.k.indexOf(m[1])===0;}).map(function(c){return c.k;});
-        if(matches.length===1){ e.preventDefault(); cmd.value=matches[0]+' '; onInput(); }
-        else if(matches.length>1){ e.preventDefault(); appendLine(matches.join('  '),'d'); scrollBottom(); }
-      }
+      if(v.indexOf('/')===0){ if(menuItems.length){ menuSel=(menuSel+1)%menuItems.length; renderMenu(); } return; }
+      // Tab accepts the stock/item completion into the prompt only; it never submits.
+      tabComplete(v);
       return;
     }
     if(e.key==='Escape'){
-      // Esc peels back one layer at a time: selection, menu/live results, typed
-      // input, then fullscreen. Chromium ignores Esc for --start-fullscreen
+      // From a department table, Esc goes straight back to the department
+      // selector home (unless a phone sheet/panel or editor is layered above).
+      if(view && view.kind==='dept' && !phoneOpen && !editorOpen &&
+         !(PHONE_MODE && inspector.classList.contains('open'))){
+        e.preventDefault();
+        clearBrowseSelection(); clearLiveTimer(); closeMenu(); clearLive(); clearInput();
+        if(!busy && !deptLoading) loadHome();
+        return;
+      }
+      // Else Esc peels back one layer at a time: selection, menu/live results,
+      // typed input, then fullscreen. Chromium ignores Esc for --start-fullscreen
       // windows, so the station switches its own window via the local endpoint.
       if(browseSel>=0){ e.preventDefault(); clearBrowseSelection(); return; }
       if(menuItems.length || liveItems.length){ e.preventDefault(); closeMenu(); clearLive(); if(cmd.value.charAt(0)==='/') clearInput(); updatePromptVisuals(); return; }
@@ -1985,7 +2314,7 @@
       }
       return;
     }
-    if(e.ctrlKey && (e.key==='l'||e.key==='L')){ e.preventDefault(); out.textContent=''; viewSeq++; deptLoading=false; moreRow=null; view={kind:'home'}; clearLive(); closeMenu(); clearBrowseSelection(); scrollBottom(); return; }
+    if(e.ctrlKey && (e.key==='l'||e.key==='L')){ e.preventDefault(); out.textContent=''; viewSeq++; deptLoading=false; moreRow=null; homeRows=null; deptNodes=null; deptSentinel=null; view={kind:'home'}; clearLive(); closeMenu(); clearBrowseSelection(); scrollBottom(); return; }
     if(e.ctrlKey && (e.key==='u'||e.key==='U')){ e.preventDefault(); clearInput(); updatePromptVisuals(); return; }
     if(e.ctrlKey && (e.key==='w'||e.key==='W')){
       e.preventDefault();
@@ -2007,6 +2336,19 @@
       if(t && (t.tagName==='TEXTAREA' || (t.tagName==='INPUT' && t.id!=='cmd'))) return;
       e.preventDefault();
       quitStation();
+    }
+    // Backspace outside the typing line (e.g. after clicking off the prompt)
+    // still returns from a department/settings view to the home screen.
+    if(e.key==='Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey){
+      if(editorOpen || phoneOpen) return;
+      if(PHONE_MODE && inspector.classList.contains('open')) return;
+      var t=e.target;
+      if(t && (t.tagName==='TEXTAREA' || t.tagName==='INPUT' || t.isContentEditable)) return;
+      if(view && (view.kind==='dept'||view.kind==='settings') && !busy && !deptLoading){
+        e.preventDefault();
+        clearBrowseSelection(); clearLiveTimer(); closeMenu(); clearLive(); clearInput();
+        loadHome();
+      }
     }
   });
   document.addEventListener('visibilitychange',function(){ if(!document.hidden) syncTick(); });

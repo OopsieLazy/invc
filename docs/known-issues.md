@@ -72,19 +72,40 @@ week" unless listed in `roadmap.md`.
   even from loopback. Static `--token` remains admin.
 - **Near-real-time sync is ~1s polling, not WebSocket push.** Open station/phone
   pages poll `/api/v1/revision` once per second while visible and idle; updates
-  appear within roughly 1–2 seconds on a normal network. Polling deliberately
-  pauses while a command is running, input is non-empty, the settings editor is
-  open, or the page is hidden/backgrounded (mobile PWA suspension), and catches up
-  on visibility/focus. Command scrollback/history in a terminal output view is not
-  rewritten when a remote change lands (use `clear`/home or open the item sheet to
-  see the refreshed view); home counts, department tables and pinned item sheets do
-  refresh automatically. A phone listener passphrase or station token is required
-  for the revision call like any other API request. A phone listener left enabled
-  persists in `DataDir/phone-host.enabled` and auto-starts on the same port across
-  restarts/updates; **Stop** clears it. If a cached phone PWA can only show the old
-  shell while the listener is down, the page now shows a clear
-  `cannot load departments: ... check Tailscale/Wi-Fi` error instead of a bare
-  COMMANDS screen; reopen it after the listener is back.
+  appear within roughly 1–2 seconds on a normal network, and a device refreshes
+  its own home/department counts immediately after its own `add`/`stock`/`take`
+  command. Home counts are updated in place and the open department table is
+  swapped in place, so command scrollback and half-typed input are preserved even
+  after an own command (no need to type `home`). Polling deliberately pauses while
+  a command is running, a palette/live-search result is open, the settings editor
+  is open, or the page is hidden/backgrounded (mobile PWA suspension), and catches
+  up on visibility/focus. A pinned ITEM BIBLIOGRAPHY sheet also refreshes; older
+  scrollback lines above it remain historical. A phone listener passphrase or
+  station token is required for the revision call like any other API request. A
+  phone listener left enabled persists in `DataDir/phone-host.enabled` and
+  auto-starts on the same port across restarts/updates; **Stop** clears it. If a
+  cached phone PWA can only show the old shell while the listener is down, the page
+  now shows a clear `cannot load departments: ... check Tailscale/Wi-Fi` error
+  instead of a bare COMMANDS screen; reopen it after the listener is back.
+- **Autocomplete is prefix/contains from the current item list, not fuzzy.** The
+  station/phone page asks the existing items API (20-row cap) as you type and
+  suggests command words, item names and C-IDs as an inline ghost; Tab accepts the
+  completion into the prompt without sending it (contacting the API on demand if
+  the debounce has not fired yet), and ambiguous/middle matches fall back to the
+  live-search rows. It does not learn synonyms, typos, or multi-word prefixes
+  beyond item names currently matching the query. The plain CLI REPL remains line
+  input with no in-app Tab completion.
+- **Explicit classification vs physical bin (schema v6, ADR 0031).** Items store
+  `class_dept`/`class_sec` separately from `items.bin`; home/department counts,
+  tables and `dept`/`sec` filters use classification, while `bins`, `stats` bin
+  count and `locations` reflect physical stock. `move`/`edit bin=` relocate stock
+  without reclassifying; use `edit <C-ID> dept=… section=…` (or `add --dept
+  --section`) to change classification. Existing databases migrate on open by
+  copying bin digits into classification; CSV/XLSX export appends `dept,sec` and
+  imports older files without those columns by deriving from the bin. Re-adding a
+  duplicate name only stocks qty; it does not change the existing item's
+  classification. A physical bin can now mix classifications; `NextFreeBin` avoids
+  bins already used by primary or secondary locations.
 - **No offline remote mode.** Remote CLI mode requires reachability to the station.
   Local station mode works fully offline. There is deliberately no local replica
   merge (the old fingerprint-skip sync bug is documented in `docs/sync.md`).
@@ -98,8 +119,10 @@ week" unless listed in `roadmap.md`.
   App Store app. The phone passphrase gates `/api/v1/command`, so it carries
   station command authority. iOS Web Push requires Home Screen install over
   trusted HTTPS (iOS 16.4+).
-- **No browse/edit command completion or curses TUI.** Line input only; history/tab
-  completion depend on the user's terminal shell, not INVC.
+- **CLI REPL has no in-app Tab completion or curses TUI.** Line input only;
+  history/tab completion in the plain CLI depend on the user's terminal shell,
+  not INVC. The embedded station/phone page does provide stock-aware ghost
+  completion and non-submitting Tab as described above.
 - **`import` expects a header row** with recognized column names (synonyms table in
   `internal/cli/data.go`); malformed rows reject the whole import (nothing partial).
 - **`labels` scans up to item query limits** for default all-bin mode (`allItems`

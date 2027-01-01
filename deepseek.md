@@ -93,9 +93,10 @@ scope.
   the same interface. Do not leak `*sql.DB`, driver types, or SQL strings out.
 - **CRUD invariants from INV.OS stay intact.** Every mutation is one transaction and
   writes one log entry with an undo payload. Bulk import/build/merge undo as one step.
-  C-IDs use AUTOINCREMENT and are never reused. A bin's category is derived from the
-  4-digit Dewey number (`dept*1000 + section*100 + drawer`); never store a separate
-  category column.
+  C-IDs use AUTOINCREMENT and are never reused. Physical bins stay self-describing
+  4-digit Dewey numbers (`dept*1000 + section*100 + drawer`). Item classification
+  (`class_dept`/`class_sec`, schema v6) defaults to the bin digits but may be stored
+  explicitly so mixed-department bins work (owner-approved 2027-01-01, ADR 0031).
 - **One shared store beats replicas.** Multi-device use attaches to the station's
   store over HTTP (`invc -server ...`); phone writes land directly in the same SQLite
   file. Do not reintroduce a local replica with a "skip sync when local unchanged"
@@ -339,3 +340,4 @@ A task is done only when:
 | Date | Change | Approved by |
 | --- | --- | --- |
 | 2026-12-26 | Initial operating rules created for the INVC branch-out from INV.OS, using the owner's Ularis documentation structure as the basis. | Owner (branch-out request) |
+| 2027-01-01 | Explicit item classification (`class_dept`/`class_sec`, schema v6) separated from physical bin; supersedes "never store a separate category column" for dept/section only. | Owner (selected "Explicit dept + section" option in 2027-01-01 request; ADR 0031) |

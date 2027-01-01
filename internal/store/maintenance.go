@@ -181,10 +181,11 @@ func (s *SQLite) MergeItems(ctx context.Context, keep, drop int64) error {
 		}
 
 		now := time.Now().UnixMilli()
+		classDept, classSec := classValues(merged)
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE items SET qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,supplier=?,source=?,link=?,notes=?,updated_at=?
+			`UPDATE items SET class_dept=?,class_sec=?,qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,supplier=?,source=?,link=?,notes=?,updated_at=?
 			 WHERE cid=?`,
-			merged.Qty, merged.Min, merged.CostCents, merged.Value, merged.Pkg, merged.Part,
+			classDept, classSec, merged.Qty, merged.Min, merged.CostCents, merged.Value, merged.Pkg, merged.Part,
 			merged.Supplier, merged.Source, merged.Link, merged.Notes, now, keep); err != nil {
 			return err
 		}

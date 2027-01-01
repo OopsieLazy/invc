@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2026-12-31 (near-real-time sync live on hub; GitHub auto-update activation fixed and verified; phone listener now persists/auto-starts across restarts and updates; cached-PWA COMMANDS-only error fixed)
+**Last updated:** 2027-01-01 (department Esc returns home + Backspace-safe focused clearing; schema v6 explicit classification dept/section separate from physical bin; plus in-place live home/dept refresh, stock-aware autocomplete + non-sending Tab, same-bin add stock, unique-name refs)
 
 ## What exists and works
 
@@ -1290,6 +1290,122 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
 - **Verification:** gofmt/vet/go test all pass; phone UI + live sync + smoke
   Playwright tests pass; real host auto-update to this commit then manual
   restart/listener checks recorded here after deploy.
+
+## Live refresh + stock autocomplete + same-bin add stock (2027-01-01)
+
+- **Owner request:** while adding to the DB live updates must not conflict; any
+  device's change should auto-refresh the homepage it is on (Linux required typing
+  `home` after add); need update/add quantity for stocked items; `add` exact same
+  name+bin should straight-update quantity instead of duplicating; autofill should
+  keep guessing from current stock as DB grows and Tab should complete without
+  sending so it stays editable.
+- **Live refresh fix:** `internal/server/app.html` now tracks home rows and
+  updates their count/title text in place on refresh (`updateHomeInPlace`), and
+  builds department view nodes off-DOM (`buildDeptNodes`) swapping only nodes
+  before a `dept-view-end` comment sentinel; trailing command scrollback and typed
+  input are preserved. `syncCanRun` no longer blocks on non-empty command input
+  (palette/live results still pause); `run()` calls `syncTick(true)` after command
+  completion so own `add`/`stock`/`take` refreshes home/department immediately.
+  `applyRemoteChange` refreshes home/dept regardless of `view.terminalDirty`; the
+  functions only fall back/abort when there is no scrollback-safe container.
+  Department refresh also updates dept piece counts from `/depts`. `loadMore`
+  inserts continuation rows before the sentinel preserving output order.
+- **Add dedupe + update amount:** `cmdAdd` (`internal/cli/items.go`) checks
+  normalized exact names via paged shelf-order `Items` queries: explicit `@BIN`
+  matches only that bin; no `@BIN` reuses an exact match in the classified
+  department/section. Match calls `AdjustQty(+qty)` (logged/undoable stock, no new
+  item); explicit different bin still creates a separate item.
+  `exactItemsInQuery` handles paging. Existing `stock <ref> <n>` adds and
+  `edit <ref> qty=<n>` sets exact; `resolveItem` (`internal/cli/app.go`) now falls
+  back to a unique name search (quoted names with spaces work; ambiguity lists
+  C-IDs). Help text updated. `/api/v1/items` POST and imports keep insert semantics.
+- **Stock-aware autocomplete:** `app.html` adds `completionContext`,
+  `stockSuggestion`, `completionFill`, `tabComplete`; input debounce queries the
+  existing `GET /api/v1/items?q=...&limit=20&approx=1` (no new route/Store method)
+  for commands/bare search. Ghost completes command words, item names (prefix
+  matching, quoted fill when needed), C-IDs for reference commands; static
+  `GHOST_EXAMPLES` remain fallback. Tab prevents default, accepts completion into
+  input (fetching on demand if debounce has not returned), never runs/submits,
+  leaves caret at end; live-search rows fallback for non-prefix matches; `/`
+  palette Tab still cycles. `onInput` clears live for command contexts and keeps
+  live search rows for bare search.
+- **Tests/docs:** new `TestAddSameNameBinStocksAndAmountCommands` in
+  `internal/cli/cli_test.go`; server HTML assertions for completion/in-place
+  sync markers. `gofmt -l .` empty; `go vet ./...` clean; `go test ./...` all
+  packages pass. Built root `invc.exe` `v1.0.5-dev`; live Playwright Edge test
+  against temp server/DB PASS (own add home refresh, duplicate add single item,
+  stock name ghost+Tab no-send then edit+Enter, C-ID Tab, remote home/dept refresh
+  preserving half-typed input and find scrollback, home fresh counts; zero
+  errors/external requests). Committed `test/ui/smoke.mjs` PASS. ADR 0030 +
+  `docs/reviews/2027-01-01-live-refresh-autocomplete-add-stock-review.md`;
+  README/MANUAL/ARCHITECTURE/known-issues/CHANGELOG updated.
+- **Not run:** did not commit/tag/push or deploy to the Arch hub; GitHub
+  auto-update will pick this up after the owner commits/pushes `main` (or manual
+  deploy). Existing `dev.db`/local station untouched; UI test used temp DB.
+
+## Department Esc/Backspace + explicit classification (2027-01-01 follow-up)
+
+- **Owner request:** department Esc returns straight to home; typing Backspace all
+  the way to empty must not exit the department (only Backspace with focus clicked
+  off the typing line may exit); items can be classified in a specific department
+  (and section) while physically placed in a bin that can house another
+  department's item.
+- **Esc/Backspace (`internal/server/app.html`):** department Esc clears
+  selection/live/menu/input and calls `loadHome()` (guarded for phone panel/sheet
+  and editor overlays); focused prompt Backspace on empty only `preventDefault`s;
+  document keydown handles Backspace only when target is not INPUT/TEXTAREA/
+  contentEditable and returns department/settings view to home. Existing
+  `‹ DEPARTMENTS`/`home`/`clear`/fullscreen Esc behavior unchanged.
+- **Explicit classification (schema v6, ADR 0031):** owner chose "Explicit dept +
+  section" after being shown the data-model impact. `items` gains `class_dept`/
+  `class_sec` defaulting to `bin/1000` and `(bin/100)%10`; migration adds columns
+  (backfilled from bin for existing rows), classification indexes, moves
+  `shelf_counts` triggers onto `items` classification/qty, rebuilds counters, and
+  sets `schema_version=6`. `Item` has optional JSON `dept`/`sec` pointer fields;
+  `Item.Dept()`/`Section()` prefer classification then bin; `Item.SetClassification`
+  helper. `Depts`/`Sections`/`Items(Dept,Sec)`/`SetSection` clear check/
+  `reindexDept` use classification; `Bin` remains physical; `NextFreeBin` avoids
+  bins used by items or locations. All item writes (add, update, delete undo,
+  merge, bulk, legacy import, redo/re-insert/update all) include class columns;
+  old undo payloads fall back to bin. `BulkAdd` fast path merges classification
+  counters from `items` and recreates the `shelf_ai` trigger on `items`.
+- **CLI/API/data/UI:** `add ... [@BIN] [--dept 0-9] [--section 0-9]` chooses free
+  bin in the classified section when no `@BIN` and sets classification after bin
+  (bin digits unless overridden; duplicate same-name stock logic unchanged).
+  `edit <C-ID> dept=1 section=2` maps to `class_dept`/`class_sec`; `edit bin=`/
+  `move` keep classification. `info`/`look` print `bin %04d` plus `class d / s`
+  labels. CSV/XLSX header appends `dept,sec`; import reads optional dept/sec and
+  template sample updated. API Item JSON exposes `dept`/`sec`; POST/bulk accept
+  them; PATCH accepts `dept`/`section`/`sec` aliases. Station/phone `itemDept`/
+  `itemSec` use JSON classification fields (fallback bin) for category and
+  inspector labels while keeping physical bin display.
+- **Tests/docs:** new store `classification_test.go` (classification counts,
+  filters, search labels, reclassify/section-clear refusal, undo/redo, physical
+  move/delete restore, bulk counters, v5->v6 migration), CLI
+  `TestClassificationIndependentOfPhysicalBin`, server
+  `TestRemoteClassificationIndependentOfBin`; updated shelf-counter invariant and
+  schema-version 6 test expectations. ADR 0031 + review
+  `docs/reviews/2027-01-01-classification-esc-backspace-review.md`; deepseek.md
+  amendment log + invariant updated with owner-approved classification exception;
+  ARCHITECTURE/API/MANUAL/README/known-issues/CHANGELOG updated.
+- **Verification run:** `gofmt -l .` empty; `go vet ./...` clean; `go test ./...`
+  all packages pass; built `invc.exe` `v1.0.5`; Playwright Edge classification
+  UI test PASS (home/dept counts by classification, physical bin + category in
+  dept row, inspector classification labels, edit reclassify moves counts), plus
+  Esc/Backspace test and live refresh/autocomplete/add-stock test PASS. Committed
+  `test/ui/smoke.mjs` re-run after final build PASS.
+- **Final pre-commit verification (2027-01-01):** `gofmt -l .` empty, `go vet
+  ./...` clean, `go test ./...` all packages pass, `go build -ldflags "-X
+  main.version=v1.0.5" -o invc.exe ./cmd/invc` -> `invc v1.0.5`, JS syntax OK.
+  Isolated CLI smoke (`CLI_SMOKE_OK`: add/take/undo/classification add+info+
+  duplicate/stock by name/project build/undo/scan/labels with throwaway
+  INVC_DATA_DIR), shared-store smoke (`SHARED_STORE_SMOKE_OK`: token serve,
+  phone-style POST item with `dept`/`sec`, remote CLI find/recent/classified
+  list), two-version push update smoke (`UPDATE_SMOKE_OK`: v1 -> push v2 ->
+  health v2, pending consumed, on-disk binary v2). All four Playwright suites
+  re-run PASS. Linux hub pre-check: `invc.service` active, GitHub auto-update env
+  keys present, source checkout clean at `4766f17`; deploy is commit + push main
+  and verify health/version flip.
 
 ## Next step
 

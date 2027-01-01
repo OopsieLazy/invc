@@ -96,13 +96,13 @@ optional access token in that window profile's localStorage (`invc.token`).
 
 | method | path | body / query |
 | --- | --- | --- |
-| GET | `/api/v1/items` | query `q`, `bin`, `dept`, `sec`, `low=1`, `sort=name\|bin\|qty\|updated`, `desc=1`, `limit`, `offset`, `approx=1`, `cursor` (shelf-order keyset page from `nextCursor`; incompatible with desc/approx/other sort), `count=0` (omit total on continuation pages) → `{rows,total,capped?,nextCursor?}` |
-| POST | `/api/v1/items` | `{name, bin, qty, min, value, pkg, part, supplier, source, link, notes}` → 201 item |
+| GET | `/api/v1/items` | query `q`, `bin` (physical), `dept`/`sec` (classified), `low=1`, `sort=name\|bin\|qty\|updated`, `desc=1`, `limit`, `offset`, `approx=1`, `cursor` (shelf-order keyset page from `nextCursor`; incompatible with desc/approx/other sort), `count=0` (omit total on continuation pages) → `{rows,total,capped?,nextCursor?}` (items expose optional `dept`/`sec` classification fields) |
+| POST | `/api/v1/items` | `{name, bin, qty, min, value, pkg, part, supplier, source, link, notes, dept?, sec?}` → 201 item; omit `dept`/`sec` to classify from the bin |
 | POST | `/api/v1/items/bulk` | `{source, items:[...]}` (one transaction/undo; up to 64 MiB) → `{added}` |
 | POST | `/api/v1/import/legacy` | `{source,items:[...]}` — legacy import with original C-IDs into an empty inventory; one undoable step |
 | POST | `/api/v1/items/merge` | `{keep, drop}` (one undo; exact BOM restore) → `{ok:true}` |
 | GET | `/api/v1/items/{cid}` | item JSON |
-| PATCH | `/api/v1/items/{cid}` | partial fields: `name,bin,qty,min,value,pkg,part,supplier,source,link,notes`; invalid bins/quantities/names rejected 400 |
+| PATCH | `/api/v1/items/{cid}` | partial fields: `name,bin,dept,section,sec,qty,min,value,pkg,part,supplier,source,link,notes` (`dept`/`section` reclassify independently of the physical bin); invalid bins/quantities/names/class digits rejected 400 |
 | DELETE | `/api/v1/items/{cid}` | 204; undo restores same CID |
 | POST | `/api/v1/items/{cid}/qty` | `{delta}` non-zero; clamp at 0; adds to primary bin, takes primary then overflow bins and promotes remaining bin |
 | GET | `/api/v1/items/{cid}/locations` | per-bin stock `[{cid,bin,qty}]` summing to item qty; primary bin is `items.bin` |

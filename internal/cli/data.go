@@ -18,11 +18,11 @@ import (
 	"invc/internal/store"
 )
 
-var csvHeader = []string{"name", "bin", "qty", "min", "value", "pkg", "part", "supplier", "source", "link", "notes", "cost"}
+var csvHeader = []string{"name", "bin", "qty", "min", "value", "pkg", "part", "supplier", "source", "link", "notes", "cost", "dept", "sec"}
 
 func (a *App) cmdTemplate() error {
 	a.println(strings.Join(csvHeader, ","))
-	a.println("Resistor 10k 1/4W,1101,50,10,10kÎ©,0805,RC0805FR-0710KL,,,,,0.05")
+	a.println("Resistor 10k 1/4W,1101,50,10,10kΩ,0805,RC0805FR-0710KL,,,,,0.05,1,1")
 	return nil
 }
 
@@ -37,6 +37,10 @@ func headerIndex(header []string) map[string]int {
 			idx["name"] = i
 		case "bin", "bin number", "bin no", "location", "location code":
 			idx["bin"] = i
+		case "dept", "department":
+			idx["dept"] = i
+		case "sec", "section":
+			idx["sec"] = i
 		case "qty", "quantity", "count", "on hand", "stock":
 			idx["qty"] = i
 		case "min", "minimum", "min qty", "reorder", "reorder point":
@@ -231,6 +235,23 @@ func (a *App) importTable(header []string, rows [][]string, source string) error
 			}
 			it.CostCents = c
 		}
+		classDept, classSec := -1, -1
+		if v := cell(row, idx, "dept"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 || n > 9 {
+				return fmt.Errorf("row %d: dept %q must be a digit 0-9", line, v)
+			}
+			classDept = n
+			it.ClassDept = &classDept
+		}
+		if v := cell(row, idx, "sec"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 || n > 9 {
+				return fmt.Errorf("row %d: sec %q must be a digit 0-9", line, v)
+			}
+			classSec = n
+			it.ClassSec = &classSec
+		}
 		if v := cell(row, idx, "bin"); v != "" {
 			b, ok := parseBin(v)
 			if !ok {
@@ -239,6 +260,12 @@ func (a *App) importTable(header []string, rows [][]string, source string) error
 			it.Bin = b
 		} else {
 			dept, sec := classify(name)
+			if classDept >= 0 {
+				dept = classDept
+			}
+			if classSec >= 0 {
+				sec = classSec
+			}
 			base := dept*1000 + sec*100
 			b := base + 1
 			for b < base+100 && reserved[b] {
@@ -294,7 +321,7 @@ func (a *App) cmdExport(args []string) error {
 				cidStr(it.CID), csvGuard(it.Name), strconv.Itoa(it.Bin), strconv.Itoa(it.Qty),
 				strconv.Itoa(it.Min), csvGuard(it.Value), csvGuard(it.Pkg), csvGuard(it.Part),
 				csvGuard(it.Supplier), csvGuard(it.Source), csvGuard(it.Link), csvGuard(it.Notes),
-				formatCostCents(it.CostCents),
+				formatCostCents(it.CostCents), strconv.Itoa(it.Dept()), strconv.Itoa(it.Section()),
 			})
 		}
 		if err := writeXLSX(w, rows); err != nil {
@@ -314,7 +341,7 @@ func (a *App) cmdExport(args []string) error {
 			cidStr(it.CID), csvGuard(it.Name), strconv.Itoa(it.Bin), strconv.Itoa(it.Qty),
 			strconv.Itoa(it.Min), csvGuard(it.Value), csvGuard(it.Pkg), csvGuard(it.Part),
 			csvGuard(it.Supplier), csvGuard(it.Source), csvGuard(it.Link), csvGuard(it.Notes),
-			formatCostCents(it.CostCents),
+			formatCostCents(it.CostCents), strconv.Itoa(it.Dept()), strconv.Itoa(it.Section()),
 		}
 		if err := cw.Write(rec); err != nil {
 			return err

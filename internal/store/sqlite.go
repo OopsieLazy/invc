@@ -95,31 +95,34 @@ func (s *SQLite) init() error {
 	return s.backfill(ctx)
 }
 
-// shelfTriggerSQL recreates the location-based shelf counters on databases that
-// were created with the old items-bin triggers. SQLite's CREATE TRIGGER IF NOT
-// EXISTS would otherwise keep the stale items triggers under the same names.
+// shelfTriggerSQL recreates the classification-based shelf counters on databases
+// that were created with the old items-bin or location-bin triggers. SQLite's
+// CREATE TRIGGER IF NOT EXISTS would otherwise keep the stale triggers under the
+// same names, so drop and recreate them whenever the schema is opened/migrated.
+const shelfInsertTriggerSQL = `CREATE TRIGGER shelf_ai AFTER INSERT ON items BEGIN
+  INSERT INTO shelf_counts(dept, digit, items, qty)
+       VALUES (new.class_dept, new.class_sec, 1, new.qty)
+  ON CONFLICT(dept, digit) DO UPDATE
+     SET items = shelf_counts.items + 1,
+         qty   = shelf_counts.qty + new.qty;
+END;`
+
 const shelfTriggerSQL = `
 DROP TRIGGER IF EXISTS shelf_ai;
 DROP TRIGGER IF EXISTS shelf_ad;
 DROP TRIGGER IF EXISTS shelf_au;
-CREATE TRIGGER shelf_ai AFTER INSERT ON item_locations BEGIN
-  INSERT INTO shelf_counts(dept, digit, items, qty)
-       VALUES (new.bin / 1000, (new.bin / 100) % 10, 1, new.qty)
-  ON CONFLICT(dept, digit) DO UPDATE
-     SET items = shelf_counts.items + 1,
-         qty   = shelf_counts.qty + new.qty;
-END;
-CREATE TRIGGER shelf_ad AFTER DELETE ON item_locations BEGIN
+` + shelfInsertTriggerSQL + `
+CREATE TRIGGER shelf_ad AFTER DELETE ON items BEGIN
   UPDATE shelf_counts
      SET items = items - 1, qty = qty - old.qty
-   WHERE dept = old.bin / 1000 AND digit = (old.bin / 100) % 10;
+   WHERE dept = old.class_dept AND digit = old.class_sec;
 END;
-CREATE TRIGGER shelf_au AFTER UPDATE OF bin, qty ON item_locations BEGIN
+CREATE TRIGGER shelf_au AFTER UPDATE OF class_dept, class_sec, qty ON items BEGIN
   UPDATE shelf_counts
      SET items = items - 1, qty = qty - old.qty
-   WHERE dept = old.bin / 1000 AND digit = (old.bin / 100) % 10;
+   WHERE dept = old.class_dept AND digit = old.class_sec;
   INSERT INTO shelf_counts(dept, digit, items, qty)
-       VALUES (new.bin / 1000, (new.bin / 100) % 10, 1, new.qty)
+       VALUES (new.class_dept, new.class_sec, 1, new.qty)
   ON CONFLICT(dept, digit) DO UPDATE
      SET items = shelf_counts.items + 1,
          qty   = shelf_counts.qty + new.qty;
@@ -190,6 +193,47 @@ func (s *SQLite) migrate(ctx context.Context) error {
 				return err
 			}
 		}
+		// Schema v6: explicit classification dept/section, seeded from the physical
+		// bin for existing items so nothing changes until someone reclassifies.
+		hasClassDept, err := hasCol(tx, "items", "class_dept")
+		if err != nil {
+			return err
+		}
+		hasClassSec, err := hasCol(tx, "items", "class_sec")
+		if err != nil {
+			return err
+		}
+		addedClass := false
+		if !hasClassDept {
+			if _, err := tx.ExecContext(ctx,
+				`ALTER TABLE items ADD COLUMN class_dept INTEGER NOT NULL DEFAULT 0`); err != nil {
+				return err
+			}
+			addedClass = true
+		}
+		if !hasClassSec {
+			if _, err := tx.ExecContext(ctx,
+				`ALTER TABLE items ADD COLUMN class_sec INTEGER NOT NULL DEFAULT 0`); err != nil {
+				return err
+			}
+			addedClass = true
+		}
+		if addedClass {
+			if _, err := tx.ExecContext(ctx,
+				`UPDATE items SET class_dept = bin / 1000, class_sec = (bin / 100) % 10`); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx,
+			`CREATE INDEX IF NOT EXISTS idx_items_class_order
+			   ON items(class_dept, bin, name COLLATE NOCASE, cid)`); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`CREATE INDEX IF NOT EXISTS idx_items_class_sec
+			   ON items(class_dept, class_sec, bin, name COLLATE NOCASE, cid)`); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, shelfTriggerSQL); err != nil {
 			return err
 		}
@@ -198,13 +242,13 @@ func (s *SQLite) migrate(ctx context.Context) error {
 		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO shelf_counts(dept, digit, items, qty)
-			SELECT bin / 1000, (bin / 100) % 10, COUNT(*), SUM(qty)
-			  FROM item_locations GROUP BY bin / 1000, (bin / 100) % 10`); err != nil {
+			SELECT class_dept, class_sec, COUNT(*), COALESCE(SUM(qty),0)
+			  FROM items GROUP BY class_dept, class_sec`); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO meta(key,value) VALUES('schema_version','5')
-			 ON CONFLICT(key) DO UPDATE SET value=CASE WHEN CAST(value AS INTEGER) < 5 THEN '5' ELSE value END`); err != nil {
+			`INSERT INTO meta(key,value) VALUES('schema_version','6')
+			 ON CONFLICT(key) DO UPDATE SET value=CASE WHEN CAST(value AS INTEGER) < 6 THEN '6' ELSE value END`); err != nil {
 			return err
 		}
 		return nil
@@ -215,29 +259,27 @@ func (s *SQLite) migrate(ctx context.Context) error {
 // when a database predates them. Both are maintained by triggers from then on, so this
 // runs once and costs nothing on every later start.
 func (s *SQLite) backfill(ctx context.Context) error {
-	var locs, counted int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM item_locations`).Scan(&locs); err != nil {
+	var itemCount, itemQty, shelfCount, shelfQty int
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*), COALESCE(SUM(qty),0) FROM items`).Scan(&itemCount, &itemQty); err != nil {
 		return err
-	}
-	if locs == 0 {
-		return nil
 	}
 	if err := s.db.QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(items),0) FROM shelf_counts`).Scan(&counted); err != nil {
+		`SELECT COALESCE(SUM(items),0), COALESCE(SUM(qty),0) FROM shelf_counts`).Scan(&shelfCount, &shelfQty); err != nil {
 		return err
 	}
-	if counted == locs {
+	if shelfCount == itemCount && shelfQty == itemQty {
 		return nil
 	}
-	slog.Info("rebuilding derived indexes", "locations", locs)
+	slog.Info("rebuilding derived indexes", "items", itemCount)
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM shelf_counts`); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO shelf_counts(dept, digit, items, qty)
-			SELECT bin / 1000, (bin / 100) % 10, COUNT(*), SUM(qty)
-			  FROM item_locations GROUP BY bin / 1000, (bin / 100) % 10`); err != nil {
+			SELECT class_dept, class_sec, COUNT(*), COALESCE(SUM(qty),0)
+			  FROM items GROUP BY class_dept, class_sec`); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO items_fts(items_fts) VALUES('rebuild')`)
@@ -288,13 +330,26 @@ func (s *SQLite) seed(ctx context.Context) error {
 			}
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO meta(key,value) VALUES('schema_version','5'),('shop_name','')`); err != nil {
+			`INSERT INTO meta(key,value) VALUES('schema_version','6'),('shop_name','')`); err != nil {
 			return err
 		}
 		// Kept out of schema.sql because CREATE INDEX before the v2->v3 ALTER on
 		// an existing attachments table would fail before migrate can add pid.
-		_, err := tx.ExecContext(ctx,
-			`CREATE INDEX IF NOT EXISTS idx_attachments_pid ON attachments(pid, id)`)
+		if _, err := tx.ExecContext(ctx,
+			`CREATE INDEX IF NOT EXISTS idx_attachments_pid ON attachments(pid, id)`); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`CREATE INDEX IF NOT EXISTS idx_items_class_order
+			   ON items(class_dept, bin, name COLLATE NOCASE, cid)`); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`CREATE INDEX IF NOT EXISTS idx_items_class_sec
+			   ON items(class_dept, class_sec, bin, name COLLATE NOCASE, cid)`); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, shelfTriggerSQL)
 		return err
 	})
 }
@@ -419,14 +474,33 @@ type queryer interface {
 
 // ── items ───────────────────────────────────────────────────────────────────
 
-const itemCols = `cid,name,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at,cost_cents`
+const itemCols = `cid,name,bin,qty,min,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at,cost_cents,class_dept,class_sec`
 
 func scanItem(sc interface{ Scan(...any) error }) (Item, error) {
 	var it Item
+	var classDept, classSec int
 	err := sc.Scan(&it.CID, &it.Name, &it.Bin, &it.Qty, &it.Min, &it.Value, &it.Pkg,
 		&it.Part, &it.Supplier, &it.Source, &it.Link, &it.Notes,
-		&it.CreatedAt, &it.UpdatedAt, &it.CountedAt, &it.CostCents)
-	return it, err
+		&it.CreatedAt, &it.UpdatedAt, &it.CountedAt, &it.CostCents, &classDept, &classSec)
+	if err != nil {
+		return Item{}, err
+	}
+	it.ClassDept = &classDept
+	it.ClassSec = &classSec
+	return it, nil
+}
+
+// classValues returns the effective classification (explicit when present,
+// otherwise derived from the physical bin for legacy callers).
+func classValues(it Item) (dept, sec int) {
+	dept, sec = it.Bin/1000, (it.Bin/100)%10
+	if it.ClassDept != nil {
+		dept = *it.ClassDept
+	}
+	if it.ClassSec != nil {
+		sec = *it.ClassSec
+	}
+	return dept, sec
 }
 
 // minTrigram is the shortest fragment the trigram index can match. Anything shorter
@@ -505,16 +579,16 @@ func buildQuery(q ItemQuery) (from, where string, args []any) {
 		conds = append(conds, "bin = ?")
 		args = append(args, *q.Bin)
 	}
-	// Filter by a bin RANGE rather than by arithmetic on the column. `bin / 1000 = ?`
-	// hides the column inside an expression, so SQLite cannot use the bin index and
-	// scans the table; `bin BETWEEN lo AND hi` is an index range scan.
+	// Department/section slices follow the item's classification, not its physical
+	// bin: an item classified in dept 1 can sit in dept 3's bin and still appears
+	// under dept 1 (ADR 0031). Indexes start with class_dept/class_sec.
 	if q.Dept != nil {
-		lo, hi := *q.Dept*1000, *q.Dept*1000+999
+		conds = append(conds, "class_dept = ?")
+		args = append(args, *q.Dept)
 		if q.Sec != nil {
-			lo, hi = lo+*q.Sec*100, lo+*q.Sec*100+99
+			conds = append(conds, "class_sec = ?")
+			args = append(args, *q.Sec)
 		}
-		conds = append(conds, "bin BETWEEN ? AND ?")
-		args = append(args, lo, hi)
 	}
 	if q.LowSet {
 		conds = append(conds, "qty <= min")
@@ -660,14 +734,16 @@ func (s *SQLite) AddItem(ctx context.Context, it Item) (Item, error) {
 	if err := validateItem(it); err != nil {
 		return Item{}, err
 	}
+	classDept, classSec := classValues(it)
+	it.SetClassification(classDept, classSec)
 	now := time.Now().UnixMilli()
 	it.CreatedAt, it.UpdatedAt = now, now
 
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
-			`INSERT INTO items(name,norm,bin,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at)
-			 VALUES(?,'',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			it.Name, it.Bin, it.Qty, it.Min, it.CostCents, it.Value, it.Pkg, it.Part,
+			`INSERT INTO items(name,norm,bin,class_dept,class_sec,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at)
+			 VALUES(?,'',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			it.Name, it.Bin, classDept, classSec, it.Qty, it.Min, it.CostCents, it.Value, it.Pkg, it.Part,
 			it.Supplier, it.Source, it.Link, it.Notes, now, now)
 		if err != nil {
 			return err
@@ -752,8 +828,8 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 		}
 
 		ins, err := tx.PrepareContext(ctx,
-			`INSERT INTO items(name,norm,bin,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at)
-			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+			`INSERT INTO items(name,norm,bin,class_dept,class_sec,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at)
+			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 		if err != nil {
 			return err
 		}
@@ -761,13 +837,14 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 
 		for _, it := range items {
 			it.CID = next
+			classDept, classSec := classValues(it)
 			hay := Norm(strings.Join([]string{
 				it.Name, it.Value, it.Pkg, it.Part, it.Notes,
 				fmt.Sprintf("bin %d", it.Bin), CIDStr(it.CID),
-				labels[fmt.Sprintf("d%d", it.Dept())],
-				labels[fmt.Sprintf("%d%d", it.Dept(), it.Section())],
+				labels[fmt.Sprintf("d%d", classDept)],
+				labels[fmt.Sprintf("%d%d", classDept, classSec)],
 			}, " "))
-			res, err := ins.ExecContext(ctx, it.Name, hay, it.Bin, it.Qty, it.Min,
+			res, err := ins.ExecContext(ctx, it.Name, hay, it.Bin, classDept, classSec, it.Qty, it.Min,
 				it.CostCents, it.Value, it.Pkg, it.Part, it.Supplier, it.Source, it.Link, it.Notes,
 				now, now)
 			if err != nil {
@@ -789,10 +866,10 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO shelf_counts(dept, digit, items, qty)
-			SELECT bin / 1000, (bin / 100) % 10, COUNT(*), SUM(qty)
-			  FROM item_locations
+			SELECT class_dept, class_sec, COUNT(*), COALESCE(SUM(qty),0)
+			  FROM items
 			 WHERE cid BETWEEN ? AND ?
-			 GROUP BY bin / 1000, (bin / 100) % 10
+			 GROUP BY class_dept, class_sec
 			ON CONFLICT(dept, digit) DO UPDATE
 			   SET items = shelf_counts.items + excluded.items,
 			       qty   = shelf_counts.qty + excluded.qty`,
@@ -805,14 +882,7 @@ func (s *SQLite) BulkAdd(ctx context.Context, items []Item, source string) (int,
 			END`); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `
-			CREATE TRIGGER shelf_ai AFTER INSERT ON item_locations BEGIN
-			  INSERT INTO shelf_counts(dept, digit, items, qty)
-			       VALUES (new.bin / 1000, (new.bin / 100) % 10, 1, new.qty)
-			  ON CONFLICT(dept, digit) DO UPDATE
-			     SET items = shelf_counts.items + 1,
-			         qty   = shelf_counts.qty + new.qty;
-			END`); err != nil {
+		if _, err := tx.ExecContext(ctx, shelfInsertTriggerSQL); err != nil {
 			return err
 		}
 
@@ -870,11 +940,14 @@ var patchable = map[string]bool{
 	"name": true, "bin": true, "qty": true, "min": true, "value": true, "pkg": true,
 	"part": true, "supplier": true, "source": true, "link": true, "notes": true,
 	"cost_cents": true,
+	"class_dept": true, "class_sec": true,
+	"dept": true, "section": true, "sec": true,
 }
 
 // validateItem enforces the physical invariants at the store boundary, not just
 // in CLI/HTTP callers: a bin is four digits, quantities are non-negative, and an
-// item always has a name.
+// item always has a name. Classification fields are optional (defaulting to the
+// bin digits); when supplied they must be digits 0-9.
 func validateItem(it Item) error {
 	if strings.TrimSpace(it.Name) == "" {
 		return errors.New("name is required")
@@ -884,6 +957,12 @@ func validateItem(it Item) error {
 	}
 	if it.Qty < 0 || it.Min < 0 {
 		return errors.New("qty and min cannot be negative")
+	}
+	if it.ClassDept != nil && (*it.ClassDept < 0 || *it.ClassDept > 9) {
+		return fmt.Errorf("department must be 0-9, got %d", *it.ClassDept)
+	}
+	if it.ClassSec != nil && (*it.ClassSec < 0 || *it.ClassSec > 9) {
+		return fmt.Errorf("section must be 0-9, got %d", *it.ClassSec)
 	}
 	return nil
 }
@@ -924,6 +1003,16 @@ func normalizeItemPatch(patch map[string]any) (map[string]any, error) {
 		if !patchable[col] {
 			return nil, fmt.Errorf("field %q is not editable", col)
 		}
+		inCol := col
+		switch col {
+		case "dept":
+			col = "class_dept"
+		case "section", "sec":
+			col = "class_sec"
+		}
+		if _, exists := out[col]; exists {
+			return nil, fmt.Errorf("field %q was given more than once", inCol)
+		}
 		switch col {
 		case "bin", "qty", "min":
 			n, err := patchInt(raw)
@@ -935,6 +1024,15 @@ func normalizeItemPatch(patch map[string]any) (map[string]any, error) {
 			}
 			if col != "bin" && n < 0 {
 				return nil, fmt.Errorf("%s cannot be negative", col)
+			}
+			out[col] = n
+		case "class_dept", "class_sec":
+			n, err := patchInt(raw)
+			if err != nil {
+				return nil, fmt.Errorf("%s %w", inCol, err)
+			}
+			if n < 0 || n > 9 {
+				return nil, fmt.Errorf("%s must be 0-9, got %d", inCol, n)
 			}
 			out[col] = n
 		case "name":
@@ -1141,8 +1239,13 @@ func (s *SQLite) NextFreeBin(ctx context.Context, dept, sec int) (int, error) {
 		return 0, fmt.Errorf("department and section must be 0-9 (got %d%d)", dept, sec)
 	}
 	base := dept*1000 + sec*100
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT bin FROM items WHERE bin >= ? AND bin < ? ORDER BY bin`, base, base+100)
+	// Physical bins can be shared across classifications, so avoid any bin that
+	// already appears in either the primary item row or a secondary location.
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT bin FROM items WHERE bin >= ? AND bin < ?
+		UNION
+		SELECT bin FROM item_locations WHERE bin >= ? AND bin < ?
+		ORDER BY bin`, base, base+100, base, base+100)
 	if err != nil {
 		return 0, err
 	}
@@ -1254,7 +1357,7 @@ func (s *SQLite) SetSection(ctx context.Context, code, label string) error {
 		if label == "" {
 			var n int
 			if err := tx.QueryRowContext(ctx,
-				`SELECT COUNT(*) FROM items WHERE bin / 1000 = ? AND (bin / 100) % 10 = ?`,
+				`SELECT COUNT(*) FROM items WHERE class_dept = ? AND class_sec = ?`,
 				dept, digit).Scan(&n); err != nil {
 				return err
 			}
@@ -1282,7 +1385,7 @@ func (s *SQLite) SetSection(ctx context.Context, code, label string) error {
 // reindexDept rebuilds the search haystack for every item in a department, which is
 // needed whenever a department or shelf label changes.
 func (s *SQLite) reindexDept(ctx context.Context, tx *sql.Tx, dept int) error {
-	rows, err := tx.QueryContext(ctx, `SELECT `+itemCols+` FROM items WHERE bin / 1000 = ?`, dept)
+	rows, err := tx.QueryContext(ctx, `SELECT `+itemCols+` FROM items WHERE class_dept = ?`, dept)
 	if err != nil {
 		return err
 	}
@@ -1859,11 +1962,12 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 				return fmt.Errorf("undo payload for log %d has no item", e.ID)
 			}
 			it := *p.Item
+			classDept, classSec := classValues(it)
 			// re-inserts with the ORIGINAL cid: the drawer label still points here
 			_, err = tx.ExecContext(ctx,
-				`INSERT INTO items(cid,name,norm,bin,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
-				 VALUES(?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				it.CID, it.Name, it.Bin, it.Qty, it.Min, it.CostCents, it.Value, it.Pkg, it.Part,
+				`INSERT INTO items(cid,name,norm,bin,class_dept,class_sec,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
+				 VALUES(?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				it.CID, it.Name, it.Bin, classDept, classSec, it.Qty, it.Min, it.CostCents, it.Value, it.Pkg, it.Part,
 				it.Supplier, it.Source, it.Link, it.Notes, it.CreatedAt, time.Now().UnixMilli(), it.CountedAt)
 			if err == nil {
 				var hay string
@@ -1937,10 +2041,11 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 				if err != nil {
 					break
 				}
+				classDept, classSec := classValues(b)
 				_, err = tx.ExecContext(ctx,
-					`UPDATE items SET name=?,bin=?,qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,
+					`UPDATE items SET name=?,bin=?,class_dept=?,class_sec=?,qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,
 					        supplier=?,source=?,link=?,notes=?,updated_at=? WHERE cid=?`,
-					b.Name, b.Bin, b.Qty, b.Min, b.CostCents, b.Value, b.Pkg, b.Part,
+					b.Name, b.Bin, classDept, classSec, b.Qty, b.Min, b.CostCents, b.Value, b.Pkg, b.Part,
 					b.Supplier, b.Source, b.Link, b.Notes, time.Now().UnixMilli(), b.CID)
 				if err == nil {
 					var hay string
@@ -1960,10 +2065,11 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 			}
 			k := *p.MergeKeepBefore
 			d := *p.Item
+			kDept, kSec := classValues(k)
 			_, err = tx.ExecContext(ctx,
-				`UPDATE items SET bin=?,qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,supplier=?,source=?,link=?,notes=?,updated_at=?
+				`UPDATE items SET bin=?,class_dept=?,class_sec=?,qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,supplier=?,source=?,link=?,notes=?,updated_at=?
 				 WHERE cid=?`,
-				k.Bin, k.Qty, k.Min, k.CostCents, k.Value, k.Pkg, k.Part, k.Supplier, k.Source, k.Link, k.Notes,
+				k.Bin, kDept, kSec, k.Qty, k.Min, k.CostCents, k.Value, k.Pkg, k.Part, k.Supplier, k.Source, k.Link, k.Notes,
 				time.Now().UnixMilli(), k.CID)
 			if err == nil {
 				keepLocs := p.MergeKeepLocations
@@ -1973,10 +2079,11 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 				err = setItemLocations(ctx, tx, k.CID, k.Bin, keepLocs, true)
 			}
 			if err == nil {
+				dDept, dSec := classValues(d)
 				_, err = tx.ExecContext(ctx,
-					`INSERT INTO items(cid,name,norm,bin,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
-					 VALUES(?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-					d.CID, d.Name, d.Bin, d.Qty, d.Min, d.CostCents, d.Value, d.Pkg, d.Part,
+					`INSERT INTO items(cid,name,norm,bin,class_dept,class_sec,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
+					 VALUES(?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					d.CID, d.Name, d.Bin, dDept, dSec, d.Qty, d.Min, d.CostCents, d.Value, d.Pkg, d.Part,
 					d.Supplier, d.Source, d.Link, d.Notes, d.CreatedAt, time.Now().UnixMilli(), d.CountedAt)
 			}
 			if err == nil {
@@ -2111,10 +2218,11 @@ func (s *SQLite) Undo(ctx context.Context) (LogEntry, error) {
 				return fmt.Errorf("undo payload for log %d has no before-state", e.ID)
 			}
 			b := *p.Before
+			bDept, bSec := classValues(b)
 			_, err = tx.ExecContext(ctx,
-				`UPDATE items SET name=?,bin=?,qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,
+				`UPDATE items SET name=?,bin=?,class_dept=?,class_sec=?,qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,
 				        supplier=?,source=?,link=?,notes=?,updated_at=? WHERE cid=?`,
-				b.Name, b.Bin, b.Qty, b.Min, b.CostCents, b.Value, b.Pkg, b.Part,
+				b.Name, b.Bin, bDept, bSec, b.Qty, b.Min, b.CostCents, b.Value, b.Pkg, b.Part,
 				b.Supplier, b.Source, b.Link, b.Notes, time.Now().UnixMilli(), b.CID)
 			if err == nil {
 				var hay string

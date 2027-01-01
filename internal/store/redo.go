@@ -55,10 +55,11 @@ func insertItemWithCID(ctx context.Context, tx *sql.Tx, it Item) error {
 	if upd <= 0 {
 		upd = now
 	}
+	classDept, classSec := classValues(it)
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO items(cid,name,norm,bin,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
-		 VALUES(?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		it.CID, it.Name, it.Bin, it.Qty, it.Min, it.CostCents, it.Value, it.Pkg, it.Part,
+		`INSERT INTO items(cid,name,norm,bin,class_dept,class_sec,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
+		 VALUES(?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		it.CID, it.Name, it.Bin, classDept, classSec, it.Qty, it.Min, it.CostCents, it.Value, it.Pkg, it.Part,
 		it.Supplier, it.Source, it.Link, it.Notes, it.CreatedAt, upd, it.CountedAt); err != nil {
 		return err
 	}
@@ -66,10 +67,11 @@ func insertItemWithCID(ctx context.Context, tx *sql.Tx, it Item) error {
 }
 
 func (s *SQLite) updateItemAll(ctx context.Context, tx *sql.Tx, it Item) error {
+	classDept, classSec := classValues(it)
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE items SET name=?,bin=?,qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,
+		`UPDATE items SET name=?,bin=?,class_dept=?,class_sec=?,qty=?,min=?,cost_cents=?,value=?,pkg=?,part=?,
 		        supplier=?,source=?,link=?,notes=?,updated_at=? WHERE cid=?`,
-		it.Name, it.Bin, it.Qty, it.Min, it.CostCents, it.Value, it.Pkg, it.Part,
+		it.Name, it.Bin, classDept, classSec, it.Qty, it.Min, it.CostCents, it.Value, it.Pkg, it.Part,
 		it.Supplier, it.Source, it.Link, it.Notes, time.Now().UnixMilli(), it.CID); err != nil {
 		return err
 	}
@@ -438,6 +440,7 @@ func (s *SQLite) Redo(ctx context.Context) (LogEntry, error) {
 					err = setItemLocations(ctx, tx, p.Item.CID, p.Item.Bin, p.Locations, false)
 				}
 			}
+			// make generated columns/pointers consistent for older payloads
 		case "del":
 			_, err = tx.ExecContext(ctx, `DELETE FROM items WHERE cid=?`, p.CID)
 		case "build":

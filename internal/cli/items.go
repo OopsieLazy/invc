@@ -115,6 +115,37 @@ func (a *App) cmdAdd(args []string) error {
 	if err != nil {
 		return err
 	}
+	deptRaw, args, hasDept, err := takeFlag(args, "dept")
+	if err != nil {
+		return err
+	}
+	secRaw, args, hasSec, err := takeFlag(args, "section")
+	if err != nil {
+		return err
+	}
+	if secAlias, rest, hasAlias, aerr := takeFlag(args, "sec"); aerr != nil {
+		return aerr
+	} else if hasAlias {
+		if hasSec {
+			return errors.New("use only one of --section or --sec")
+		}
+		hasSec, secRaw, args = true, secAlias, rest
+	}
+	classDept, classSec := -1, -1
+	if hasDept {
+		n, perr := strconv.Atoi(deptRaw)
+		if perr != nil || n < 0 || n > 9 {
+			return fmt.Errorf("--dept must be a department digit 0-9, got %q", deptRaw)
+		}
+		classDept = n
+	}
+	if hasSec {
+		n, perr := strconv.Atoi(secRaw)
+		if perr != nil || n < 0 || n > 9 {
+			return fmt.Errorf("--section must be a section digit 0-9, got %q", secRaw)
+		}
+		classSec = n
+	}
 
 	qty := 1
 	if hasQty {
@@ -172,9 +203,39 @@ func (a *App) cmdAdd(args []string) error {
 		Name: name, Qty: qty, Min: min, CostCents: costCents, Value: value, Pkg: pkg, Part: part,
 		Supplier: supplier, Source: source, Link: link, Notes: notes,
 	}
+	guessDept, guessSec := classify(name)
+	targetDept, targetSec := guessDept, guessSec
+	if hasDept {
+		targetDept = classDept
+	}
+	if hasSec {
+		targetSec = classSec
+	}
+	// If this is the exact same normalized name in the same bin, stock the
+	// existing item instead of creating a duplicate line in the inventory.
+	// With no @bin, an exact match in the classified section is reused; an
+	// explicit different bin still creates a second placement/item.
+	nameKey := store.Norm(strings.TrimSpace(name))
+	var existing []store.Item
+	if bin != nil {
+		b := *bin
+		existing, err = a.exactItemsInQuery(store.ItemQuery{Bin: &b}, nameKey)
+	} else {
+		existing, err = a.exactItemsInQuery(store.ItemQuery{Dept: &targetDept, Sec: &targetSec}, nameKey)
+	}
+	if err != nil {
+		return err
+	}
+	if len(existing) > 0 {
+		out, err := a.St.AdjustQty(a.ctx(), existing[0].CID, qty)
+		if err != nil {
+			return err
+		}
+		a.printItem(out)
+		return nil
+	}
 	if bin == nil {
-		dept, sec := classify(name)
-		next, err := a.St.NextFreeBin(a.ctx(), dept, sec)
+		next, err := a.St.NextFreeBin(a.ctx(), targetDept, targetSec)
 		if err != nil {
 			return err
 		}
@@ -185,12 +246,50 @@ func (a *App) cmdAdd(args []string) error {
 	if it.Bin < 0 || it.Bin > 9999 {
 		return errors.New("bin must be a 4-digit number (0-9999)")
 	}
+	// Classification defaults to the physical bin digits unless explicitly
+	// overridden with --dept / --section (ADR 0031).
+	finalDept, finalSec := it.Bin/1000, (it.Bin/100)%10
+	if hasDept {
+		finalDept = classDept
+	}
+	if hasSec {
+		finalSec = classSec
+	}
+	it.SetClassification(finalDept, finalSec)
 	out, err := a.St.AddItem(a.ctx(), it)
 	if err != nil {
 		return err
 	}
 	a.printItem(out)
 	return nil
+}
+
+// exactItemsInQuery pages shelf-order results and keeps items whose normalized
+// name exactly matches key. It is used by add's same-bin stock shortcut; a
+// section/bin usually holds few rows, and paging keeps it correct even if not.
+func (a *App) exactItemsInQuery(q store.ItemQuery, key string) ([]store.Item, error) {
+	q.Sort = "bin"
+	if q.Limit == 0 {
+		q.Limit = store.MaxLimit
+	}
+	var out []store.Item
+	for {
+		page, err := a.St.Items(a.ctx(), q)
+		if err != nil {
+			return nil, err
+		}
+		for _, it := range page.Rows {
+			if store.Norm(strings.TrimSpace(it.Name)) == key {
+				out = append(out, it)
+			}
+		}
+		if page.NextCursor == "" {
+			return out, nil
+		}
+		q.Cursor = page.NextCursor
+		q.Offset = 0
+		q.SkipCount = true
+	}
 }
 
 func allDigits(s string) bool {
@@ -420,7 +519,8 @@ func (a *App) cmdInfo(args []string) error {
 		}
 	}
 	a.printf("%s  %s\n", cidStr(it.CID), it.Name)
-	a.printf("  bin      %04d  %s / %s\n", it.Bin, dlabel, slabel)
+	a.printf("  bin      %04d\n", it.Bin)
+	a.printf("  class    %d / %d  %s / %s\n", it.Dept(), it.Section(), dlabel, slabel)
 	if locs, lerr := a.St.Locations(a.ctx(), it.CID); lerr == nil && len(locs) > 1 {
 		parts := make([]string, 0, len(locs))
 		for _, l := range locs {
@@ -574,8 +674,8 @@ func (a *App) cmdSplit(args []string) error {
 }
 
 var editableFields = map[string]bool{
-	"name": true, "bin": true, "qty": true, "min": true, "cost": true, "value": true, "pkg": true,
-	"part": true, "supplier": true, "source": true, "link": true, "notes": true,
+	"name": true, "bin": true, "dept": true, "section": true, "qty": true, "min": true, "cost": true,
+	"value": true, "pkg": true, "part": true, "supplier": true, "source": true, "link": true, "notes": true,
 }
 
 func (a *App) cmdEdit(args []string) error {
@@ -601,7 +701,7 @@ func (a *App) cmdEdit(args []string) error {
 		}
 		key = strings.ToLower(strings.TrimSpace(key))
 		if !editableFields[key] {
-			return fmt.Errorf("field %q is not editable (allowed: bin qty min cost value pkg part supplier source link notes name)", key)
+			return fmt.Errorf("field %q is not editable (allowed: bin dept section qty min cost value pkg part supplier source link notes name)", key)
 		}
 		switch key {
 		case "bin":
@@ -610,6 +710,16 @@ func (a *App) cmdEdit(args []string) error {
 				return fmt.Errorf("bin must be a 1-4 digit number, got %q", val)
 			}
 			patch[key] = b
+		case "dept", "section":
+			n, err := strconv.Atoi(val)
+			if err != nil || n < 0 || n > 9 {
+				return fmt.Errorf("%s must be a digit 0-9, got %q", key, val)
+			}
+			if key == "dept" {
+				patch["class_dept"] = n
+			} else {
+				patch["class_sec"] = n
+			}
 		case "cost":
 			c, err := parseCostCents(val)
 			if err != nil {

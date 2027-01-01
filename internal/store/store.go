@@ -12,10 +12,17 @@ import (
 )
 
 // Item is one physical thing in the shop. CID is permanent and never reused.
+//
+// Bin is the physical location; Dept/Sec (JSON dept/sec) are the classification
+// used by the department home/table. They default to the bin digits when omitted
+// (so old callers keep working), but can be set explicitly so one physical bin
+// or shelf can hold items classified into different departments.
 type Item struct {
 	CID       int64  `json:"cid"`
 	Name      string `json:"name"`
 	Bin       int    `json:"bin"`
+	ClassDept *int   `json:"dept,omitempty"`
+	ClassSec  *int   `json:"sec,omitempty"`
 	Qty       int    `json:"qty"`
 	Min       int    `json:"min"`
 	CostCents int64  `json:"cost_cents"`
@@ -31,11 +38,30 @@ type Item struct {
 	CountedAt *int64 `json:"counted,omitempty"`
 }
 
-// Dept returns the department digit encoded in the bin (bin/1000).
-func (i Item) Dept() int { return i.Bin / 1000 }
+// Dept returns the item's classified department digit (0-9), falling back to
+// the bin's first digit when no explicit classification is attached.
+func (i Item) Dept() int {
+	if i.ClassDept != nil {
+		return *i.ClassDept
+	}
+	return i.Bin / 1000
+}
 
-// Section returns the section digit encoded in the bin ((bin/100)%10).
-func (i Item) Section() int { return (i.Bin / 100) % 10 }
+// Section returns the item's classified section digit (0-9), falling back to
+// the bin's second digit when no explicit classification is attached.
+func (i Item) Section() int {
+	if i.ClassSec != nil {
+		return *i.ClassSec
+	}
+	return (i.Bin / 100) % 10
+}
+
+// SetClassification sets an explicit department/section classification that is
+// independent of the physical bin.
+func (i *Item) SetClassification(dept, sec int) {
+	i.ClassDept = &dept
+	i.ClassSec = &sec
+}
 
 // Low reports whether the item is at or below its reorder minimum.
 func (i Item) Low() bool { return i.Qty <= i.Min }
@@ -44,9 +70,9 @@ func (i Item) Low() bool { return i.Qty <= i.Min }
 // paginates: no call path in the product may load the whole inventory into memory.
 type ItemQuery struct {
 	Search string // space-separated tokens, AND-matched against the normalized haystack
-	Bin    *int   // exact bin
-	Dept   *int   // 0-9
-	Sec    *int   // 0-9, only meaningful with Dept
+	Bin    *int   // exact physical bin
+	Dept   *int   // classified department 0-9
+	Sec    *int   // classified section 0-9, only meaningful with Dept
 	LowSet bool   // true = only items at/below min
 	Sort   string // "name" (default), "bin", "qty", "updated"
 	Desc   bool
@@ -100,7 +126,8 @@ type ItemLocation struct {
 	Qty int   `json:"qty"`
 }
 
-// Dept is one of the ten top-level departments (the first bin digit).
+// Dept is one of the ten top-level classification departments (default from the
+// first bin digit unless explicitly classified).
 type Dept struct {
 	N     int    `json:"n"`
 	Label string `json:"label"`

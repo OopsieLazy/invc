@@ -44,8 +44,8 @@ func (s *SQLite) ImportLegacyItems(ctx context.Context, items []Item, source str
 		}
 		now := time.Now().UnixMilli()
 		ins, err := tx.PrepareContext(ctx,
-			`INSERT INTO items(cid,name,norm,bin,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
-			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+			`INSERT INTO items(cid,name,norm,bin,class_dept,class_sec,qty,min,cost_cents,value,pkg,part,supplier,source,link,notes,created_at,updated_at,counted_at)
+			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 		if err != nil {
 			return err
 		}
@@ -66,6 +66,7 @@ func (s *SQLite) ImportLegacyItems(ctx context.Context, items []Item, source str
 				labels[fmt.Sprintf("d%d", it.Dept())],
 				labels[fmt.Sprintf("%d%d", it.Dept(), it.Section())],
 			}, " "))
+			classDept, classSec := classValues(it)
 			created := it.CreatedAt
 			if created <= 0 {
 				created = now
@@ -74,7 +75,7 @@ func (s *SQLite) ImportLegacyItems(ctx context.Context, items []Item, source str
 			if updated <= 0 {
 				updated = now
 			}
-			if _, err := ins.ExecContext(ctx, it.CID, it.Name, hay, it.Bin, it.Qty, it.Min,
+			if _, err := ins.ExecContext(ctx, it.CID, it.Name, hay, it.Bin, classDept, classSec, it.Qty, it.Min,
 				it.CostCents, it.Value, it.Pkg, it.Part, it.Supplier, it.Source, it.Link, it.Notes,
 				created, updated, it.CountedAt); err != nil {
 				return err

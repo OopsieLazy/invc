@@ -64,20 +64,26 @@ defaults to `name@name>` shape via the template `{operator}@{shop}>` (for exampl
 the same prompt. The window
 has a department-index home screen with a COMMANDS row, scrolling output with
 colored line classes and clickable C-ID rows, live item search as you type, a `/`
-command palette (filter, fill or run), ghost example text and a block cursor on
-the empty prompt, and the prompt as the last line of output (not a pinned bar).
+command palette (filter, fill or run), stock-aware inline autofill and a block
+cursor on the empty prompt, and the prompt as the last line of output (not a
+pinned bar). The ghost completes command words and item names/C-IDs already in
+stock as you type; Tab accepts the completion into the prompt without sending it
+so you can keep editing (static examples remain the fallback).
 Keyboard list navigation: Up/Down select department, list, live and menu rows
 (selected row scrolls into view), Enter or Space activates the selected row,
 PageUp/PageDown scroll the terminal, and Space types normally when nothing is
-selected. Esc peels back one layer at a time: selection, then palette/live
+selected. In a department view, Esc returns straight to the department selector
+home; elsewhere Esc peels back one layer at a time: selection, then palette/live
 results, then typed input, then (when nothing is left to clear) it leaves
 fullscreen and returns to the normal 1024x640 window. Type `help` for all
 commands; `clear` (or `cls`) clears output and returns to the department selector
 home; typing `department` or `departments` (also `dept`, `depts`, `/department`,
 `/departments`, `home`) from any view also returns to the department selector
-menu, as does the `‹ DEPARTMENTS` back row or Backspace on an empty prompt;
-Up/Down history; Tab completes commands;
-Ctrl+L/U/W/A/E line keys; Ctrl+C closes the station window and stops its local
+menu, as does the `‹ DEPARTMENTS` back row. While the prompt is focused,
+Backspace only edits the line (backspacing all the way to empty stays in the
+department/settings view); Backspace with focus clicked off the typing line still
+returns to the selector. Up/Down history; Tab completes commands/stock names
+without running the line; Ctrl+L/U/W/A/E line keys; Ctrl+C closes the station window and stops its local
 server (Ctrl+C inside the settings editor still copies). Every command goes to
 `POST <base>/api/v1/command` and
 runs through the same Go CLI dispatcher. An access token can be set with the `key`
@@ -91,7 +97,8 @@ returns to the department selector. The rail
 is hidden at 900px and narrower so small windows keep the single-column terminal.
 On the home screen, clicking a department row (or selecting it and pressing
 Space/Enter) swaps the department index for a Fallout-style terminal table: a
-`‹ DEPARTMENTS` row (or Backspace on an empty prompt) returns home, a centered
+`‹ DEPARTMENTS` row (or Esc in the department view, or Backspace with focus off
+the prompt) returns home, a centered
 banner shows kicker `DEPARTMENT n`, the large department name and `N items | M
 pieces` (`pieces` spelled out), and up to `ui.page_size` items (default 100) are
 listed under the column headers `C-ID`, `BIN`, `CATEGORY`, `TYPE`, `QTY`, `MIN`,
@@ -115,8 +122,8 @@ station window and stops its local server; Ctrl+C at the prompt does the same.
 Type `/settings` (or `settings`) to open
 the selectable **settings menu**: every token with its current value, plus
 `edit settings file` and `access token`; choosing a row fills
-`settings set <key> ` in the prompt and Backspace on an empty prompt returns
-home. Type `/vim` or `/nano` (or `vim` / `nano` / `settings edit`) to open the
+`settings set <key> ` in the prompt; Backspace off the typing line returns home.
+Type `/vim` or `/nano` (or `vim` / `nano` / `settings edit`) to open the
 full-screen `settings.cfg` editor (line-number gutter, status bar): edit
 `key = value` lines and press Ctrl+S to save changed keys and apply UI tokens;
 Esc warns once on unsaved changes and closes/discards on the next press.
@@ -214,9 +221,9 @@ searches still work.
 
 | command | result |
 | --- | --- |
-| `add <name> [xN] [@BIN] [--qty N] [--min N] [--value V] [--pkg P] [--part P] [--supplier S] [--source S] [--link L] [--notes T]` | add an item; without `@BIN`, keyword-classifies into a Dewey department/section and takes the next free drawer (`xx01` upward) |
-| `take <C-ID\|bin> <n>` | subtract stock (clamped at 0) |
-| `stock <C-ID\|bin> <n>` Â· `add-stock` | add stock |
+| `add <name> [xN] [@BIN] [--dept 0-9] [--section 0-9] [--qty N] [--min N] [--value V] [--pkg P] [--part P] [--supplier S] [--source S] [--link L] [--notes T]` | add an item; without `@BIN`, keyword-classifies into a Dewey department/section and takes the next free drawer (`xx01` upward). `--dept`/`--section` set the item's classification independently of the physical bin, so it can be classified in one department/section while stored in another department's bin. If the exact same normalized name already exists in the same bin (or, without `@BIN`, in the classified section), its quantity is increased instead of creating a duplicate item |
+| `take <C-ID\|bin\|"name"> <n>` | subtract stock (clamped at 0) |
+| `stock <C-ID\|bin\|"name"> <n>` · `add-stock` | add stock to an existing item (a unique quoted/name token also resolves) |
 | `photo <C-ID> [file\|rm]` | report, attach/replace (`file`: jpeg/png/webp/gif, max 8 MiB) or remove the stored component image; undo reverts; shown in ITEM BIBLIOGRAPHY |
 | `attach <C-ID> [file\|rm <id>]` | list/add/remove datasheet/file attachments (pdf, images, text/csv/json/zip/octet-stream; max 8 MiB; sanitized names; active HTML/SVG/XML rejected; undo restores bytes); station inspector and `/phone` detail also add/get/remove attachments |
 | `labels [scope] [--items] [--barcode qr\|code128\|both] [--size WxH] [-o file]` · `scan [--watch] <code>` | printable labels with QR, Code128B barcode or both, width×height in mm; `--watch` keeps reading scanner lines from stdin (`--action take --qty 1`, etc.) |
@@ -229,7 +236,7 @@ searches still work.
 | `field set <C-ID> <key> <value>` / `field show <C-ID>` / `field rm <C-ID> <key>` | set/list/clear a searchable custom field value (undoable; reindexed) |
 | `tag <C-ID>` / `tag <C-ID> add\|rm <tag>` | list/add/remove lowercase searchable tags (optional leading `#`; undoable) |
 | `snapshot ...` / `rollback ...` / `token ...` | see history/snapshots/tokens section below |
-| `edit <C-ID> field=value ...` | edit `name, bin, qty, min, value, pkg, part, supplier, source, link, notes` (`field value` pairs also accepted) |
+| `edit <C-ID\|"name"> field=value ...` | edit `name, bin, dept, section, qty, min, value, pkg, part, supplier, source, link, notes` (`field value` pairs also accepted); `edit C-001 qty=50` sets an exact amount and `edit C-001 dept=1 section=2` reclassifies without moving the physical bin |
 | `del <C-ID>` Â· `rm` Â· `delete` | delete; `undo` restores the same C-ID and fields |
 | `undo` (`u`) | reverse the most recent reversible mutation |
 | `redo` | reapply the most recent undone mutation (a new mutation clears redo) |
@@ -242,6 +249,9 @@ searches still work.
 
 `add` quoting: quote names with spaces (`add "10k resistor" x50`). Qty can be
 `x50`, `x 50`, or `--qty 50`. `--bin` is not a flag; use `@1101`.
+`--dept 1 --section 4 @3201` classifies the item in department 1/section 4 while
+its physical bin stays `3201`; `move`/`edit bin=` relocate stock physically and
+keep the classification, while `edit dept=`/`edit section=` reclassify it.
 Departments are 0â€“9 and sections are the tens digit inside a department (the section
 code is two digits like `15`).
 
@@ -333,13 +343,13 @@ never logged. Metrics are in-memory per process and reset on restart.
 | command | result |
 | --- | --- |
 | `template` | print the canonical CSV header and an example row |
-| `import <file.csv\|.tsv\|.xlsx\|.xlsm>` | spreadsheet import (xlsx uses the first sheet); header names matched by synonyms (`name`, `bin`, `qty`, `min`, `value`, `pkg`, `part`, `supplier`, `source`, `link`, `notes`, `cost`); rows without a bin auto-file; one transaction/undo step |
+| `import <file.csv\|.tsv\|.xlsx\|.xlsm>` | spreadsheet import (xlsx uses the first sheet); header names matched by synonyms (`name`, `bin`, `dept`, `sec`, `qty`, `min`, `value`, `pkg`, `part`, `supplier`, `source`, `link`, `notes`, `cost`); rows without a bin auto-file, and optional `dept`/`sec` preserve explicit classification; one transaction/undo step |
 | `import paste` | paste TSV/CSV rows from Excel/Sheets on stdin (first row header) |
 | `import legacy <file.json> [confirm]` | preview/import old INVOS v20.2 JSON state/envelopes into an empty inventory preserving C-IDs; one undo step; projects are counted but not imported yet |
 | `export [file.csv\|file.xlsx]` | write CSV or xlsx (CSV remains canonical; formula-injection guard applies to both) |
 | `report [dept\|section\|bin]` | stock and cost valuation summary by department and supplier plus low-stock list (`cost` is integer cents; add/edit with `--cost 12.50` or `edit C-ID cost=12.50`) |
 | `tutorial` | short guided tour of the everyday workflow |
-| `export [file]` Â· `export -` | write CSV (`cid,name,bin,qty,min,value,pkg,part,supplier,source,link,notes`) to a file or stdout. Text cells starting `= + - @` (or tab/CR) are prefixed with `'` to prevent spreadsheet formula injection; a literal leading apostrophe is doubled; `import` reverses this losslessly. |
+| `export [file]` Â· `export -` | write CSV (`cid,name,bin,qty,min,value,pkg,part,supplier,source,link,notes,cost,dept,sec`) to a file or stdout. Text cells starting `= + - @` (or tab/CR) are prefixed with `'` to prevent spreadsheet formula injection; a literal leading apostrophe is doubled; `import` reverses this losslessly. |
 | `backup [file.db]` | consistent SQLite `VACUUM INTO` copy; safe while in use. With no path, writes `<db>-backup-YYYYMMDD-HHMMSS.db` beside the database and verifies it with `PRAGMA integrity_check` (removes the copy if verification fails). Local station only. |
 | `snapshot [name]` / `snapshots` / `snapshot verify <name\|file>` | create/list/verify SHA-256 + integrity-checked snapshots in `DataDir/snapshots/` |
 | `rollback <snapshot> [--yes]` | **offline** restore (main intercepts before opening SQLite): requires `--yes`, refuses if station WAL/SHM/journal sidecars exist, verifies snapshot, writes a mandatory verified `safety-*.db` backup, swaps the database atomically and verifies the restored DB; must run on the database host |
@@ -459,10 +469,13 @@ window is served at `/` and `/app`; plain server info remains at `/info`.
 mutation (add/take/stock/edit/undo/redo/photo/attachment/reminder/settings) bumps
 the revision; other open clients refresh home department counts, the current
 department table, or a pinned ITEM BIBLIOGRAPHY sheet without wiping command
-scrollback or a half-typed prompt. Polling pauses while a command runs, input is
-nonempty, the settings editor is open, or the page is hidden/backgrounded, and
-resumes on visibility/focus. CLI/remote commands always read the shared store
-directly, so their results are current.
+scrollback or a half-typed prompt. A device refreshes home/table counts in place
+immediately after its own command too (no need to type `home`), and remote
+changes update only the home/department section above any command scrollback.
+Polling pauses while a command runs, a palette/live result is open, the settings
+editor is open, or the page is hidden/backgrounded, and resumes on
+visibility/focus. CLI/remote commands always read the shared store directly, so
+their results are current.
 
 Scheduled backups: `invc serve --backup-dir /srv/invc/backups` (and `station`)
 writes a verified `invc-backup-YYYYMMDD-HHMMSS.db` at startup and every interval,
@@ -547,9 +560,13 @@ passphrase carries station command authority, so keep it private.
 
 ## 7. Keys of the data model
 
-- `items`: `cid` permanent integer primary key; `name, norm, bin, qty, min, value,
-  pkg, part, supplier, source, link, notes, created_at, updated_at, counted_at`.
+- `items`: `cid` permanent integer primary key; `name, norm, bin` (physical primary
+  bin), `class_dept, class_sec` (classification, defaulting to bin digits),
+  `qty, min, value, pkg, part, supplier, source, link, notes, created_at,
+  updated_at, counted_at, cost_cents`.
 - `depts(n 0-9, label)` Â· `sections(code "11", dept, digit, label)`.
+- `shelf_counts` is derived from item classification (`class_dept`/`class_sec`);
+  `item_locations` holds the physical per-bin stock distribution.
 - `projects(pid, name, notes, status, created_at, active)` Â· `bom(pid, cid, qty)`.
 - `log(id, ts, op, text, cid, operator, undo JSON, undone)` â€” the activity trail and
   undo stack.

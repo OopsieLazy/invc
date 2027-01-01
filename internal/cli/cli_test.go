@@ -39,6 +39,142 @@ func (a *App) runLine(t *testing.T, line string) (string, error) {
 	return a.buf().String(), err
 }
 
+func TestAddSameNameBinStocksAndAmountCommands(t *testing.T) {
+	a, db := testApp(t)
+	ctx := a.ctx()
+
+	if _, err := a.runLine(t, `add "10k resistor" x10 @1101`); err != nil {
+		t.Fatal(err)
+	}
+	// Exact same normalized name in the same bin updates qty instead of duplicating.
+	out, err := a.runLine(t, `add "10K RESISTOR" x5 @1101`)
+	if err != nil || !strings.Contains(out, "C-001") || !strings.Contains(out, "qty 15") {
+		t.Fatalf("duplicate add out=%q err=%v", out, err)
+	}
+	page, err := db.Items(ctx, store.ItemQuery{})
+	if err != nil || page.Total != 1 {
+		t.Fatalf("duplicate add created extra item: total=%d err=%v", page.Total, err)
+	}
+	// Undo of the stock-style add restores the old qty, not a deleted duplicate.
+	if _, err := a.runLine(t, "undo"); err != nil {
+		t.Fatal(err)
+	}
+	if it, err := db.Item(ctx, 1); err != nil || it.Qty != 10 {
+		t.Fatalf("undo duplicate add item=%+v err=%v", it, err)
+	}
+	// Explicit different bin still creates a separate item.
+	if _, err := a.runLine(t, `add "10k resistor" x2 @1102`); err != nil {
+		t.Fatal(err)
+	}
+	if page, _ := db.Items(ctx, store.ItemQuery{}); page.Total != 2 {
+		t.Fatalf("different-bin add total=%d, want 2", page.Total)
+	}
+	// Without @bin, an exact matching item in the classified section is stocked.
+	if _, err := a.runLine(t, `add "M3 bolt" x4`); err != nil {
+		t.Fatal(err)
+	}
+	first, err := db.Items(ctx, store.ItemQuery{Search: "M3 bolt", Limit: 5})
+	if err != nil || len(first.Rows) != 1 {
+		t.Fatalf("first M3 bolt rows=%+v err=%v", first.Rows, err)
+	}
+	boltCID := first.Rows[0].CID
+	out, err = a.runLine(t, `add "M3 bolt" x3`)
+	if err != nil || !strings.Contains(out, "qty 7") {
+		t.Fatalf("no-bin duplicate add out=%q err=%v", out, err)
+	}
+	if bolt, err := db.Item(ctx, boltCID); err != nil || bolt.Qty != 7 {
+		t.Fatalf("no-bin duplicate bolt=%+v err=%v", bolt, err)
+	}
+	// Updates on an existing stock item: stock adds, edit qty sets exact.
+	if _, err := a.runLine(t, `add "ESP32 DevKit" x2 @1601`); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := a.runLine(t, `stock "esp32 devkit" 3`); err != nil || !strings.Contains(out, "qty 5") {
+		t.Fatalf("stock by unique name out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, `edit "ESP32 DevKit" qty=25`); err != nil || !strings.Contains(out, "qty 25") {
+		t.Fatalf("edit qty by unique name out=%q err=%v", out, err)
+	}
+	// Ambiguous name stays a clear error instead of guessing the wrong item.
+	if _, err := a.runLine(t, `stock "10k resistor" 1`); err == nil || !strings.Contains(err.Error(), "matches 2 items") {
+		t.Fatalf("ambiguous name err=%v", err)
+	}
+}
+
+func TestClassificationIndependentOfPhysicalBin(t *testing.T) {
+	a, db := testApp(t)
+	ctx := a.ctx()
+
+	// Classified dept 1 / section 4 but physically in dept 3's bin 3201.
+	out, err := a.runLine(t, `add "sensor board" x3 @3201 --dept 1 --section 4 --min 1`)
+	if err != nil || !strings.Contains(out, "3201") || !strings.Contains(out, "qty 3") {
+		t.Fatalf("classified add out=%q err=%v", out, err)
+	}
+	it, err := db.Item(ctx, 1)
+	if err != nil || it.Bin != 3201 || it.Dept() != 1 || it.Section() != 4 {
+		t.Fatalf("stored item=%+v dept/sec=%d/%d err=%v", it, it.Dept(), it.Section(), err)
+	}
+	out, err = a.runLine(t, "info C-001")
+	if err != nil || !strings.Contains(out, "bin      3201") || !strings.Contains(out, "class    1 / 4") {
+		t.Fatalf("info out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "list 14"); err != nil || !strings.Contains(out, "sensor board") {
+		t.Fatalf("list classified section out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "list 32"); err != nil || strings.Contains(out, "sensor board") {
+		t.Fatalf("list physical bin's section should not include item: %q err=%v", out, err)
+	}
+	// Adding the same classified item without @bin reuses the classified section.
+	out, err = a.runLine(t, `add "sensor board" x2`)
+	if err != nil || !strings.Contains(out, "C-001") || !strings.Contains(out, "qty 5") {
+		t.Fatalf("no-bin classified duplicate out=%q err=%v", out, err)
+	}
+	// Reclassify without moving the bin; undo restores the old classification.
+	out, err = a.runLine(t, "edit C-001 dept=2 section=1")
+	if err != nil || !strings.Contains(out, "C-001") {
+		t.Fatalf("edit classification out=%q err=%v", out, err)
+	}
+	if it, _ := db.Item(ctx, 1); it.Bin != 3201 || it.Dept() != 2 || it.Section() != 1 {
+		t.Fatalf("after edit item=%+v dept/sec=%d/%d", it, it.Dept(), it.Section())
+	}
+	if out, err := a.runLine(t, "list 21"); err != nil || !strings.Contains(out, "sensor board") {
+		t.Fatalf("list new classified section out=%q err=%v", out, err)
+	}
+	if out, err := a.runLine(t, "list 14"); err != nil || strings.Contains(out, "sensor board") {
+		t.Fatalf("list old classified section should not include item: %q err=%v", out, err)
+	}
+	if _, err := a.runLine(t, "undo"); err != nil {
+		t.Fatal(err)
+	}
+	if it, _ := db.Item(ctx, 1); it.Dept() != 1 || it.Section() != 4 || it.Bin != 3201 {
+		t.Fatalf("undo edit item=%+v dept/sec=%d/%d", it, it.Dept(), it.Section())
+	}
+	if _, err := a.runLine(t, "redo"); err != nil {
+		t.Fatal(err)
+	}
+	if it, _ := db.Item(ctx, 1); it.Dept() != 2 || it.Section() != 1 {
+		t.Fatalf("redo edit item=%+v dept/sec=%d/%d", it, it.Dept(), it.Section())
+	}
+	// No-bin add with explicit classification files into that department/section.
+	out, err = a.runLine(t, `add "odd part" x1 --dept 2 --section 1`)
+	if err != nil || !strings.Contains(out, "2101") {
+		t.Fatalf("explicit classification add out=%q err=%v", out, err)
+	}
+	// CSV export/import preserves classification independent of bin.
+	exportFile := filepath.Join(t.TempDir(), "classified.csv")
+	if _, err := a.runLine(t, "export "+exportFile); err != nil {
+		t.Fatal(err)
+	}
+	a2, _ := testApp(t)
+	if out, err := a2.runLine(t, "import "+exportFile); err != nil || !strings.Contains(out, "imported 2 items") {
+		t.Fatalf("classified import out=%q err=%v", out, err)
+	}
+	page, _ := a2.St.Items(a2.ctx(), store.ItemQuery{Search: "sensor board", Limit: 5})
+	if len(page.Rows) != 1 || page.Rows[0].Bin != 3201 || page.Rows[0].Dept() != 2 || page.Rows[0].Section() != 1 {
+		t.Fatalf("round-tripped classified item=%+v", page.Rows)
+	}
+}
+
 func TestCLIWorkflowCRUDProjectsScanLabels(t *testing.T) {
 	a, db := testApp(t)
 	ctx := a.ctx()
