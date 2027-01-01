@@ -39,7 +39,9 @@ The owner explicitly chose explicit classification in addition to physical bins.
    the requested/classified dept/section is chosen. `edit <C-ID> dept=<0-9>
    section=<0-9>` reclassifies without moving stock; `edit ... bin=` / `move`
    relocate physical stock without changing classification. Unique-name add
-   dedupe still stocks an exact same-name item in the same bin/classified section.
+   dedupe stocks an exact same-name item only when the physical bin/section and
+   classification (`dept`/`section`) both match; differing explicit classification
+   creates a separate item (ADR 0032).
    CSV/XLSX export appends `dept,sec` and import reads them when present (older
    files default from bin). PATCH accepts `dept`/`section` (and `sec` alias)
    alongside internal `class_dept`/`class_sec`; POST/bulk item JSON accepts

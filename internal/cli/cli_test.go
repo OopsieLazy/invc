@@ -101,6 +101,45 @@ func TestAddSameNameBinStocksAndAmountCommands(t *testing.T) {
 	}
 }
 
+func TestAddSameNameDifferentClassificationDoesNotMerge(t *testing.T) {
+	a, db := testApp(t)
+	ctx := a.ctx()
+
+	if _, err := a.runLine(t, `add "sensor board" x3 @3201 --dept 1 --section 4`); err != nil {
+		t.Fatal(err)
+	}
+	// Same name and physical bin but a different explicit classification must
+	// create a separate item instead of merging qty into C-001.
+	out, err := a.runLine(t, `add "sensor board" x2 @3201 --dept 2 --section 1`)
+	if err != nil || !strings.Contains(out, "C-002") || !strings.Contains(out, "qty 2") {
+		t.Fatalf("different classification add out=%q err=%v", out, err)
+	}
+	page, err := db.Items(ctx, store.ItemQuery{})
+	if err != nil || page.Total != 2 {
+		t.Fatalf("items after different classification add total=%d err=%v", page.Total, err)
+	}
+	// Matching the explicit classification merges into the right item.
+	out, err = a.runLine(t, `add "sensor board" x5 @3201 --dept 2 --section 1`)
+	if err != nil || !strings.Contains(out, "C-002") || !strings.Contains(out, "qty 7") {
+		t.Fatalf("matching classification add out=%q err=%v", out, err)
+	}
+	if page, _ := db.Items(ctx, store.ItemQuery{}); page.Total != 2 {
+		t.Fatalf("matching classification created duplicate total=%d", page.Total)
+	}
+	if got, _ := db.Item(ctx, 1); got.Qty != 3 || got.Dept() != 1 || got.Section() != 4 {
+		t.Fatalf("C-001 changed unexpectedly: %+v dept/sec=%d/%d", got, got.Dept(), got.Section())
+	}
+	// Same name/bin with no explicit flags derives dept 3/section 2 from bin
+	// 3201, so it also stays separate from the explicitly classified items.
+	out, err = a.runLine(t, `add "sensor board" x1 @3201`)
+	if err != nil || !strings.Contains(out, "C-003") || !strings.Contains(out, "qty 1") {
+		t.Fatalf("default classification add out=%q err=%v", out, err)
+	}
+	if got, _ := db.Item(ctx, 3); got.Dept() != 3 || got.Section() != 2 {
+		t.Fatalf("C-003 class=%d/%d, want 3/2", got.Dept(), got.Section())
+	}
+}
+
 func TestClassificationIndependentOfPhysicalBin(t *testing.T) {
 	a, db := testApp(t)
 	ctx := a.ctx()

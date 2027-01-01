@@ -4,7 +4,7 @@
 > Update this file at the end of every work chunk so the next agent can continue
 > without chat history.
 
-**Last updated:** 2027-01-01 (department Esc returns home + Backspace-safe focused clearing; schema v6 explicit classification dept/section separate from physical bin; plus in-place live home/dept refresh, stock-aware autocomplete + non-sending Tab, same-bin add stock, unique-name refs)
+**Last updated:** 2027-01-01 (home command-history/scrollback navigation fixed; Esc exits command scroll and arms department arrows; Down returns history to empty; classification-aware duplicate add guard; plus department Esc/Backspace, schema v6 classification, live refresh, stock autocomplete, same-bin add stock)
 
 ## What exists and works
 
@@ -1417,6 +1417,43 @@ Ularis (`C:\Users\<you>\Desktop\Ularis`):
   return `dept`/`sec` fields, host DB `stats` = 2 items / 12 pcs / 2 bins /
   0 low / 20 log entries (schema v6 migrated on startup, data preserved), app
   token still protects API. No manual Linux binary copy was needed.
+
+## Home scrollback/history navigation + classification duplicate guard (2027-01-01 follow-up 2)
+
+- **Owner request:** on home after typing/commands, arrows could scroll command
+  history/output but locked out department scrolling; Esc should exit the
+  command scroll window and allow department arrows; arrows should traverse recent
+  commands and Down should eventually return to an empty line; same-name add with
+  differing `--dept`/`--section` must not auto-merge.
+- **Navigation (`internal/server/app.html`):** added `navBatch` separate from
+  `currentBatch`, plus `homeBatch`/`deptBaseBatch`; `browseRows()` uses `navBatch`
+  and skips `data-nav-skip="1"` (COMMANDS shortcut row). `run()` after output sets
+  `navBatch` to the command batch only when that batch has selectable `.line.idx`
+  rows, else keeps the home/dept base batch; Esc on home with a command-output
+  batch resets `navBatch=homeBatch`, clears selection/input/live and arms
+  department navigation. Department and settings bases set their batch; Ctrl+L
+  resets nav batches.
+- **History state:** `historyBrowsing`/`histIdx`/`histDraft`/`deptNavPreferred`
+  implement Up older / Down newer; Down past newest exits history back to the
+  saved draft (empty when started empty); typed input, Tab completion, clearInput
+  reset history state; Esc while browsing clears to empty and arms department
+  arrows. With empty input after Esc/Down exit, Up/Down select last/first browse
+  rows instead of re-entering history until user types; Up/Down when not armed
+  enter history as before. Esc priority: dept -> home, history exit, home command
+  scope reset, selection, menu/live, typed input, fullscreen.
+- **Duplicate classification guard (`internal/cli/items.go`):** computes final
+  requested dept/section (explicit flags override bin digits) before duplicate
+  matching; existing match requires name + bin/section query + matching
+  `Dept()`/`Section()`. Differing explicit classification or default-bin class
+  mismatch creates a separate item; matching class still stocks existing qty.
+  New CLI regression `TestAddSameNameDifferentClassificationDoesNotMerge`.
+- **Docs/tests:** ADR 0032 + senior audit review
+  `docs/reviews/2027-01-01-nav-history-duplicate-classification-review.md`;
+  ADR 0031, MANUAL, known-issues, CHANGELOG updated. `gofmt -l .` empty; `go vet
+  ./...` clean; `go test ./...` all pass; built `invc.exe` `v1.0.6`; JS syntax OK;
+  all five Playwright Edge suites PASS (smoke, classification, Esc/Backspace,
+  live refresh/autocomplete/add-stock, new history/command-scroll test). Commit
+  and Linux hub auto-update deploy performed next (recorded below once verified).
 
 ## Next step
 

@@ -18,6 +18,17 @@
   before Enter. New tests `TestAddSameNameBinStocksAndAmountCommands`, HTML marker
   assertions, Playwright live refresh/autocomplete/add-stock test; ADR 0030 and
   review note added.
+- **Home command-scroll/history navigation + classification-aware add dedupe
+  (2027-01-01 follow-up 2):** separated keyboard navigation batch (`navBatch`)
+  from command-output batch so arrow keys can select command output rows after a
+  command, then Esc restores home department rows; `COMMANDS` row is skipped by
+  arrow navigation. Implemented full Up/Down command history (Up older, Down newer,
+  Down past newest returns to an empty line; Esc exits history and arms department
+  arrows; typing/Tab resets). `add` now computes final dept/section before duplicate
+  matching and only stocks a same-name item when bin/section AND classification
+  match; same name with differing `--dept`/`--section` creates a separate item.
+  New CLI regression test `TestAddSameNameDifferentClassificationDoesNotMerge`,
+  Playwright navigation/history test PASS; ADR 0032 + senior audit review added.
 - **Department Esc/Backspace + explicit classification (2027-01-01 follow-up):**
   in a department view Esc now goes straight back to the department selector home;
   backspacing to an empty focused prompt only clears the line and never exits the

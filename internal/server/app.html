@@ -446,7 +446,9 @@
       ps1=document.getElementById('ps1'), editor=document.getElementById('editor'),
       editorText=document.getElementById('editor-text'), editorGutter=document.getElementById('editor-gutter'),
       editorStatus=document.getElementById('editor-status');
-  var history=[], histIdx=0, busy=false, liveItems=[], liveSel=-1, liveTimer=null,
+  var history=[], histIdx=0, histDraft='', historyBrowsing=false, deptNavPreferred=false,
+      homeBatch=0, deptBaseBatch=0, navBatch=0,
+      busy=false, liveItems=[], liveSel=-1, liveTimer=null,
       menuItems=[], menuSel=-1, token='', currentBatch=0, browseSel=-1,
       pinnedCid=0, previewCid=0, inspectSeq=0, inspectTimer=null,
       deptLabels={}, deptMeta={}, sectionLabels={}, sectionsLoaded=false,
@@ -632,8 +634,13 @@
   }
   function browseRows(){
     var all=out.querySelectorAll('.line.idx'), rows=[];
-    for(var i=0;i<all.length;i++) if(all[i].dataset.batch===String(currentBatch)) rows.push(all[i]);
+    for(var i=0;i<all.length;i++) if(all[i].dataset.batch===String(navBatch) && all[i].dataset.navSkip!=='1') rows.push(all[i]);
     return rows;
+  }
+  function baseBatch(){
+    if(view && view.kind==='home') return homeBatch;
+    if(view && view.kind==='dept') return deptBaseBatch;
+    return currentBatch;
   }
   function paintBrowse(rows){
     var all=out.querySelectorAll('.line.idx');
@@ -844,7 +851,7 @@
     if(seq!==viewSeq){ return; }
     deptLoading=false;
     out.textContent=''; live.textContent=''; menuItems=[]; menuSel=-1; liveItems=[]; liveSel=-1; moreRow=null;
-    currentBatch++; view={kind:'settings'};
+    currentBatch++; navBatch=currentBatch; view={kind:'settings'};
     appendActionRow('\u2039 DEPARTMENTS','d',function(){ if(!busy&&!deptLoading) loadHome(); },'back to departments (Backspace)');
     appendLine('SETTINGS','w');
     appendLine('  select a value to edit in the prompt, or open the text editor','d');
@@ -1622,7 +1629,7 @@
     var inPlace=refresh && view && view.kind==='dept' && view.n===n && deptSentinel && deptSentinel.parentNode===out;
     if(refresh && !inPlace && view && view.terminalDirty) return;
     var wasDirty=!!(view && view.terminalDirty);
-    currentBatch++;
+    currentBatch++; deptBaseBatch=currentBatch; navBatch=currentBatch;
     if(inPlace){
       (deptNodes||[]).forEach(function(nd){ if(nd && nd.parentNode===out) out.removeChild(nd); });
       moreRow=null;
@@ -1716,7 +1723,7 @@
     if(!refresh){ clearBrowseSelection(); closeInspector(); }
     else { browseSel=-1; }
     deptLabels={}; deptMeta={}; sectionLabels={}; sectionsLoaded=false;
-    currentBatch=0;
+    currentBatch=0; homeBatch=0; deptBaseBatch=0; navBatch=0;
     out.textContent='';
     deptNodes=null; deptSentinel=null;
     if(loadErr){
@@ -1741,7 +1748,8 @@
       });
     }
     appendLine('','g');
-    appendLine('  COMMANDS','c',{idx:true,click:function(){ cmd.value='/'; onInput(); cmd.focus(); }});
+    var cmdsRow=appendLine('  COMMANDS','c',{idx:true,click:function(){ cmd.value='/'; onInput(); cmd.focus(); }});
+    cmdsRow.dataset.navSkip='1';
     if(refresh){ term.scrollTop=Math.min(oldScroll, term.scrollHeight); return; }
     scrollBottom();
   }
@@ -1865,6 +1873,10 @@
       appendOutput('error: '+(err&&err.message?err.message:String(err)),true);
     }
     busy=false; scrollBottom(); cmd.focus();
+    var hasOutputRows=!!out.querySelector('.line.idx[data-batch="'+String(currentBatch)+'"]');
+    if(view && view.kind==='home') navBatch=hasOutputRows?currentBatch:homeBatch;
+    else if(view && view.kind==='dept') navBatch=hasOutputRows?currentBatch:deptBaseBatch;
+    else navBatch=currentBatch;
     if(/^settings\s+set\b/i.test(line)) loadSettings();
     scheduleInspector();
     // Own add/stock/take/etc. bumped the shared revision; refresh home/table
@@ -1875,6 +1887,29 @@
   function clearInput(){
     cmd.value=''; idle.classList.add('on'); ghost.textContent=''; ghost.style.left='0ch';
     suggestRows=[]; suggestFor=''; suggestSeq++;
+    histIdx=history.length; histDraft=''; historyBrowsing=false; deptNavPreferred=false;
+  }
+  function applyHistoryValue(val){
+    cmd.value=val||'';
+    suggestRows=[]; suggestFor=''; suggestSeq++;
+    clearLiveTimer(); closeMenu(); clearLive(); clearBrowseSelection();
+    updatePromptVisuals();
+    try{ var n=cmd.value.length; cmd.setSelectionRange(n,n); }catch(e){}
+  }
+  function beginHistory(){
+    if(!history.length) return false;
+    historyBrowsing=true; histDraft=cmd.value; histIdx=history.length-1;
+    applyHistoryValue(history[histIdx]);
+    return true;
+  }
+  function exitHistory(armDept){
+    histIdx=history.length; histDraft=''; historyBrowsing=false;
+    clearInput(); updatePromptVisuals();
+    navBatch=baseBatch();
+    if(armDept) deptNavPreferred=true;
+  }
+  function armDepartmentNav(){
+    navBatch=baseBatch(); deptNavPreferred=true;
   }
   function updatePromptVisuals(){
     var v=cmd.value;
@@ -2142,6 +2177,7 @@
   function pad4(n){ var s=String(n); while(s.length<4) s='0'+s; return s; }
   function onInput(){
     var v=cmd.value;
+    histIdx=history.length; histDraft=''; historyBrowsing=false; deptNavPreferred=false;
     updatePromptVisuals();
     clearBrowseSelection();
     if(v.charAt(0)==='/'){
@@ -2255,6 +2291,21 @@
         if(liveSel<0) liveSel=0; else liveSel=(liveSel+1)%liveItems.length;
         renderLive(); return;
       }
+      if(historyBrowsing){
+        if(histIdx<history.length-1){
+          histIdx++; applyHistoryValue(history[histIdx]);
+        } else {
+          var draft=histDraft||'';
+          histIdx=history.length; histDraft=''; historyBrowsing=false;
+          navBatch=baseBatch();
+          clearLiveTimer(); closeMenu(); clearLive(); clearBrowseSelection();
+          if(draft){ cmd.value=draft; onInput(); }
+          else { clearInput(); updatePromptVisuals(); deptNavPreferred=true; }
+          try{ var hn=(cmd.value||'').length; cmd.setSelectionRange(hn,hn); }catch(e){}
+        }
+        return;
+      }
+      if(cmd.value!==''){ return; }
       var rows=browseRows();
       if(rows.length){
         if(browseSel<0) browseSel=0; else if(browseSel<rows.length-1) browseSel++;
@@ -2267,10 +2318,20 @@
       if(menuItems.length){ menuSel=(menuSel-1+menuItems.length)%menuItems.length; renderMenu(); return; }
       if(liveItems.length && liveSel>=0){ liveSel--; if(liveSel<0) liveSel=-1; renderLive(); return; }
       if(liveItems.length && liveSel<0){ return; }
-      var rows=browseRows();
-      if(browseSel>0){ browseSel--; paintBrowse(rows); return; }
-      if(browseSel===0){ clearBrowseSelection(); return; }
-      if(cmd.value==='' && histIdx>0){ histIdx--; cmd.value=history[histIdx]||''; updatePromptVisuals(); }
+      if(historyBrowsing){
+        if(histIdx>0){ histIdx--; applyHistoryValue(history[histIdx]); }
+        return;
+      }
+      if(cmd.value===''){
+        var rows=browseRows();
+        if(browseSel>0){ browseSel--; paintBrowse(rows); return; }
+        if(browseSel===0){ clearBrowseSelection(); return; }
+        if(deptNavPreferred && rows.length){ browseSel=rows.length-1; paintBrowse(rows); return; }
+        if(beginHistory()) return;
+        if(rows.length){ browseSel=rows.length-1; paintBrowse(rows); }
+        return;
+      }
+      if(beginHistory()) return;
       return;
     }
     if(e.key==='PageUp'){
@@ -2301,12 +2362,24 @@
         if(!busy && !deptLoading) loadHome();
         return;
       }
+      // Exiting command-history browsing returns to an empty line with
+      // department arrows armed so the home rows can be scrolled immediately.
+      if(historyBrowsing){ e.preventDefault(); exitHistory(true); return; }
+      // Leave command-output scrollback selection on home and restore the
+      // department home rows as the arrow-key target.
+      if(view && view.kind==='home' && navBatch!==homeBatch){
+        e.preventDefault();
+        clearBrowseSelection();
+        clearLiveTimer(); closeMenu(); clearLive(); clearInput();
+        armDepartmentNav();
+        return;
+      }
       // Else Esc peels back one layer at a time: selection, menu/live results,
       // typed input, then fullscreen. Chromium ignores Esc for --start-fullscreen
       // windows, so the station switches its own window via the local endpoint.
-      if(browseSel>=0){ e.preventDefault(); clearBrowseSelection(); return; }
+      if(browseSel>=0){ e.preventDefault(); clearBrowseSelection(); deptNavPreferred=true; return; }
       if(menuItems.length || liveItems.length){ e.preventDefault(); closeMenu(); clearLive(); if(cmd.value.charAt(0)==='/') clearInput(); updatePromptVisuals(); return; }
-      if(cmd.value){ e.preventDefault(); clearInput(); updatePromptVisuals(); return; }
+      if(cmd.value){ e.preventDefault(); clearInput(); updatePromptVisuals(); armDepartmentNav(); return; }
       if(isFullscreen()){
         e.preventDefault();
         if(KIOSK_MODE || ATTACH_CLIENT) return;
@@ -2314,7 +2387,7 @@
       }
       return;
     }
-    if(e.ctrlKey && (e.key==='l'||e.key==='L')){ e.preventDefault(); out.textContent=''; viewSeq++; deptLoading=false; moreRow=null; homeRows=null; deptNodes=null; deptSentinel=null; view={kind:'home'}; clearLive(); closeMenu(); clearBrowseSelection(); scrollBottom(); return; }
+    if(e.ctrlKey && (e.key==='l'||e.key==='L')){ e.preventDefault(); out.textContent=''; viewSeq++; deptLoading=false; moreRow=null; homeRows=null; deptNodes=null; deptSentinel=null; homeBatch=0; deptBaseBatch=0; navBatch=0; view={kind:'home'}; clearLive(); closeMenu(); clearBrowseSelection(); scrollBottom(); return; }
     if(e.ctrlKey && (e.key==='u'||e.key==='U')){ e.preventDefault(); clearInput(); updatePromptVisuals(); return; }
     if(e.ctrlKey && (e.key==='w'||e.key==='W')){
       e.preventDefault();

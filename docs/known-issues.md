@@ -104,7 +104,9 @@ week" unless listed in `roadmap.md`.
   copying bin digits into classification; CSV/XLSX export appends `dept,sec` and
   imports older files without those columns by deriving from the bin. Re-adding a
   duplicate name only stocks qty; it does not change the existing item's
-  classification. A physical bin can now mix classifications; `NextFreeBin` avoids
+  classification and only matches when the same name, bin/section and
+  classification all line up (differing explicit `--dept`/`--section` creates a
+  separate item). A physical bin can now mix classifications; `NextFreeBin` avoids
   bins already used by primary or secondary locations.
 - **No offline remote mode.** Remote CLI mode requires reachability to the station.
   Local station mode works fully offline. There is deliberately no local replica

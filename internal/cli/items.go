@@ -211,10 +211,21 @@ func (a *App) cmdAdd(args []string) error {
 	if hasSec {
 		targetSec = classSec
 	}
-	// If this is the exact same normalized name in the same bin, stock the
-	// existing item instead of creating a duplicate line in the inventory.
-	// With no @bin, an exact match in the classified section is reused; an
-	// explicit different bin still creates a second placement/item.
+	// Work out the requested classification before matching duplicates. Items
+	// with the same name/bin but a different explicit dept/section are different
+	// classifications and must not silently merge into each other.
+	finalDept, finalSec := targetDept, targetSec
+	if bin != nil {
+		finalDept, finalSec = *bin/1000, (*bin/100)%10
+		if hasDept {
+			finalDept = classDept
+		}
+		if hasSec {
+			finalSec = classSec
+		}
+	}
+	// If this is the exact same normalized name, physical bin/section and
+	// classification, stock the existing item instead of creating a duplicate.
 	nameKey := store.Norm(strings.TrimSpace(name))
 	var existing []store.Item
 	if bin != nil {
@@ -226,8 +237,14 @@ func (a *App) cmdAdd(args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(existing) > 0 {
-		out, err := a.St.AdjustQty(a.ctx(), existing[0].CID, qty)
+	var matched []store.Item
+	for _, cand := range existing {
+		if cand.Dept() == finalDept && cand.Section() == finalSec {
+			matched = append(matched, cand)
+		}
+	}
+	if len(matched) > 0 {
+		out, err := a.St.AdjustQty(a.ctx(), matched[0].CID, qty)
 		if err != nil {
 			return err
 		}
@@ -245,15 +262,6 @@ func (a *App) cmdAdd(args []string) error {
 	}
 	if it.Bin < 0 || it.Bin > 9999 {
 		return errors.New("bin must be a 4-digit number (0-9999)")
-	}
-	// Classification defaults to the physical bin digits unless explicitly
-	// overridden with --dept / --section (ADR 0031).
-	finalDept, finalSec := it.Bin/1000, (it.Bin/100)%10
-	if hasDept {
-		finalDept = classDept
-	}
-	if hasSec {
-		finalSec = classSec
 	}
 	it.SetClassification(finalDept, finalSec)
 	out, err := a.St.AddItem(a.ctx(), it)

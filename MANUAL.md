@@ -72,10 +72,15 @@ so you can keep editing (static examples remain the fallback).
 Keyboard list navigation: Up/Down select department, list, live and menu rows
 (selected row scrolls into view), Enter or Space activates the selected row,
 PageUp/PageDown scroll the terminal, and Space types normally when nothing is
-selected. In a department view, Esc returns straight to the department selector
-home; elsewhere Esc peels back one layer at a time: selection, then palette/live
-results, then typed input, then (when nothing is left to clear) it leaves
-fullscreen and returns to the normal 1024x640 window. Type `help` for all
+selected. On the home screen, Up/Down also walk recent command history: Up moves
+older, Down moves newer and past the newest returns to an empty line. Esc exits
+command-history/command-output scrolling (clearing the line) and arms department
+arrows so the next Up/Down selects department rows; command-result rows from the
+last command remain selectable until Esc. In a department view, Esc returns
+straight to the department selector home; elsewhere Esc peels back one layer at
+a time: selection, then palette/live results, then typed input/history, then
+(when nothing is left to clear) it leaves fullscreen and returns to the normal
+1024x640 window. Type `help` for all
 commands; `clear` (or `cls`) clears output and returns to the department selector
 home; typing `department` or `departments` (also `dept`, `depts`, `/department`,
 `/departments`, `home`) from any view also returns to the department selector
@@ -221,7 +226,7 @@ searches still work.
 
 | command | result |
 | --- | --- |
-| `add <name> [xN] [@BIN] [--dept 0-9] [--section 0-9] [--qty N] [--min N] [--value V] [--pkg P] [--part P] [--supplier S] [--source S] [--link L] [--notes T]` | add an item; without `@BIN`, keyword-classifies into a Dewey department/section and takes the next free drawer (`xx01` upward). `--dept`/`--section` set the item's classification independently of the physical bin, so it can be classified in one department/section while stored in another department's bin. If the exact same normalized name already exists in the same bin (or, without `@BIN`, in the classified section), its quantity is increased instead of creating a duplicate item |
+| `add <name> [xN] [@BIN] [--dept 0-9] [--section 0-9] [--qty N] [--min N] [--value V] [--pkg P] [--part P] [--supplier S] [--source S] [--link L] [--notes T]` | add an item; without `@BIN`, keyword-classifies into a Dewey department/section and takes the next free drawer (`xx01` upward). `--dept`/`--section` set the item's classification independently of the physical bin, so it can be classified in one department/section while stored in another department's bin. If the exact same normalized name already exists with the same bin/section and classification, its quantity is increased instead of creating a duplicate item; a differently specified classification creates a separate item |
 | `take <C-ID\|bin\|"name"> <n>` | subtract stock (clamped at 0) |
 | `stock <C-ID\|bin\|"name"> <n>` · `add-stock` | add stock to an existing item (a unique quoted/name token also resolves) |
 | `photo <C-ID> [file\|rm]` | report, attach/replace (`file`: jpeg/png/webp/gif, max 8 MiB) or remove the stored component image; undo reverts; shown in ITEM BIBLIOGRAPHY |
